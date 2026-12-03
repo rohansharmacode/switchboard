@@ -745,4 +745,31 @@ export const copy = {
       emptyAction: "See all prospects",
     },
   },
+  verda: {
+    label: "LLM: DeepSeek V4.1 Flash on Verda (Germany, EU)",
+    chipShort: "Verda, EU",
+    chipTooltip: "Every AI step in a run calls DeepSeek V4.1 Flash, an open model served by Verda in Germany.",
+    privacy: "AI runs on open models served by Verda in Germany. Prompts and outputs are not stored and never used for training.",
+    privacyLink: "Read the Verda trust FAQ",
+    privacyHref: "https://trust.verda.com/faq",
+    opensNewTab: "(opens in a new tab)",
+    call: {
+      model: "Model",
+      latency: "Latency",
+      tokens: "Tokens",
+      cost: "Cost",
+      latencyValue: (ms: number): string => `${ms.toLocaleString("en-US")} ms`,
+      tokensValue: (n: number): string => `${n.toLocaleString("en-US")} tok`,
+    },
+    counters: {
+      calls: "LLM calls",
+      cost: "LLM cost (USD)",
+      tooltip: "Our cost for the Verda LLM calls in this run, in US dollars. You pay in credits only.",
+    },
+    roi: {
+      cost: "Verda LLM cost",
+      costTooltip: "What the LLM calls for this campaign cost on Verda, as reported by the run.",
+      callsSub: (n: number): string => (n === 1 ? "1 LLM call" : `${n.toLocaleString("en-US")} LLM calls`),
+    },
+  },
 } as const;

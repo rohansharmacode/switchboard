@@ -1,7 +1,7 @@
 // Simulated campaign run: about 25 s, debits from the price list, one 402 pause, resume after top-up.
 import type { RunStreamHandlers, Unsubscribe } from "../api";
 import { ApiResponseError } from "../errors";
-import type { Counters, Roi, RunEvent, Source, Stage } from "../types";
+import type { Counters, LlmCall, Roi, RunEvent, Source, Stage } from "../types";
 import {
   canAfford,
   CampaignRecord,
@@ -16,6 +16,35 @@ import {
 } from "./state";
 
 const TARGET_MS = 25_000;
+
+/** Verda model id from docs/VERDA_SWAP.md section 7. Sample values only: the mock runs no model. */
+const MOCK_MODEL = "deepseek-4-1-flash-1017";
+/** About 0.10 USD per million tokens, close to the section 7 example (6,632 tokens for 0.000664 USD). */
+const USD_PER_TOKEN = 0.0000001;
+
+/** Plausible, repeatable sample numbers for the nth LLM call of a run. */
+function sampleLlm(n: number): LlmCall {
+  const tokens = 2400 + ((n * 1543) % 4200);
+  return {
+    model: MOCK_MODEL,
+    latency_ms: 900 + ((n * 677) % 1900),
+    tokens,
+    cost_usd: Math.round(tokens * USD_PER_TOKEN * 1_000_000) / 1_000_000,
+  };
+}
+
+function freshCounters(): Counters {
+  return { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0, llm_calls: 0, llm_cost_usd: 0 };
+}
+
+/** Count one step into the counters and return its LLM sample, if the step is an LLM call. */
+function countLlm(counters: Counters, source: Source): LlmCall | undefined {
+  if (source !== "llm") return undefined;
+  const llm = sampleLlm(counters.llm_calls ?? 0);
+  counters.llm_calls = (counters.llm_calls ?? 0) + 1;
+  counters.llm_cost_usd = Math.round(((counters.llm_cost_usd ?? 0) + llm.cost_usd) * 1_000_000) / 1_000_000;
+  return llm;
+}
 const REFUND_CREDITS = 5;
 
 interface Step {
@@ -134,7 +163,7 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
   const plan = buildPlan(rec);
   const totalWeight = plan.reduce((n, s) => n + s.weight, 0);
   const msPerWeight = (TARGET_MS * getTimeScale()) / totalWeight;
-  const counters: Counters = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0 };
+  const counters: Counters = freshCounters();
   const cid = rec.campaign.id;
   rec.campaign.status = "running";
 
@@ -178,16 +207,18 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
       delta = s.refundCredits;
     }
     s.apply?.(rec);
+    const llm = countLlm(counters, s.source);
     emit(rec, {
       stage: s.stage, step: s.step, source: s.source, message: s.message, credits_delta: delta,
-      counters: { ...counters },
+      counters: { ...counters }, ...(llm ? { llm } : {}),
     });
   }
 
   finish(rec, counters);
 }
 
-function computeRoi(rec: CampaignRecord, grossSpent: number): Roi {
+function computeRoi(rec: CampaignRecord, counters: Counters): Roi {
+  const grossSpent = counters.credits_spent;
   const ds = rec.dataset;
   const qualified = ds.prospects.filter((p) => p.status !== "unqualified").length;
   const refunded = ds.prospects.reduce((n, p) => n + p.credits_refunded, 0);
@@ -199,11 +230,13 @@ function computeRoi(rec: CampaignRecord, grossSpent: number): Roi {
     offers_sent: 0,
     pipeline_value: null,
     pipeline_value_is_estimate: true,
+    llm_calls: counters.llm_calls,
+    llm_cost_usd: counters.llm_cost_usd,
   };
 }
 
 function finish(rec: CampaignRecord, counters: Counters): void {
-  const roi = computeRoi(rec, counters.credits_spent);
+  const roi = computeRoi(rec, counters);
   rec.campaign.roi = roi;
   rec.campaign.status = "done";
   rec.reveal.all = true;
@@ -216,7 +249,7 @@ function finish(rec: CampaignRecord, counters: Counters): void {
 
 // Stored history for replay campaigns: the same plan, no waiting and no wallet changes.
 function synthesizeHistory(rec: CampaignRecord): void {
-  const counters: Counters = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0 };
+  const counters: Counters = freshCounters();
   for (const s of buildPlan(rec)) {
     let delta = 0;
     if (s.action) {
@@ -225,7 +258,11 @@ function synthesizeHistory(rec: CampaignRecord): void {
       if (s.action === "keenable_search" || s.action === "timemachine_snapshot") counters.keenable_calls += 1;
       if (s.action === "builtwith_lookup") counters.builtwith_lookups += 1;
     } else if (s.refundCredits) delta = s.refundCredits;
-    emit(rec, { stage: s.stage, step: s.step, source: s.source, message: s.message, credits_delta: delta, counters: { ...counters } });
+    const llm = countLlm(counters, s.source);
+    emit(rec, {
+      stage: s.stage, step: s.step, source: s.source, message: s.message, credits_delta: delta,
+      counters: { ...counters }, ...(llm ? { llm } : {}),
+    });
   }
   finish(rec, counters);
 }

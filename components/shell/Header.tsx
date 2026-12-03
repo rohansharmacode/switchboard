@@ -10,6 +10,7 @@ import { openPalette } from "./CommandPalette";
 import { LogoMark } from "./Logo";
 import { ReplayBadge } from "./ReplayBadge";
 import { ThemeToggle } from "./ThemeToggle";
+import { VerdaChip } from "@/components/verda/VerdaChip";
 import { WalletBadge } from "./WalletBadge";
 
 type HeaderProps = {
@@ -32,6 +33,7 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
         <Breadcrumb />
         <div className="ml-auto flex items-center gap-3">
           {replay && <ReplayBadge />}
+          <VerdaChip className="hidden sm:inline-flex" />
           <button
             type="button"
             onClick={openPalette}

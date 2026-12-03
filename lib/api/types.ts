@@ -55,6 +55,9 @@ export const Roi = z.object({
   offers_sent: z.number().int().nonnegative(),
   pipeline_value: Money.nullable(),
   pipeline_value_is_estimate: z.boolean(),
+  // Verda LLM usage for this campaign. Optional: older reports leave them out.
+  llm_calls: z.number().int().nonnegative().optional(),
+  llm_cost_usd: z.number().nonnegative().optional(),
 });
 export type Roi = z.infer<typeof Roi>;
 
@@ -102,8 +105,20 @@ export const Counters = z.object({
   keenable_calls: z.number().int().nonnegative(),
   builtwith_lookups: z.number().int().nonnegative(),
   credits_spent: Credits,
+  // Verda LLM usage so far. Optional: older streams leave them out.
+  llm_calls: z.number().int().nonnegative().optional(),
+  llm_cost_usd: z.number().nonnegative().optional(),
 });
 export type Counters = z.infer<typeof Counters>;
+
+// One LLM call, on events where source is "llm". Our internal cost, not the customer's credits.
+export const LlmCall = z.object({
+  model: z.string(),
+  latency_ms: z.number().nonnegative(),
+  tokens: z.number().int().nonnegative(),
+  cost_usd: z.number().nonnegative(),
+});
+export type LlmCall = z.infer<typeof LlmCall>;
 
 export const RunEvent = z.object({
   id: z.string(),
@@ -115,6 +130,7 @@ export const RunEvent = z.object({
   credits_delta: Credits,
   counters: Counters,
   payment: PaymentRequired.optional(),
+  llm: LlmCall.optional(),
 });
 export type RunEvent = z.infer<typeof RunEvent>;
 

@@ -8,6 +8,7 @@ import { cn } from "@/components/ui/cn";
 import { StatusDot, type DotTone } from "@/components/ui/status-dot";
 import { useTickUp } from "@/components/ui/use-tick-up";
 import { copy } from "@/lib/copy";
+import { usd } from "@/components/verda/format";
 import { RAIL, RAIL_OF, type RailStage } from "./source";
 
 const nf = new Intl.NumberFormat("en-US");
@@ -45,6 +46,7 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
   const finished = done ? RAIL.length : Math.max(0, latest);
   const refunds = events.filter((e) => e.credits_delta > 0);
   const refunded = refunds.reduce((s, e) => s + e.credits_delta, 0);
+  const hasLlm = counters?.llm_calls !== undefined || counters?.llm_cost_usd !== undefined;
 
   return (
     <section aria-label={r.progressTitle} className="glass overflow-hidden">
@@ -110,7 +112,12 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
         })}
       </ol>
 
-      <dl className="grid grid-cols-2 border-t border-rule-soft sm:grid-cols-4 sm:divide-x sm:divide-rule-soft">
+      <dl
+        className={cn(
+          "grid grid-cols-2 border-t border-rule-soft sm:divide-x sm:divide-rule-soft",
+          hasLlm ? "sm:grid-cols-3 lg:grid-cols-6" : "sm:grid-cols-4",
+        )}
+      >
         <div className="flex flex-col gap-0.5 px-5 py-3">
           <dt className="text-label text-ink-3">{r.tiles.creditsSpent}</dt>
           <dd className="num font-mono text-lead font-semibold text-ink">
@@ -143,6 +150,22 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
             {refunded > 0 && <span className="text-small font-medium text-good">{r.refundedNote(refunded)}</span>}
           </dd>
         </div>
+        {counters?.llm_calls !== undefined && (
+          <div className="flex flex-col gap-0.5 px-5 py-3" data-testid="llm-calls">
+            <dt className="text-label text-ink-3">{copy.verda.counters.calls}</dt>
+            <dd className="num font-mono text-lead font-semibold text-ink">
+              <Tick value={counters.llm_calls} />
+            </dd>
+          </div>
+        )}
+        {counters?.llm_cost_usd !== undefined && (
+          <div className="flex flex-col gap-0.5 px-5 py-3" data-testid="llm-cost">
+            <dt className="text-label text-ink-3" title={copy.verda.counters.tooltip}>
+              {copy.verda.counters.cost}
+            </dt>
+            <dd className="num font-mono text-lead font-semibold text-ink">{usd(counters.llm_cost_usd)}</dd>
+          </div>
+        )}
       </dl>
     </section>
   );

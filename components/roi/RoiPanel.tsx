@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
 import { useTickUp } from "@/components/ui/use-tick-up";
 import { copy } from "@/lib/copy";
+import { usd } from "@/components/verda/format";
 
 const nf = new Intl.NumberFormat("en-US");
 
@@ -53,8 +54,10 @@ export function RoiPanel({ roi, counters }: RoiPanelProps) {
   const creditsSpent = roi ? roi.credits_spent : counters?.credits_spent;
   const t = copy.roi.tooltips;
   const src = roi ? copy.roi.reportSub : copy.roi.liveSub;
+  const llmCost = roi?.llm_cost_usd;
+  const llmCalls = roi?.llm_calls;
   return (
-    <KpiRow label={copy.roi.title} className="lg:grid-cols-5">
+    <KpiRow label={copy.roi.title} className={llmCost !== undefined ? "lg:grid-cols-6" : "lg:grid-cols-5"}>
       <KpiTile
         label={copy.roi.creditsSpent}
         value={<Value value={creditsSpent} />}
@@ -88,6 +91,18 @@ export function RoiPanel({ roi, counters }: RoiPanelProps) {
           ) : undefined
         }
       />
+      {llmCost !== undefined && (
+        <KpiTile
+          label={copy.verda.roi.cost}
+          value={<span data-testid="roi-llm-cost" className="text-title">{usd(llmCost)}</span>}
+          sub={
+            <Sub
+              text={llmCalls !== undefined ? copy.verda.roi.callsSub(llmCalls) : src}
+              tooltip={copy.verda.roi.costTooltip}
+            />
+          }
+        />
+      )}
     </KpiRow>
   );
 }
