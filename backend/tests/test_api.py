@@ -92,6 +92,16 @@ class ApiTests(unittest.TestCase):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
+    def test_creem_checkout_returns_to_frontend_wallet(self):
+        from backend import providers
+        captured = {}
+        async def fake_request(method, url, **kwargs):
+            captured.update(kwargs['payload'])
+            return {'id': 'ch_test', 'checkout_url': 'https://checkout.creem.io/ch_test'}
+        with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example'}), patch('backend.providers.request', fake_request):
+            asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
+        self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
+
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post('/api/webhooks/creem', content=b'{}', headers={'creem-signature': 'bad'})
         self.assertEqual(response.status_code, 401)

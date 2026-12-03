@@ -41,9 +41,9 @@ async def creem_checkout(product_id, request_id, metadata):
         raise ProviderError('CREEM_API_KEY is missing')
     base = 'https://test-api.creem.io' if os.getenv('CREEM_TEST_MODE') == 'true' else 'https://api.creem.io'
     payload = {'product_id': product_id, 'request_id': request_id, 'metadata': metadata}
-    public = os.getenv('PUBLIC_BASE_URL')
-    if public:
-        payload['success_url'] = public.rstrip('/') + '/wallet'
+    frontend = os.getenv('FRONTEND_ORIGINS', '').split(',')[0].strip()
+    if frontend:
+        payload['success_url'] = frontend.rstrip('/') + '/wallet'
     result = await request('POST', base + '/v1/checkouts', headers={'x-api-key': key}, payload=payload)
     if not result.get('id') or not result.get('checkout_url'):
         raise ProviderError('Creem checkout response missing id or URL')
