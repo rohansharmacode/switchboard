@@ -9,20 +9,19 @@ const buttonVariants = cva(
     "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap border font-medium select-none",
     tk.radius,
     tk.focus,
-    "transition-[background-color,border-color,color,filter] duration-150",
-    "active:translate-y-px disabled:pointer-events-none disabled:opacity-45",
+    // Press: 120ms scale to .97, eased out. Reduced motion keeps colour changes only.
+    "transition-[background-color,border-color,color,box-shadow,scale] duration-[120ms] ease-[cubic-bezier(.16,1,.3,1)]",
+    "active:scale-[.97] motion-reduce:active:scale-100",
+    "disabled:pointer-events-none disabled:opacity-45",
     "[&_svg]:size-[1.05em] [&_svg]:shrink-0",
   ].join(" "),
   {
     variants: {
       variant: {
-        primary: cn(
-          "border-transparent text-[var(--accent-ink,var(--canvas,var(--page)))] hover:brightness-110",
-          tk.accentFill,
-        ),
-        secondary: cn("text-ink", tk.panel, tk.line, tk.hover),
+        primary: "border-transparent bg-accent-strong text-accent-on hover:bg-[var(--accent-strong-hover)]",
+        secondary: cn("text-ink hover:border-line-strong", tk.panel, tk.line, tk.hover),
         ghost: cn("border-transparent bg-transparent text-ink-2 hover:text-ink", tk.hover),
-        danger: cn(tk.panel, tk.danger, tk.dangerLine, "hover:bg-[color-mix(in_oklab,var(--danger,var(--bad))_10%,var(--panel,var(--paper)))]"),
+        danger: cn("hover:bg-danger-soft hover:border-danger/60", tk.panel, tk.danger, tk.dangerLine),
       },
       size: {
         sm: "h-8 px-3 text-small",

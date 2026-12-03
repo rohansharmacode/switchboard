@@ -14,8 +14,8 @@ type ErrorStateProps = {
 /** Failed request: icon, what failed, how to fix it, one retry action. */
 export function ErrorState({ title = copy.states.error.loadFailed, message, onRetry, retrying = false }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-card border border-bad/30 bg-bad-bg px-4 py-3.5">
-      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border border-bad/30 bg-paper text-bad">
+    <div role="alert" className="flex items-start gap-3 rounded-card border border-danger/30 bg-danger-soft px-4 py-3.5">
+      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-box border border-danger/30 bg-panel text-danger">
         <TriangleAlert className="size-4" />
       </span>
       <div className="min-w-0 flex-1 pt-0.5">

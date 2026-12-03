@@ -191,6 +191,7 @@ export const copy = {
     estimateLoading: "Getting estimate",
     estimatePrefix: "Estimate:",
     balancePending: "Loading",
+    estimateTo: "to",
   },
   run: {
     stages: {

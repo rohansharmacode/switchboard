@@ -4,23 +4,19 @@ import { Inbox, type LucideIcon } from "lucide-react";
 type EmptyStateProps = {
   title: string;
   body?: string;
-  /** One action, usually a single Button. */
+  /** One action, usually a single primary Button. */
   action?: ReactNode;
   icon?: LucideIcon;
 };
 
-/** Empty panel: icon, what is missing, how to fill it, one action. */
+/** Dashed area on the one radius: 20px line icon, one-line headline, one-line help, one action. */
 export function EmptyState({ title, body, action, icon: Icon = Inbox }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-rule bg-paper px-6 py-12 text-center">
-      <span aria-hidden className="grid size-11 place-items-center rounded-full border border-rule-soft bg-paper-2 text-ink-2">
-        <Icon className="size-5" />
-      </span>
-      <div className="flex flex-col items-center gap-1">
-        <p className="text-body font-semibold text-ink">{title}</p>
-        {body && <p className="max-w-[52ch] text-small text-ink-2">{body}</p>}
-      </div>
-      {action && <div className="pt-1">{action}</div>}
+    <div className="flex flex-col items-center justify-center gap-2 rounded-box border border-dashed border-line-strong px-6 py-10 text-center">
+      <Icon aria-hidden className="size-5 text-ink-3" strokeWidth={1.75} />
+      <p className="mt-1 text-body font-semibold text-ink">{title}</p>
+      {body && <p className="max-w-[52ch] text-small text-ink-2">{body}</p>}
+      {action && <div className="pt-2">{action}</div>}
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/cn";
 import { Tip } from "@/components/ui/tooltip";
+import { useTickUp } from "@/components/ui/use-tick-up";
+import "@/components/ui/motion.css";
 import { ErrorState } from "@/components/states/ErrorState";
 import { useCreateCampaign, useEstimate, usePricing, useWallet } from "@/lib/api/queries";
 import { PaymentRequiredError, SchemaMismatchError } from "@/lib/api/errors";
@@ -32,7 +34,7 @@ function isUrl(value: string): boolean {
 function InfoTip({ content }: { content: string }) {
   return (
     <Tip content={content} side="left">
-      <span className="grid size-5 place-items-center rounded-full border border-rule-soft font-mono text-micro text-ink-3">?</span>
+      <span className="grid size-5 place-items-center rounded-box border border-line font-mono text-micro text-ink-3">?</span>
     </Tip>
   );
 }
@@ -61,11 +63,13 @@ function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: bo
       aria-describedby={descId}
       onClick={onPick}
       className={cn(
-        "group relative flex flex-col gap-3 rounded-box border p-4 text-left transition-[border-color,background-color,box-shadow] duration-150",
-        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent-line",
+        "group relative flex flex-col gap-3 rounded-box border p-4 text-left",
+        "transition-[border-color,background-color,box-shadow,translate] duration-[120ms] ease-[cubic-bezier(.16,1,.3,1)]",
+        "hover:-translate-y-px active:translate-y-0 motion-reduce:hover:translate-y-0",
+        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/45",
         selected
           ? "border-accent bg-accent-soft shadow-[0_0_0_1px_var(--accent)]"
-          : "border-rule-soft bg-paper hover:border-rule hover:bg-paper-3",
+          : "border-line bg-panel hover:border-accent/40 hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_12%,transparent)]",
       )}
     >
       <div className="flex items-center gap-3">
@@ -73,7 +77,7 @@ function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: bo
           aria-hidden
           className={cn(
             "grid size-9 shrink-0 place-items-center rounded-box border",
-            selected ? "border-accent-line bg-paper text-accent" : "border-rule-soft bg-paper-2 text-ink-2",
+            selected ? "border-accent/40 bg-panel text-accent" : "border-line bg-panel-2 text-ink-2",
           )}
         >
           <Icon className="size-4" />
@@ -85,22 +89,22 @@ function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: bo
         <span
           aria-hidden
           className={cn(
-            "grid size-5 shrink-0 place-items-center rounded-full border transition-colors",
-            selected ? "border-accent bg-accent text-accent-ink" : "border-rule bg-paper text-transparent",
+            "grid size-5 shrink-0 place-items-center rounded-box border transition-colors",
+            selected ? "border-accent bg-accent text-accent-on" : "border-line-strong bg-panel text-transparent",
           )}
         >
           <Check className="size-3" strokeWidth={3} />
         </span>
       </div>
-      <div id={descId} className="flex flex-col gap-1.5 border-t border-rule-faint pt-3">
+      <div id={descId} className="flex flex-col gap-1.5 border-t border-line pt-3">
         <span className="text-label text-ink-3">{copy.start.presetFindsLabel}</span>
         <ul className="flex flex-wrap gap-1.5">
           {info.finds.map((f) => (
             <li
               key={f}
               className={cn(
-                "rounded-full border px-2 py-0.5 text-label",
-                selected ? "border-accent-line bg-paper text-ink" : "border-rule-soft bg-paper-2 text-ink-2",
+                "rounded-box border px-2 py-0.5 text-label",
+                selected ? "border-accent/40 bg-panel text-ink" : "border-line bg-panel-2 text-ink-2",
               )}
             >
               {f}
@@ -112,6 +116,16 @@ function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: bo
   );
 }
 
+/** A returned number that ticks up over 700ms and flashes the accent when it changes. */
+function TickNumber({ value }: { value: number }) {
+  const shown = useTickUp(value, 0);
+  return (
+    <span key={value} className="sb-flash num font-mono text-title font-semibold tracking-tight">
+      {shown}
+    </span>
+  );
+}
+
 /** Where the estimate sits against the wallet balance. Every number here comes from the API. */
 function RangeMeter({ estimate, balance }: { estimate: Estimate; balance: number | undefined }) {
   const top = Math.max(estimate.credits_max, balance ?? 0, 1);
@@ -119,13 +133,16 @@ function RangeMeter({ estimate, balance }: { estimate: Estimate; balance: number
   const covers = balance !== undefined && balance >= estimate.credits_max;
   return (
     <div className="flex flex-col gap-2">
-      <div aria-hidden className="relative h-2.5 rounded-full bg-paper-2">
+      <div aria-hidden className="relative h-2.5 rounded-box bg-panel-2">
         <div
-          className="absolute inset-y-0 rounded-full bg-accent"
+          className="absolute inset-y-0 rounded-box bg-accent transition-[left,width] duration-300 ease-[cubic-bezier(.65,0,.35,1)]"
           style={{ left: pct(estimate.credits_min), width: `calc(${pct(estimate.credits_max)} - ${pct(estimate.credits_min)})` }}
         />
         {balance !== undefined && (
-          <div className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-ink" style={{ left: `calc(${pct(balance)} - 1px)` }} />
+          <div
+            className="absolute -top-1 -bottom-1 w-0.5 bg-ink transition-[left] duration-300 ease-[cubic-bezier(.65,0,.35,1)]"
+            style={{ left: `calc(${pct(balance)} - 1px)` }}
+          />
         )}
       </div>
       <dl className="grid grid-cols-3 gap-2 text-label">
@@ -143,8 +160,8 @@ function RangeMeter({ estimate, balance }: { estimate: Estimate; balance: number
         </div>
       </dl>
       {balance !== undefined && (
-        <p className={cn("flex items-center gap-2 text-label", covers ? "text-good" : "text-warn")}>
-          <span aria-hidden className={cn("size-1.5 rounded-full", covers ? "bg-good" : "bg-warn")} />
+        <p className={cn("flex items-center gap-2 text-label", covers ? "text-accent" : "text-warn")}>
+          <span aria-hidden className={cn("size-1.5 rounded-box", covers ? "bg-accent" : "bg-warn")} />
           {covers ? copy.start.balanceCovers : copy.start.balanceShort}
         </p>
       )}
@@ -173,7 +190,7 @@ function PriceList() {
   return (
     <ul className="flex flex-col">
       {pricing.data.map((item) => (
-        <li key={item.action} className="flex h-9 items-center gap-3 border-t border-rule-faint first:border-t-0">
+        <li key={item.action} className="flex h-9 items-center gap-3 border-t border-line first:border-t-0">
           <span className="min-w-0 flex-1 truncate text-small text-ink-2">{item.label ?? item.action}</span>
           <span className="num font-mono text-small font-medium text-ink">{item.credits}</span>
         </li>
@@ -263,13 +280,13 @@ export function StartForm() {
             />
           </div>
           {showInvalid && (
-            <p id="product-url-error" className="text-label text-bad">
+            <p id="product-url-error" className="text-label text-danger">
               {copy.start.invalidUrl}
             </p>
           )}
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-rule-soft p-5" role="group" aria-labelledby="presets-title">
+        <div className="flex flex-col gap-3 border-t border-line p-5" role="group" aria-labelledby="presets-title">
           <PanelHead id="presets-title" title={copy.start.presetCardsTitle} />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {PRESET_ORDER.map((p) => (
@@ -278,7 +295,7 @@ export function StartForm() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-rule-soft p-5" role="group" aria-labelledby="options-title">
+        <div className="flex flex-col gap-3 border-t border-line p-5" role="group" aria-labelledby="options-title">
           <PanelHead
             id="options-title"
             title={copy.start.advancedLabel}
@@ -296,7 +313,7 @@ export function StartForm() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-rule-soft bg-paper-3 px-5 py-4">
+        <div className="flex flex-wrap items-center gap-3 border-t border-line bg-panel-2 px-5 py-4">
           <Button type="submit" size="lg" variant="primary" disabled={!input || create.isPending} className="group">
             {create.isPending ? <Loader2 aria-hidden className="animate-spin" /> : null}
             {create.isPending ? copy.start.starting : copy.start.startButton}
@@ -315,7 +332,7 @@ export function StartForm() {
         <div className="flex flex-col gap-4 p-5" aria-live="polite">
           <PanelHead id="estimate-title" title={copy.start.estimateTitle} aside={<InfoTip content={copy.start.estimateTooltip} />} />
           {!input ? (
-            <div className="flex flex-col gap-1 rounded-box border border-dashed border-rule bg-paper-3 px-4 py-6 text-center">
+            <div className="flex flex-col gap-1 rounded-box border border-dashed border-line-strong bg-panel-2 px-4 py-6 text-center">
               <p className="text-small font-semibold text-ink">{copy.start.estimateEmptyTitle}</p>
               <p className="text-label text-ink-3">{copy.start.estimateEmptyBody}</p>
             </div>
@@ -323,7 +340,7 @@ export function StartForm() {
             <div className="flex flex-col gap-3" aria-busy="true" aria-label={copy.start.estimateLoading}>
               <Skeleton className="h-2.5 w-24" />
               <Skeleton className="h-9 w-48" />
-              <Skeleton className="h-2.5 w-full rounded-full" />
+              <Skeleton className="h-2.5 w-full rounded-box" />
               <Skeleton className="h-2.5 w-40" />
             </div>
           ) : estimate.isError ? (
@@ -339,15 +356,15 @@ export function StartForm() {
                 <span className="text-label text-ink-3">{copy.start.estimateRangeLabel}</span>
                 <p className="num flex items-baseline gap-2 text-ink">
                   <span className="sr-only">{copy.start.estimatePrefix} </span>
-                  <span className="text-title font-semibold tracking-tight">{estimate.data.credits_min}</span>
-                  <span className="text-small text-ink-3"> to </span>
-                  <span className="text-title font-semibold tracking-tight">{estimate.data.credits_max}</span>
+                  <TickNumber value={estimate.data.credits_min} />
+                  <span className="text-small text-ink-3"> {copy.start.estimateTo} </span>
+                  <TickNumber value={estimate.data.credits_max} />
                   <span className="text-small text-ink-3"> {copy.start.estimateUnit}</span>
                 </p>
               </div>
               <RangeMeter estimate={estimate.data} balance={wallet.data?.balance} />
               {estimate.data.basis && (
-                <p className="rounded-box bg-paper-2 px-3 py-2 text-label text-ink-2">
+                <p className="rounded-box bg-panel-2 px-3 py-2 text-label text-ink-2">
                   <span className="mr-1.5 font-medium text-ink">{copy.start.estimateBasis}</span>
                   {estimate.data.basis}
                 </p>
@@ -355,7 +372,7 @@ export function StartForm() {
             </>
           )}
         </div>
-        <div className="flex flex-col gap-2 border-t border-rule-soft p-5">
+        <div className="flex flex-col gap-2 border-t border-line p-5">
           <PanelHead title={copy.start.priceListTitle} aside={<InfoTip content={copy.start.priceListTooltip} />} />
           <PriceList />
         </div>

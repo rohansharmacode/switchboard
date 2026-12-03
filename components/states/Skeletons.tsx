@@ -21,19 +21,19 @@ const SUB_W = ["w-24", "w-32", "w-20", "w-28", "w-24", "w-36"];
 export function SkeletonRows({ rows = 5 }: { rows?: number }) {
   return (
     <Busy className="glass overflow-hidden">
-      <div className="flex h-10 items-center gap-4 border-b border-rule-soft bg-paper-3 px-4">
+      <div className="flex h-10 items-center gap-4 border-b border-line bg-panel-2 px-4">
         <Skeleton className="h-2.5 w-16" />
         <Skeleton className="ml-auto h-2.5 w-12 max-sm:hidden" />
         <Skeleton className="h-2.5 w-10" />
       </div>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-14 items-center gap-3 border-b border-rule-faint px-4 last:border-0">
-          <Skeleton className="size-8 shrink-0 rounded-full" />
+        <div key={i} className="flex h-14 items-center gap-3 border-b border-line px-4 last:border-0">
+          <Skeleton className="size-8 shrink-0 rounded-box" />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Skeleton className={cn("h-3", NAME_W[i % NAME_W.length])} />
             <Skeleton className={cn("h-2.5", SUB_W[i % SUB_W.length])} />
           </div>
-          <Skeleton className="h-5 w-16 rounded-full max-sm:hidden" />
+          <Skeleton className="h-5 w-16 rounded-box max-sm:hidden" />
           <Skeleton className="h-3 w-10" />
         </div>
       ))}
@@ -43,16 +43,16 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
 
 /**
  * KPI row placeholder in the same frame as KpiRow and KpiTile from components/charts:
- * hairline-ruled tiles with a label, a big number, a sub-line and a mini ring top right.
+ * cells split by 1px lines, each with a label, a big number, a sub-line and a small sparkline slot.
  */
 export function SkeletonTiles({ count = 3 }: { count?: number }) {
   return (
-    <Busy className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-rule-soft bg-rule-soft md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
+    <Busy className="grid grid-cols-2 gap-px overflow-hidden rounded-box border border-line bg-line md:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex min-w-0 flex-col gap-2 bg-paper px-4 py-3.5">
+        <div key={i} className="flex min-w-0 flex-col gap-2 bg-panel px-4 py-3.5">
           <div className="flex items-start justify-between gap-3">
             <Skeleton className="mt-1 h-2.5 w-20" />
-            <div aria-hidden className="size-9 shrink-0 rounded-full border-4 border-rule-faint" />
+            <Skeleton className="h-6 w-16 shrink-0" />
           </div>
           <Skeleton className={cn("h-10", ["w-20", "w-28", "w-16", "w-24"][i % 4])} />
           <Skeleton className="h-2.5 w-32" />
@@ -67,36 +67,38 @@ const BARS = [38, 62, 48, 80, 56, 70, 44, 90, 64, 52, 76, 60];
 
 /**
  * Chart placeholder in the same frame as ChartPanel from components/charts:
- * title and hint lines, legend chips, gridlines, then bars, an area or a donut.
+ * title and hint lines, a legend chip, gridlines, then bars or an area.
+ * kind "donut" is kept for old callers and draws labelled progress bars, the v2 replacement for donuts.
  */
 export function SkeletonChart({ kind = "bar", className }: { kind?: "bar" | "area" | "donut"; className?: string }) {
   return (
-    <Busy className={cn("flex min-w-0 flex-col gap-3 overflow-hidden rounded-card border border-rule-soft bg-paper p-4", className)}>
+    <Busy className={cn("flex min-w-0 flex-col gap-3 overflow-hidden rounded-box border border-line bg-panel p-4", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Skeleton className="h-2.5 w-28 max-w-full" />
           <Skeleton className="h-2.5 w-44 max-w-full" />
         </div>
-        <Skeleton className="h-5 w-14 shrink-0 rounded-full max-sm:hidden" />
+        <Skeleton className="h-5 w-14 shrink-0 max-sm:hidden" />
       </div>
       {kind === "donut" ? (
-        <div className="flex h-44 items-center gap-6">
-          <div aria-hidden className="size-32 shrink-0 rounded-full border-[16px] border-paper-2" />
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Skeleton className="size-2.5 rounded-full" />
-                <Skeleton className={cn("h-2.5 min-w-0", ["w-3/5", "w-2/5", "w-1/2", "w-1/3"][i])} />
-                <Skeleton className="ml-auto h-2.5 w-8" />
+        <div className="flex h-44 flex-col justify-center gap-4">
+          {[72, 54, 38, 20].map((w, i) => (
+            <div key={i} className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className={cn("h-2.5", NAME_W[i])} />
+                <Skeleton className="h-2.5 w-8" />
               </div>
-            ))}
-          </div>
+              <div className="h-1.5 rounded-box bg-panel-2">
+                <Skeleton className="h-full" style={{ width: `${w}%` }} />
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div aria-hidden className="relative h-44">
           <div className="absolute inset-0 flex flex-col justify-between">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="border-t border-dashed border-rule-faint" />
+              <div key={i} className="border-t border-dashed border-line" />
             ))}
           </div>
           {kind === "bar" ? (
@@ -113,11 +115,46 @@ export function SkeletonChart({ kind = "bar", className }: { kind?: "bar" | "are
           )}
         </div>
       )}
-      <div className="flex justify-between border-t border-rule-soft pt-2">
+      <div className="flex justify-between border-t border-line pt-2">
         {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-2 w-8" />
         ))}
       </div>
+    </Busy>
+  );
+}
+
+/**
+ * Competitor card grid placeholder: 24px logo square and name, mono domain, status badge,
+ * three stat rows and a footer action, matching the v2 competitor card pattern.
+ */
+export function SkeletonCards({ count = 3 }: { count?: number }) {
+  return (
+    <Busy className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex flex-col gap-4 rounded-box border border-line bg-panel p-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-6 shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className={cn("h-3", NAME_W[i % NAME_W.length])} />
+              <Skeleton className={cn("h-2.5", SUB_W[i % SUB_W.length])} />
+            </div>
+            <Skeleton className="h-[22px] w-20 shrink-0" />
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {[0, 1, 2].map((r) => (
+              <div key={r} className="flex items-center justify-between">
+                <Skeleton className={cn("h-2.5", ["w-24", "w-28", "w-20"][r])} />
+                <Skeleton className="h-2.5 w-12" />
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-between border-t border-line pt-3">
+            <Skeleton className="h-2.5 w-24" />
+            <Skeleton className="h-8 w-16" />
+          </div>
+        </div>
+      ))}
     </Busy>
   );
 }

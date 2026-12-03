@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { tk } from "@/components/ui/tokens";
 import { copy } from "@/lib/copy";
+import "./motion.css";
 
 const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
