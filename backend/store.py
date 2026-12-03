@@ -20,7 +20,11 @@ TABLES = (
     'CREATE TABLE IF NOT EXISTS provider_cache(cache_key TEXT PRIMARY KEY, response TEXT NOT NULL, expires_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS stream_events(campaign_id TEXT NOT NULL, seq INTEGER NOT NULL, event TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(campaign_id, seq))',
     'CREATE TABLE IF NOT EXISTS run_leases(campaign_id TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS agent_keys(id TEXT PRIMARY KEY, key_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_at TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS campaign_accounts(campaign_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)',
 )
+
+DEMO_ACCOUNT = 'demo'
 
 class HybridRow(dict):
     """Keep SQLite Row's name and index access on PostgreSQL results."""
@@ -103,8 +107,15 @@ def init():
             c.execute("CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END")
             c.execute("CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END")
 
-def balance(c):
-    return c.execute("SELECT COALESCE(SUM(CASE WHEN kind='charge' THEN -amount ELSE amount END),0) FROM ledger WHERE account_id='demo'").fetchone()[0]
+def balance(c, account_id=DEMO_ACCOUNT):
+    return c.execute("SELECT COALESCE(SUM(CASE WHEN kind='charge' THEN -amount ELSE amount END),0) FROM ledger WHERE account_id=?", (account_id,)).fetchone()[0]
+
+def account_for(c, campaign_id):
+    """The wallet a campaign bills: an agent key's wallet, or the shared demo wallet."""
+    if not campaign_id:
+        return DEMO_ACCOUNT
+    row = c.execute('SELECT account_id FROM campaign_accounts WHERE campaign_id=?', (campaign_id,)).fetchone()
+    return row[0] if row else DEMO_ACCOUNT
 
 def lock_wallet(c):
     if is_postgres():
@@ -120,8 +131,9 @@ def counters(c, campaign_id):
     llm = [e['llm'] for e in events if isinstance(e.get('llm'), dict)]
     return {'llm_calls': len(llm), 'llm_cost_usd': round(sum(m.get('cost_usd') or 0 for m in llm), 8), 'keenable_calls': sum(s in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search') for s in steps), 'builtwith_lookups': steps.count('builtwith_lookup') + steps.count('builtwith_change_lookup'), 'credits_spent': charges, 'credits_refunded': refunds}
 
-def ledger(c, kind, amount, key, campaign_id=None, prospect_id=None, action=None, ref_id=None):
-    c.execute('INSERT OR IGNORE INTO ledger VALUES(?,?,?,?,?,?,?,?,?,?)', (uid('led'), 'demo', campaign_id, prospect_id, action or kind, kind, amount, ref_id, key, now()))
+def ledger(c, kind, amount, key, campaign_id=None, prospect_id=None, action=None, ref_id=None, account_id=None):
+    account_id = account_id or account_for(c, campaign_id)
+    c.execute('INSERT OR IGNORE INTO ledger VALUES(?,?,?,?,?,?,?,?,?,?)', (uid('led'), account_id, campaign_id, prospect_id, action or kind, kind, amount, ref_id, key, now()))
 
 def publish(c, campaign_id, event, data):
     if is_postgres():
