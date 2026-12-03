@@ -3,28 +3,6 @@ import type { LedgerEntry } from "@/lib/api/types";
 
 export type Kind = LedgerEntry["kind"];
 
-export interface LedgerTotals {
-  debits: number;
-  refunds: number;
-  topups: number;
-  counts: Record<Kind, number>;
-  campaigns: number;
-}
-
-export function ledgerTotals(ledger: LedgerEntry[]): LedgerTotals {
-  const t: LedgerTotals = { debits: 0, refunds: 0, topups: 0, counts: { debit: 0, refund: 0, topup: 0 }, campaigns: 0 };
-  const campaigns = new Set<string>();
-  for (const e of ledger) {
-    t.counts[e.kind] += 1;
-    if (e.kind === "debit") t.debits += Math.abs(e.credits);
-    else if (e.kind === "refund") t.refunds += Math.abs(e.credits);
-    else t.topups += Math.abs(e.credits);
-    if (e.campaign_id) campaigns.add(e.campaign_id);
-  }
-  t.campaigns = campaigns.size;
-  return t;
-}
-
 export interface BalanceRow {
   entry: LedgerEntry;
   /** Balance right after this row, walked back from the live balance. */
@@ -44,27 +22,4 @@ export function runningBalance(ledger: LedgerEntry[], balance: number): { start:
     after -= sorted[k].entry.credits;
   }
   return { start: after, rows };
-}
-
-export interface StepSpend {
-  action: string;
-  credits: number;
-  rows: number;
-}
-
-/** Debited credits grouped by action, in price list order when known. */
-export function spendByStep(ledger: LedgerEntry[], order: string[]): StepSpend[] {
-  const m = new Map<string, StepSpend>();
-  for (const e of ledger) {
-    if (e.kind !== "debit") continue;
-    const s = m.get(e.action) ?? { action: e.action, credits: 0, rows: 0 };
-    s.credits += Math.abs(e.credits);
-    s.rows += 1;
-    m.set(e.action, s);
-  }
-  const rank = (a: string) => {
-    const i = order.indexOf(a);
-    return i === -1 ? order.length : i;
-  };
-  return [...m.values()].sort((a, b) => rank(a.action) - rank(b.action) || a.action.localeCompare(b.action));
 }

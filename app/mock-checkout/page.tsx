@@ -31,9 +31,9 @@ function MockCheckout() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col rounded-card border border-rule-soft bg-paper">
+    <div className="mx-auto flex w-full max-w-xl flex-col rounded-[var(--radius,8px)] border border-rule-soft bg-paper">
       <div className="flex items-center justify-between gap-4 border-b border-rule-soft px-4 py-3">
-        <span className="inline-flex items-center gap-2 font-mono text-micro font-medium tracking-wide text-creem uppercase">
+        <span className="inline-flex items-center gap-2 font-mono text-micro font-medium tracking-wide text-ink-2 uppercase">
           <CreditCard aria-hidden className="size-4" />
           CREEM
         </span>
@@ -69,7 +69,7 @@ function MockCheckout() {
             {text.noPack}
           </p>
         ) : phase === "paid" ? (
-          <p role="status" className="text-lead font-semibold text-good">
+          <p role="status" className="text-lead font-semibold text-accent">
             {text.paid}
           </p>
         ) : (

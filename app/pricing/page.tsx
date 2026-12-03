@@ -2,7 +2,6 @@
 
 import type React from "react";
 
-import { BarChart, ChartPanel } from "@/components/charts";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/states/ErrorState";
 import { SkeletonRows, SkeletonTiles } from "@/components/states/Skeletons";
@@ -10,6 +9,7 @@ import { TestModeBadge } from "@/components/shell/TestModeBadge";
 import { money, perCredit } from "@/components/wallet/money";
 import { useKnownPacks } from "@/components/wallet/packs";
 import { Panel } from "@/components/wallet/Panel";
+import { PriceTable } from "@/components/wallet/PriceTable";
 import { useCheckout } from "@/components/wallet/useCheckout";
 import { SchemaMismatchError } from "@/lib/api/errors";
 import { usePricing } from "@/lib/api/queries";
@@ -65,7 +65,6 @@ export default function PricingPage() {
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
       <header className="flex flex-col gap-1 xl:col-span-12">
         <h1 className="text-title font-semibold">{p.title}</h1>
-        <p className="text-small text-ink-3">{p.sub}</p>
       </header>
 
       {pricing.isPending ? (
@@ -82,43 +81,11 @@ export default function PricingPage() {
           />
         </div>
       ) : items.length === 0 ? (
-        <p className="rounded-card border border-dashed border-rule bg-paper px-4 py-6 text-body text-ink-2 xl:col-span-12">
+        <p className="rounded-[var(--radius,8px)] border border-dashed border-rule bg-paper px-4 py-6 text-body text-ink-2 xl:col-span-12">
           {copy.wallet.priceEmptyBody}
         </p>
       ) : (
-        <>
-          <Panel
-            id="price-table"
-            title={p.tableTitle}
-            aside={<span className="num font-mono text-label text-ink-3">{p.steps(items.length)}</span>}
-            className="xl:col-span-7"
-          >
-            <table className="w-full border-collapse text-small">
-              <thead className="bg-paper-3">
-                <tr className="border-b border-rule-soft">
-                  <th scope="col" className="mono-label px-4 py-2 text-left">{p.columns.action}</th>
-                  <th scope="col" className="mono-label px-3 py-2 text-left">{p.columns.code}</th>
-                  <th scope="col" className="mono-label px-4 py-2 text-right">{p.columns.credits}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.action} className="border-b border-rule-faint last:border-b-0 hover:bg-paper-2">
-                    <td className="px-4 py-2 text-ink">{item.label ?? item.action}</td>
-                    <td className="px-3 py-2 font-mono text-micro text-ink-3">{item.action}</td>
-                    <td className="num px-4 py-2 text-right font-mono font-semibold text-ink">{nf.format(item.credits)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
-          <ChartPanel title={p.chartTitle} hint={p.chartSub} className="xl:col-span-5">
-            <BarChart
-              title={p.chartTitle}
-              data={items.map((item) => ({ key: item.action, label: item.label ?? item.action, value: item.credits }))}
-            />
-          </ChartPanel>
-        </>
+        <PriceTable items={items} className="xl:col-span-12" />
       )}
 
       {pricing.isPending ? (
