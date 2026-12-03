@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/cn";
+import { copy } from "@/lib/copy";
 
 const nf = new Intl.NumberFormat("en-US");
 
@@ -24,9 +25,9 @@ export function WalletBadge({ balance, low = false, unavailable = false, href = 
         low && "bg-warn-bg ring-1 ring-warn/50",
         className,
       )}
-      aria-label={balance === undefined ? "Credits loading" : `${nf.format(balance)} credits. Open wallet`}
+      aria-label={balance === undefined ? copy.shell.creditsLoading : copy.shell.creditsAria(nf.format(balance))}
     >
-      <span className="label">Credits</span>
+      <span className="label">{copy.shell.creditsLabel}</span>
       {balance === undefined && unavailable ? (
         <span className="num text-lead font-semibold text-ink-3">-</span>
       ) : balance === undefined ? (

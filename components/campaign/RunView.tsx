@@ -60,7 +60,7 @@ export function RunView({ params }: { params: Promise<{ id: string }> }) {
         </>
       ) : (
         <>
-          <RunCounters counters={counters ?? ZERO} from={ZERO} />
+          {counters ? <RunCounters counters={counters} from={ZERO} /> : <SkeletonTiles count={3} />}
           {paused && (
             <p className="border border-warn bg-warn-bg px-5 py-3 text-body text-warn">{copy.campaign.paused}</p>
           )}

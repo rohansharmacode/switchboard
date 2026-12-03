@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useWallet } from "@/lib/api/queries";
+import { copy } from "@/lib/copy";
 import { Breadcrumb } from "./Breadcrumb";
 import { ReplayBadge } from "./ReplayBadge";
 import { WalletBadge } from "./WalletBadge";
@@ -19,15 +20,15 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
     <header className="pt-4">
       <div className="mx-auto flex h-20 max-w-[1360px] items-center gap-6 px-8">
         <Link href="/" className="text-small font-bold tracking-[0.18em] text-ink uppercase lg:hidden">
-          Switchboard
+          {copy.shell.productName}
         </Link>
         <Breadcrumb />
         <nav className="flex items-center gap-4 text-small lg:hidden">
           <Link href="/" className="text-ink-2 hover:text-ink">
-            New campaign
+            {copy.shell.newCampaign}
           </Link>
           <Link href="/wallet" className="text-ink-2 hover:text-ink">
-            Wallet
+            {copy.shell.wallet}
           </Link>
         </nav>
         <div className="ml-auto flex items-center">

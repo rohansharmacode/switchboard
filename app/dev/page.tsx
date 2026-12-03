@@ -103,7 +103,7 @@ const PAYMENT: PaymentRequired = {
 
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-5 border-t border-rule pt-6">
+    <section className="glass flex flex-col gap-5 p-6">
       <div className="flex items-baseline gap-4">
         <h2 className="text-title font-semibold">{title}</h2>
         {note && <p className="text-small text-ink-3">{note}</p>}
@@ -115,7 +115,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 function Swatch({ name, varName }: { name: string; varName: string }) {
   return (
-    <div className="flex flex-col border border-rule">
+    <div className="glass-inner flex flex-col overflow-hidden">
       <span className="h-14" style={{ background: `var(${varName})` }} />
       <span className="label border-t border-rule px-3 py-2">{name}</span>
     </div>
@@ -127,8 +127,8 @@ export default function DevPage() {
   const [open, setOpen] = useState(false);
   const [waiting, setWaiting] = useState(false);
 
-  // Hidden in production unless NEXT_PUBLIC_SHOW_DEV=1.
-  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SHOW_DEV !== "1") notFound();
+  // Hidden in production.
+  if (process.env.NODE_ENV === "production") notFound();
 
   return (
     <div className="flex flex-col gap-12">
@@ -164,10 +164,10 @@ export default function DevPage() {
       </Section>
 
       <Section title="Shell" note="Header, wallet balance and status badges.">
-        <div className="border border-rule">
+        <div className="glass overflow-hidden">
           <Header balance={1240} replay />
         </div>
-        <div className="flex h-14 items-stretch gap-6 border border-rule">
+        <div className="glass flex h-14 items-stretch gap-6">
           <WalletBadge balance={1240} />
           <WalletBadge balance={4} low />
           <WalletBadge />
@@ -208,10 +208,10 @@ export default function DevPage() {
 
       <Section title="Top up" note="The 402 dialog, shown inline. Left: ready. Right: waiting for payment.">
         <div className="grid grid-cols-2 gap-6">
-          <div className="border border-rule">
+          <div className="glass overflow-hidden">
             <PaymentPanel {...PAYMENT} onSimulatePay={() => setWaiting(false)} />
           </div>
-          <div className="border border-rule">
+          <div className="glass overflow-hidden">
             <PaymentPanel {...PAYMENT} waiting onSimulatePay={() => setWaiting(false)} />
           </div>
         </div>
