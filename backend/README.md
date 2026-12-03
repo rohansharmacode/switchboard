@@ -15,3 +15,14 @@ Create one Creem test product for credit top-ups. In test mode, `GET /api/wallet
 Keenable, BuiltWith, and Anthropic keys are required for a live run. The standard `ANTHROPIC_API_KEY` name is preferred; the existing `ANTHRPIC_API_KEY` spelling is also accepted. Keenable searches for competitors and their pricing pages. When the broad search returns comparison articles, Claude extracts competitor names from those Keenable results and the runner performs targeted Keenable pricing searches. Claude then selects up to three direct pricing pages before any BuiltWith lookup; the selection is cached for seven days. `MAX_COMPETITORS` and `MAX_LEADS` bound the provider lookups and lead charges per run; lower them for a low-credit demo. The runner records only price changes supported by a historical result with a capture timestamp; if no timestamp is supplied, history is unavailable. `KEENABLE_QUERY_TIME` selects the point-in-time search date. BuiltWith Lists API detection dates are used for lead recency. Successful BuiltWith list and change responses are cached in SQLite for seven days by default (`BUILTWITH_CACHE_HOURS`); cached reads do not spend additional BuiltWith API credits. The BuiltWith Change API is off by default because it uses a separate credit allocation; set `BUILTWITH_CHANGES_ENABLED=true` only when that allocation is funded. The runner continues with Lists evidence if Change is unavailable. Contacts are outside the current frontend contract and are not fetched. A failed provider call sets the campaign to `failed`, refunds its run charge once, and emits an error event. A run costs 20 credits and each lead costs 40 credits by default; both prices can be set with `CREDITS_PER_RUN` and `CREDITS_PER_LEAD`. Unqualified leads are charged and refunded atomically. Integration calls are counted but do not spend Switchboard credits. Discount offers and outreach are deferred.
 
 This process runs work in its FastAPI worker and stores stream events in SQLite. Use a single Uvicorn worker for the demo. Production deployment needs an external job runner and event bus before horizontal scaling.
+
+## Public backend deployment
+
+A container build is available at the repository root:
+
+```sh
+docker build -f Dockerfile.backend -t switchboard-backend .
+docker run -p 8000:8000 -v switchboard-data:/data --env-file backend/.env -e SWITCHBOARD_DB=/data/switchboard.sqlite3 -e FRONTEND_SUCCESS_URL=https://switchboard-five-iota.vercel.app/wallet switchboard-backend
+```
+
+Use a host with a persistent `/data` volume and one process. Set `FRONTEND_ORIGINS` to the exact Vercel origin. After deployment, set `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=https://<public-backend-host>` in the Vercel frontend project and redeploy it. The current public Vercel page still renders “Mock API”; CORS alone does not connect it to the local backend.

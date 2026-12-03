@@ -159,9 +159,12 @@ class ApiTests(unittest.TestCase):
         async def fake_request(method, url, **kwargs):
             captured.update(kwargs['payload'])
             return {'id': 'ch_test', 'checkout_url': 'https://checkout.creem.io/ch_test'}
-        with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example'}), patch('backend.providers.request', fake_request):
+        with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example', 'FRONTEND_SUCCESS_URL': ''}), patch('backend.providers.request', fake_request):
             asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
+        with patch.dict(os.environ, {'FRONTEND_SUCCESS_URL': 'https://switchboard-five-iota.vercel.app/wallet'}), patch('backend.providers.request', fake_request):
+            asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
+        self.assertEqual(captured['success_url'], 'https://switchboard-five-iota.vercel.app/wallet')
 
     def test_run_skips_unfunded_change_api(self):
         with store.db() as c:
