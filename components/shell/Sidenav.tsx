@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { Kbd } from "@/components/ui/kbd";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Tip } from "@/components/ui/tooltip";
 import { copy } from "@/lib/copy";
@@ -26,6 +25,7 @@ import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 import { openPalette } from "./CommandPalette";
 import { Logo } from "./Logo";
 import { recordVisit, useOpenCampaignId, useRecent } from "./recent";
+import { useApiMode } from "@/lib/api/useMode";
 
 type Item = {
   label: string;
@@ -71,8 +71,6 @@ function visitLabel(pathname: string): { label: string; campaignId?: string } | 
   if (pathname === "/new") return { label: n.newCampaign };
   return null;
 }
-
-export const API_MODE = process.env.NEXT_PUBLIC_API_MODE === "live" ? "live" : "mock";
 
 /** Left navigation grouped like console services. Reads the path, fetches nothing. */
 export function Sidenav() {
@@ -125,7 +123,7 @@ function CompetitorList({ campaignId, pathname }: { campaignId: string; pathname
               aria-current={active ? "page" : undefined}
               className={cn(ROW, active ? ROW_ACTIVE : ROW_IDLE)}
             >
-              <CompanyLogo domain={c.domain} name={c.name} size={24} />
+              <CompanyLogo domain={c.domain} name={c.name} size={18} />
               <span className="truncate">{c.name}</span>
             </Link>
           </li>
@@ -221,23 +219,21 @@ function Recent({ pathname }: { pathname: string }) {
 }
 
 function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: string | undefined }) {
+  const mode = useApiMode();
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[var(--sidenav-w)] flex-col overflow-y-auto px-3 pt-4 pb-4 lg:flex">
       <Link href="/" className="flex h-10 items-center rounded-box px-2.5">
         <Logo />
       </Link>
 
+      {/* Same box, icon size and gap as the nav rows, so icon and label share their columns. */}
       <button
         type="button"
         onClick={openPalette}
-        className="mt-4 flex h-9 items-center gap-4 rounded-box border border-rule-soft bg-paper pr-3 pl-[calc(--spacing(2.5)-1px)] text-left text-small text-ink-3 transition-colors hover:border-rule hover:text-ink-2"
+        className="mt-3 flex h-10 items-center gap-3 rounded-box border border-rule-soft bg-paper pr-2.5 pl-[calc(--spacing(2.5)-1px)] text-left text-body text-ink-3 transition-colors hover:border-rule hover:text-ink-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
-        <Search aria-hidden className="size-4" />
-        <span className="flex-1">{copy.shell.search}</span>
-        <span className="flex gap-1">
-          <Kbd>⌘</Kbd>
-          <Kbd>K</Kbd>
-        </span>
+        <Search aria-hidden className="size-5 shrink-0" />
+        <span className="flex-1 truncate">{copy.shell.search}</span>
       </button>
 
       <nav aria-label={n.main} className="mt-6 flex flex-col gap-6">
@@ -257,8 +253,8 @@ function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: s
       <div className="mt-auto px-2.5 pt-4">
         <Tip content={copy.shell.apiModeTooltip} side="right">
           <span className="inline-flex items-center gap-2 font-mono text-micro text-ink-2">
-            <StatusDot tone={API_MODE === "live" ? "good" : "warn"} />
-            {copy.shell.apiMode[API_MODE]}
+            <StatusDot tone={mode === "live" ? "good" : "warn"} />
+            {copy.shell.apiMode[mode]}
           </span>
         </Tip>
       </div>

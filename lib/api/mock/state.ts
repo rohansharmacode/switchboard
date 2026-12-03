@@ -104,6 +104,11 @@ export function newRecord(campaign: Campaign, dataset: Dataset, finished: boolea
 }
 
 export function nextCampaignId(preset: Preset): string {
+  // Demo: every run starts from a full wallet, so a second run looks like the first.
+  if (demo) {
+    store.balance = DEMO_BALANCE;
+    store.balanceListeners.forEach((fn) => fn());
+  }
   store.seq += 1;
   return `cmp_${preset}_${String(store.seq).padStart(3, "0")}`;
 }
@@ -112,14 +117,15 @@ export function addRecord(rec: CampaignRecord): void {
   store.records.set(rec.campaign.id, rec);
 }
 
-// Ids like cmp_creem_replay always resolve to a finished dataset.
+// Ids like cmp_creem_replay always resolve to a finished dataset. So do run ids like
+// cmp_creem_001 after a page reload, which clears the in-browser store.
 export function getRecord(id: string): CampaignRecord | undefined {
   const existing = store.records.get(id);
   if (existing) return existing;
-  const m = /^cmp_(creem|keenable|verda)_replay$/.exec(id);
+  const m = /^cmp_(creem|keenable|verda)_(replay|\d+)$/.exec(id);
   if (!m) return undefined;
   const ds = DATASETS[m[1] as Preset];
-  const rec = newRecord({ ...ds.campaign }, ds, true);
+  const rec = newRecord({ ...ds.campaign, id }, ds, true);
   store.records.set(id, rec);
   return rec;
 }
@@ -184,6 +190,18 @@ export function nextEventId(rec: CampaignRecord): string {
 }
 
 // Test hook: 0 makes the simulated run finish almost instantly.
+/** Demo run: about 5 s instead of 25 s, and enough credits that it never stops for a top-up. */
+export const DEMO_TIME_SCALE = 0.2;
+export const DEMO_BALANCE = 5000;
+let demo = false;
+export function startDemo(): void {
+  demo = true;
+  store.timeScale = DEMO_TIME_SCALE;
+  // Run ids from the clock, so an id never repeats after a page reload.
+  store.seq = Math.floor(Date.now() / 1000) % 1_000_000;
+  store.balance = DEMO_BALANCE;
+}
+
 export function setTimeScale(scale: number): void {
   store.timeScale = scale;
 }
@@ -202,4 +220,5 @@ export function reset(): void {
   store.timeScale = keep.scale;
   store.seq = keep.seq; // ids never repeat after reset
   store.ledgerSeq = keep.ledgerSeq;
+  if (demo) store.balance = DEMO_BALANCE;
 }
