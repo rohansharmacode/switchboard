@@ -1,36 +1,44 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { Header } from "@/components/shell/Header";
 import { PoweredBy } from "@/components/shell/PoweredBy";
+import { ShellChrome, ShellOverlays } from "@/components/shell/ShellEffects";
 import { Sidenav } from "@/components/shell/Sidenav";
+import { copy } from "@/lib/copy";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+/*
+  Geist for UI and display: drawn for developer tools, with tight technical
+  proportions that stay legible at projector size. Geist Mono shares its
+  metrics, so credits, ids, timestamps and URLs line up with the sans.
+*/
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Switchboard",
-  description: "Find the customers your competitor just upset.",
+  title: { default: copy.shell.productName, template: `%s | ${copy.shell.productName}` },
+  description: copy.start.headline,
+  openGraph: { title: copy.shell.productName, description: copy.start.headline },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full bg-paper-2 text-ink">
-        <Providers>
-          <Sidenav />
-          <div className="flex min-h-screen flex-col lg:pl-[240px]">
-            <div className="flex flex-1 flex-col bg-paper lg:mt-2 lg:mr-2 lg:rounded-t-large lg:border lg:border-b-0 lg:border-rule-soft">
-              <Header />
-              <main className="mx-auto w-full max-w-[1360px] flex-1 px-8 py-8">{children}</main>
-              <PoweredBy />
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} h-full antialiased`}>
+      <body className="min-h-full bg-page text-ink">
+        <ShellChrome>
+          <Providers>
+            <Sidenav />
+            <div className="flex min-h-screen flex-col lg:pl-[var(--sidenav-w)]">
+              <div className="flex flex-1 flex-col bg-paper lg:mt-2 lg:mr-2 lg:rounded-t-large lg:border lg:border-b-0 lg:border-rule-soft">
+                <Header />
+                <main className="mx-auto w-full max-w-[var(--content-max)] flex-1 px-6 py-8 lg:px-8">{children}</main>
+                <PoweredBy />
+              </div>
             </div>
-          </div>
-        </Providers>
+            <ShellOverlays />
+          </Providers>
+        </ShellChrome>
       </body>
     </html>
   );
