@@ -81,7 +81,7 @@ export function CompetitorTabs({
           <TabsPrimitive.List
             aria-label={text.tabsLabel}
             title={text.keysHint}
-            className="flex gap-1 overflow-x-auto border-b border-line [mask-image:linear-gradient(to_right,#000_92%,transparent)] [scrollbar-width:none]"
+            className="flex gap-1 overflow-x-auto border-b border-line [mask-image:linear-gradient(to_right,black_92%,transparent)] [scrollbar-width:none]"
           >
             {rows.map(({ competitor: c, window: w, customers }) => {
               const on = c.domain === active;
