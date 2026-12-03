@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CirclePlay, Globe, Loader2, SlidersHorizontal, Zap } from "lucide-react";
@@ -67,8 +67,11 @@ function PriceList() {
 
 export function StartForm() {
   const router = useRouter();
-  const [url, setUrl] = useState("");
-  const [preset, setPreset] = useState<Preset | undefined>();
+  // The console's preset picker links here with ?preset=, which prefills the form.
+  const initial = useSearchParams().get("preset");
+  const startPreset = PRESET_ORDER.find((p) => p === initial);
+  const [url, setUrl] = useState(startPreset ? PRESET_URLS[startPreset] : "");
+  const [preset, setPreset] = useState<Preset | undefined>(startPreset);
   const [region, setRegion] = useState("");
   const [icp, setIcp] = useState("");
   const [touched, setTouched] = useState(false);

@@ -31,7 +31,7 @@ export function RunLog({ events, running = false }: RunLogProps) {
     <section aria-labelledby="run-log-title" className="flex flex-col gap-3">
       <SectionHeader id="run-log-title" label={copy.run.logTitle} count={events.length} />
       <div className="glass overflow-hidden">
-        <div className={cn(LOG_GRID, "h-10 border-b border-rule-soft px-5")}>
+        <div className={cn(LOG_GRID, "h-9 border-b border-rule-soft bg-paper-3 px-5")}>
           <span className="mono-label">{c.time}</span>
           <span className="mono-label">{c.source}</span>
           <span className="mono-label">{c.step}</span>

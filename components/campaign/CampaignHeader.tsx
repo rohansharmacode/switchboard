@@ -14,7 +14,7 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
 /** Page title for a campaign. Status and replay live in the sticky header crumbs. */
 export function CampaignHeader({ campaign }: { campaign: Campaign }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
       <h1 className="text-title font-semibold">{campaign.product_name}</h1>
       <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-label text-ink-3">
         <div className="flex items-center gap-2">

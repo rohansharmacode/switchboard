@@ -17,7 +17,7 @@ const timeFmt = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** Shared grid so the head, stage rows and step rows line up. */
-export const LOG_GRID = "grid grid-cols-[5.5rem_8rem_1fr_4.5rem] items-center gap-4";
+export const LOG_GRID = "grid grid-cols-[5.5rem_7.5rem_1fr_4rem] items-center gap-4";
 
 function Delta({ value }: { value: number }) {
   if (value === 0) return <span className="num font-mono text-ink-3">0</span>;
@@ -40,9 +40,9 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
 
   return (
     <section className="border-b border-rule-soft last:border-b-0">
-      <header className="flex h-12 items-center gap-3 bg-paper-3/60 px-5">
+      <header className="flex h-10 items-center gap-3 border-b border-rule-faint bg-paper-3/60 px-5">
         <span className="num font-mono text-micro text-ink-3">{String(index).padStart(2, "0")}</span>
-        <h3 className="text-body font-semibold">{STAGE_LABEL[stage]}</h3>
+        <h3 className="text-small font-semibold">{STAGE_LABEL[stage]}</h3>
         {active && (
           <span className="inline-flex h-6 items-center gap-2 rounded-chip bg-accent-soft px-2 font-mono text-micro tracking-[0.06em] text-accent uppercase">
             <StatusDot tone="live" pulse />
@@ -66,7 +66,7 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               className={cn(
                 LOG_GRID,
-                "relative min-h-12 border-t border-rule-faint px-5 py-2.5 transition-colors hover:bg-paper-3",
+                "relative min-h-10 border-t border-rule-faint px-5 py-1.5 transition-colors first:border-t-0 hover:bg-paper-3",
                 refund && "bg-good-bg/60",
                 pay && "bg-warn-bg/60",
               )}
@@ -78,8 +78,10 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
                 {timeFmt.format(new Date(e.ts))}
               </time>
               <SourceTag source={e.source} />
-              <p className="min-w-0 text-body leading-snug">{e.message}</p>
-              <span className="text-right text-body">
+              <p className="min-w-0 truncate text-small text-ink" title={e.message}>
+                {e.message}
+              </p>
+              <span className="text-right text-small">
                 <Delta value={e.credits_delta} />
               </span>
             </motion.li>

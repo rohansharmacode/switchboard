@@ -9,7 +9,9 @@ import {
   CirclePlay,
   CirclePlus,
   CornerDownLeft,
+  LayoutGrid,
   Loader2,
+  ReceiptText,
   Search,
   Send,
   Target,
@@ -21,6 +23,7 @@ import {
 import { cn } from "@/components/ui/cn";
 import { Kbd } from "@/components/ui/kbd";
 import { PRESET_ORDER, PRESET_URLS, REPLAY_ID } from "@/components/start/presets";
+import { PaymentRequiredError } from "@/lib/api/errors";
 import { useCreateCampaign } from "@/lib/api/queries";
 import type { Preset } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
@@ -82,7 +85,10 @@ export function CommandPalette() {
       setOpen(false);
       router.push(href);
     };
-    const list: Command[] = [{ id: "new", group: "go", label: n.newCampaign, icon: CirclePlus, run: go("/") }];
+    const list: Command[] = [
+      { id: "home", group: "go", label: n.consoleHome, icon: LayoutGrid, run: go("/") },
+      { id: "new", group: "go", label: n.newCampaign, icon: CirclePlus, run: go("/new") },
+    ];
     if (campaignId) {
       const base = `/c/${campaignId}`;
       list.push(
@@ -92,7 +98,10 @@ export function CommandPalette() {
         { id: "outreach", group: "go", label: n.outreach, icon: Send, hint: campaignId, run: go(`${base}/outreach`) },
       );
     }
-    list.push({ id: "wallet", group: "go", label: n.wallet, icon: Wallet, run: go("/wallet") });
+    list.push(
+      { id: "wallet", group: "go", label: n.wallet, icon: Wallet, run: go("/wallet") },
+      { id: "pricing", group: "go", label: n.priceList, icon: ReceiptText, run: go("/pricing") },
+    );
     for (const p of PRESET_ORDER) {
       list.push({
         id: `preset-${p}`,
@@ -209,7 +218,7 @@ export function CommandPalette() {
                 </li>
               ))}
             </ul>
-            {create.isError && <p className="border-t border-rule-soft px-4 py-2 text-small text-bad">{copy.palette.startFailed}</p>}
+            {create.isError && !(create.error instanceof PaymentRequiredError) && <p className="border-t border-rule-soft px-4 py-2 text-small text-bad">{copy.palette.startFailed}</p>}
             <div className="flex h-10 items-center gap-4 border-t border-rule-soft bg-paper-3 px-4 text-small text-ink-3">
               <LogoMark size={16} />
               <span className="ml-auto flex items-center gap-1.5">

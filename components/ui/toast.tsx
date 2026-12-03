@@ -8,27 +8,52 @@ import { copy } from "@/lib/copy";
 
 export type ToastTone = "refund" | "success";
 
-export type Toast = { id: number; tone: ToastTone; title: string; body?: string };
+export type Toast = { id: number; tone: ToastTone; title: string; body?: string; key?: string };
 
 const TTL_MS = 5000;
-const MAX = 4;
+const MAX = 3;
 
 let toasts: Toast[] = [];
 let nextId = 1;
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 export function dismissToast(id: number) {
+  const timer = timers.get(id);
+  if (timer) clearTimeout(timer);
+  timers.delete(id);
   toasts = toasts.filter((t) => t.id !== id);
   emit();
 }
 
+function arm(id: number) {
+  const old = timers.get(id);
+  if (old) clearTimeout(old);
+  timers.set(id, setTimeout(() => dismissToast(id), TTL_MS));
+}
+
+/** True while a toast with this key is on screen. */
+export function hasToast(key: string): boolean {
+  return toasts.some((t) => t.key === key);
+}
+
 /** Push a toast from anywhere on the client. */
 export function toast(input: Omit<Toast, "id">): number {
+  // A keyed toast replaces the one on screen with the same key and restarts its timer.
+  const existing = input.key ? toasts.find((t) => t.key === input.key) : undefined;
+  if (existing) {
+    toasts = toasts.map((t) => (t.id === existing.id ? { ...input, id: existing.id } : t));
+    arm(existing.id);
+    emit();
+    return existing.id;
+  }
   const id = nextId++;
-  toasts = [...toasts, { ...input, id }].slice(-MAX);
+  toasts = [...toasts, { ...input, id }];
+  for (const dropped of toasts.slice(0, Math.max(0, toasts.length - MAX))) timers.delete(dropped.id);
+  toasts = toasts.slice(-MAX);
+  arm(id);
   emit();
-  setTimeout(() => dismissToast(id), TTL_MS);
   return id;
 }
 
@@ -37,7 +62,8 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 const snapshot = () => toasts;
-const serverSnapshot = (): Toast[] => [];
+const EMPTY: Toast[] = [];
+const serverSnapshot = (): Toast[] => EMPTY;
 
 const ICON = { refund: Undo2, success: CircleCheck } as const;
 
@@ -60,7 +86,7 @@ export function Toaster() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, x: 24 }}
               transition={{ type: "spring", stiffness: 420, damping: 34 }}
-              className="pointer-events-auto flex items-start gap-3 rounded-card border border-rule-soft bg-paper p-4 shadow-pop"
+              className="pointer-events-auto flex items-start gap-3 rounded-card border border-rule-soft bg-paper p-4 shadow-[var(--shadow-pop)]"
             >
               <span
                 aria-hidden
