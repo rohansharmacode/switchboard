@@ -260,6 +260,26 @@ class ApiTests(unittest.TestCase):
             asyncio.run(run('cmp_multi'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
         self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
+
+    def test_builtwith_error_for_one_competitor_does_not_fail_the_run(self):
+        from backend import providers
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_bwfail', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+            store.ledger(c, 'topup', 100, 'topup:bwfail')
+        async def search(query, query_time=None):
+            if 'competitors' in query:
+                return {'results': [{'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]}
+            return {'results': []}
+        async def fetch(url):
+            return {'results': [{'url': url, 'content': 'Current price'}]}
+        async def builtwith(name):
+            if name == 'Rival':
+                raise providers.ProviderError('BuiltWith list lookup returned an error')
+            return {'Results': {'R11': []}}
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith):
+            asyncio.run(run('cmp_bwfail'))
+        self.assertEqual(self.client.get('/api/campaigns/cmp_bwfail').json()['status'], 'done')
+        self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_bwfail/competitors').json()}, {'rival.com', 'other.com'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 80)
 
     def test_provider_failure_refunds_run_once(self):

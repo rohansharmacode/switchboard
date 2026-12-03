@@ -314,7 +314,7 @@ async def run(campaign_id):
         await run_failed(campaign_id, exc)
 
 def history_as_of():
-    days = int(os.getenv('KEENABLE_HISTORY_DAYS', '90'))
+    days = int(os.getenv('KEENABLE_HISTORY_DAYS', '365'))
     return (datetime.now(timezone.utc) - timedelta(days=days)).strftime('%Y-%m-%dT00:00:00Z')
 
 async def pricing_history(url):
@@ -396,7 +396,12 @@ async def competitor_loop(campaign_id, candidates, prefetch):
                 triggers = competitor['triggers']
             else:
                 c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
-        listing = await prefetch[pricing_url][1]
+        try:
+            listing = await prefetch[pricing_url][1]
+        except providers.ProviderError:
+            # One competitor without BuiltWith data must not fail the whole run.
+            emit(campaign_id, 'prospects', 'builtwith_unavailable', f'BuiltWith has no install list for {name}', 'builtwith', event_type='step')
+            continue
         list_cached = listing.get('_switchboard_cache_hit', False)
         emit(campaign_id, 'prospects', 'builtwith_cache_hit' if list_cached else 'builtwith_lookup', f'Looked up {name} installations', 'builtwith', event_type='step' if list_cached else None)
         emit(campaign_id, 'prospects', 'counters', 'Integration counters updated')
