@@ -19,6 +19,7 @@ Updated: 3 Dec, 13:30 Helsinki.
 - Wave 2 merged: design system and hero components, API layer (core-reviewed), mock mode (core-reviewed), copy.
 
 ## Queue
+0. After restyle merges: fix wave 3 review items: prospects empty link to /c/[id]; PaymentHost show checkout failure; dev route gate on NODE_ENV only (drop NEXT_PUBLIC_SHOW_DEV); RunView dashes before first counters; outreach nested main; move hardcoded strings to copy.ts.
 1. demo-tester. 4. Live wiring by 16:30. 5. Audit 17:00. 6. Freeze 17:30.
 
 ## Blocked
