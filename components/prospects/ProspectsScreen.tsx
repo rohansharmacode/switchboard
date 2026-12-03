@@ -1,0 +1,53 @@
+"use client";
+
+import Link from "next/link";
+import { use } from "react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/states/EmptyState";
+import { ErrorState } from "@/components/states/ErrorState";
+import { SkeletonRows } from "@/components/states/Skeletons";
+import { ReplayBadge } from "@/components/shell/ReplayBadge";
+import { ProspectsTable } from "@/components/prospects/ProspectsTable";
+import { SchemaMismatchError } from "@/lib/api/errors";
+import { useCampaign, useCompetitors, useProspects } from "@/lib/api/queries";
+import { copy } from "@/lib/copy";
+
+export function ProspectsScreen({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const campaign = useCampaign(id);
+  const prospects = useProspects(id);
+  const competitors = useCompetitors(id);
+  const schema = prospects.error instanceof SchemaMismatchError;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex items-center gap-4">
+        <h1 className="text-title font-semibold">{copy.prospects.title}</h1>
+        {campaign.data?.replay && <ReplayBadge />}
+      </div>
+
+      {prospects.isPending ? (
+        <SkeletonRows rows={6} />
+      ) : prospects.isError ? (
+        <ErrorState
+          title={schema ? copy.states.schemaMismatch.title : copy.states.error.title}
+          message={schema ? copy.states.schemaMismatch.body : copy.states.error.body}
+          onRetry={() => prospects.refetch()}
+          retrying={prospects.isFetching}
+        />
+      ) : prospects.data.length === 0 ? (
+        <EmptyState
+          title={copy.prospects.empty.title}
+          body={copy.prospects.empty.body}
+          action={
+            <Button asChild variant="primary">
+              <Link href={`/c/${id}/run`}>{copy.prospects.empty.action}</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <ProspectsTable prospects={prospects.data} competitors={competitors.data} campaignId={id} />
+      )}
+    </div>
+  );
+}
