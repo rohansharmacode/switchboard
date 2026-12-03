@@ -6,6 +6,7 @@ import os
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from time import monotonic
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
@@ -14,7 +15,11 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, HttpUrl
 
-from . import providers, store
+if __package__:
+    from . import providers, store
+else:
+    import providers
+    import store
 
 PACKS = [{'id': 'pack_500', 'credits': 500, 'price': {'amount': 900, 'currency': 'EUR'}}]
 RUN_CREDITS = int(os.getenv('CREDITS_PER_RUN', '20'))
@@ -28,13 +33,27 @@ PRICES = [{'action': 'run', 'label': 'Campaign run', 'credits': RUN_CREDITS}, {'
 RUNS = {}
 SUBSCRIBERS: dict[str, set[asyncio.Event]] = {}
 
+class RunPaused(Exception):
+    pass
+
+def on_vercel():
+    return os.getenv('VERCEL') == '1'
+
+async def schedule_run(campaign_id, reason='start'):
+    if on_vercel():
+        from vercel.queue import send
+        await send('switchboard-campaigns', {'campaign_id': campaign_id}, idempotency_key=f'{campaign_id}:{reason}')
+    elif campaign_id not in RUNS or RUNS[campaign_id].done():
+        RUNS[campaign_id] = asyncio.create_task(run(campaign_id))
+
 @asynccontextmanager
 async def lifespan(app):
     store.init()
-    with store.db() as c:
-        paused = [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status IN ('running','paused_payment')")]
-    for campaign_id in paused:
-        RUNS[campaign_id] = asyncio.create_task(run(campaign_id))
+    if not on_vercel():
+        with store.db() as c:
+            paused = [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status IN ('running','paused_payment')")]
+        for campaign_id in paused:
+            RUNS[campaign_id] = asyncio.create_task(run(campaign_id))
     yield
     for task in RUNS.values():
         task.cancel()
@@ -115,6 +134,8 @@ async def ensure_balance(campaign_id, required):
             c.execute("UPDATE campaigns SET status='paused_payment' WHERE id=?", (campaign_id,))
         p = await payment(required, campaign_id)
         emit(campaign_id, 'prospects', 'payment_required', 'Add credits to continue', payment_data=p, event_type='payment_required')
+        if on_vercel():
+            raise RunPaused()
         # Poll durable balance so a webhook in another worker can resume this run.
         while True:
             await asyncio.sleep(2)
@@ -304,6 +325,8 @@ async def run(campaign_id):
         with store.db() as c:
             c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))
         emit(campaign_id, 'done', 'done', 'Campaign complete', event_type='done')
+    except RunPaused:
+        return
     except asyncio.CancelledError:
         raise
     except Exception as exc:
@@ -335,7 +358,12 @@ async def create_campaign(body: CampaignInput):
     domain = urlparse(str(body.product_url)).hostname or ''
     with store.db() as c:
         c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', (campaign_id, domain.split('.')[0].title(), str(body.product_url), body.region, body.icp, 'running', store.now()))
-    RUNS[campaign_id] = asyncio.create_task(run(campaign_id))
+    try:
+        await schedule_run(campaign_id)
+    except Exception as exc:
+        with store.db() as c:
+            c.execute("UPDATE campaigns SET status='failed' WHERE id=?", (campaign_id,))
+        raise HTTPException(503, detail={'error': 'queue_unavailable', 'message': 'Campaign queue is unavailable'}) from exc
     return campaign_response(campaign_id)
 
 def campaign_response(campaign_id):
@@ -361,6 +389,8 @@ async def events(campaign_id: str, request: Request, last_event_id: str | None =
     async def stream():
         nonlocal seq
         wake = asyncio.Event()
+        started = monotonic()
+        last_heartbeat = started
         SUBSCRIBERS.setdefault(campaign_id, set()).add(wake)
         try:
             while True:
@@ -375,10 +405,14 @@ async def events(campaign_id: str, request: Request, last_event_id: str | None =
                     yield f"id: {seq}\nevent: {row['event']}\ndata: {row['data']}\n\n"
                 if status in ('done', 'failed'):
                     return
+                if on_vercel() and monotonic() - started > 240:
+                    return
                 try:
-                    await asyncio.wait_for(wake.wait(), timeout=15)
+                    await asyncio.wait_for(wake.wait(), timeout=2 if on_vercel() else 15)
                 except TimeoutError:
-                    yield ': heartbeat\n\n'
+                    if monotonic() - last_heartbeat >= 15:
+                        last_heartbeat = monotonic()
+                        yield ': heartbeat\n\n'
         finally:
             SUBSCRIBERS[campaign_id].discard(wake)
             if not SUBSCRIBERS[campaign_id]:
@@ -432,6 +466,8 @@ async def reconcile_test_checkouts():
             targets = settle_topup(c, link, purchase_id or link['id'])
         for campaign_id in targets:
             emit(campaign_id, 'prospects', 'paid', 'Top-up paid', 'creem', event_type='paid')
+            if on_vercel():
+                await schedule_run(campaign_id, f'resume:{purchase_id or link["id"]}')
 
 @app.get('/api/wallet')
 async def wallet():
@@ -439,6 +475,9 @@ async def wallet():
     with store.db() as c:
         entries = [dict(r) for r in c.execute('SELECT * FROM ledger ORDER BY created_at DESC')]
         current = store.balance(c)
+        paused = [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")] if on_vercel() and current >= RUN_CREDITS else []
+    for campaign_id in paused:
+        await schedule_run(campaign_id, f'balance:{current}')
     return {'balance': current, 'packs': PACKS, 'ledger': [{'id': e['id'], 'ts': e['created_at'], 'action': e['action'], 'credits': -e['amount'] if e['kind']=='charge' else e['amount'], 'kind': 'debit' if e['kind']=='charge' else e['kind'], 'campaign_id': e['campaign_id'], 'prospect_id': e['prospect_id']} for e in entries]}
 
 @app.get('/api/pricing')
@@ -481,4 +520,6 @@ async def creem_webhook(request: Request):
         c.execute('INSERT INTO processed_webhooks VALUES(?,?)', (event_id, store.now()))
     for campaign_id in emit_paid_after:
         emit(campaign_id, 'prospects', 'paid', 'Top-up paid', 'creem', event_type='paid')
+        if on_vercel():
+            await schedule_run(campaign_id, f'webhook:{event_id}')
     return {'ok': True}

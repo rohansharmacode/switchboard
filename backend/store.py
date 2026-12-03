@@ -19,6 +19,7 @@ TABLES = (
     'CREATE TABLE IF NOT EXISTS settled_checkouts(checkout_id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL, settled_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS provider_cache(cache_key TEXT PRIMARY KEY, response TEXT NOT NULL, expires_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS stream_events(campaign_id TEXT NOT NULL, seq INTEGER NOT NULL, event TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(campaign_id, seq))',
+    'CREATE TABLE IF NOT EXISTS run_leases(campaign_id TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at TEXT NOT NULL)',
 )
 
 class HybridRow(dict):
@@ -54,7 +55,10 @@ class PostgresConnection:
         self.raw.close()
 
 def is_postgres():
-    return bool(os.getenv('DATABASE_URL'))
+    return bool(os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL'))
+
+def database_url():
+    return os.getenv('DATABASE_URL') or os.environ['POSTGRES_URL']
 
 def now():
     return datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
@@ -66,7 +70,10 @@ def uid(prefix):
 def db():
     if is_postgres():
         import psycopg
-        conn = PostgresConnection(psycopg.connect(os.environ['DATABASE_URL'], row_factory=hybrid_row))
+        options = {'row_factory': hybrid_row, 'prepare_threshold': None}
+        if os.getenv('VERCEL') == '1':
+            options['sslmode'] = 'require'
+        conn = PostgresConnection(psycopg.connect(database_url(), **options))
     else:
         conn = sqlite3.connect(DB_PATH, timeout=30)
         conn.row_factory = sqlite3.Row
@@ -117,6 +124,21 @@ def publish(c, campaign_id, event, data):
     data['id'] = str(seq)
     c.execute('INSERT INTO stream_events VALUES(?,?,?,?,?)', (campaign_id, seq, event, json.dumps(data), now()))
     return seq
+
+def claim_run(campaign_id):
+    """Lease one campaign across queue deliveries and Vercel instances."""
+    token = uid('lease')
+    if not is_postgres():
+        return token
+    expires = (datetime.now(timezone.utc) + timedelta(seconds=360)).isoformat().replace('+00:00', 'Z')
+    with db() as c:
+        row = c.execute('INSERT INTO run_leases VALUES(?,?,?) ON CONFLICT(campaign_id) DO UPDATE SET token=EXCLUDED.token, expires_at=EXCLUDED.expires_at WHERE run_leases.expires_at<? RETURNING token', (campaign_id, token, expires, now())).fetchone()
+    return token if row else None
+
+def release_run(campaign_id, token):
+    if is_postgres() and token:
+        with db() as c:
+            c.execute('DELETE FROM run_leases WHERE campaign_id=? AND token=?', (campaign_id, token))
 
 
 def cache_get(cache_key):

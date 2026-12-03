@@ -12,7 +12,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from backend import store
-from backend.main import app, run, ensure_balance, max_competitors
+from backend.main import app, run, ensure_balance, max_competitors, RunPaused
 
 async def select_all(product_url, candidates):
     return list(range(min(3, len(candidates))))
@@ -56,6 +56,32 @@ class ApiTests(unittest.TestCase):
         with store.db() as c:
             paid = c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_paused' AND event='paid'").fetchone()[0]
         self.assertEqual(paid, 1)
+
+    def test_vercel_campaign_enqueues_instead_of_running_in_request(self):
+        sent = []
+        async def fake_send(topic, payload, **options):
+            sent.append((topic, payload, options))
+        with store.db() as c:
+            store.ledger(c, 'topup', 100, 'topup:vercel')
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('vercel.queue.send', fake_send):
+            response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
+        self.assertEqual(response.status_code, 201)
+        campaign_id = response.json()['id']
+        self.assertEqual(sent, [('switchboard-campaigns', {'campaign_id': campaign_id}, {'idempotency_key': f'{campaign_id}:start'})])
+        with store.db() as c:
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM stream_events WHERE campaign_id=?', (campaign_id,)).fetchone()[0], 0)
+
+    def test_vercel_payment_pause_returns_control_to_queue(self):
+        async def fake_checkout(*args, **kwargs):
+            return {'id': 'ch_pause', 'checkout_url': 'https://checkout.creem.io/ch_pause'}
+        with store.db() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_vercel_pause', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('backend.providers.creem_checkout', fake_checkout):
+            with self.assertRaises(RunPaused):
+                asyncio.run(ensure_balance('cmp_vercel_pause', 20))
+        with store.db() as c:
+            self.assertEqual(c.execute('SELECT status FROM campaigns WHERE id=?', ('cmp_vercel_pause',)).fetchone()[0], 'paused_payment')
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id=? AND event='payment_required'", ('cmp_vercel_pause',)).fetchone()[0], 1)
 
     def test_runner_uses_captured_evidence_and_refunds_stale_lead(self):
         from datetime import datetime, timezone

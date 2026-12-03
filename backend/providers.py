@@ -1,7 +1,10 @@
 """Thin provider clients. Provider failures never become Switchboard payment errors."""
 import os
 import httpx
-from . import store
+if __package__:
+    from . import store
+else:
+    import store
 
 class ProviderError(Exception):
     pass
