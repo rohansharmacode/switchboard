@@ -206,10 +206,17 @@ async def run(campaign_id):
                     trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': analysis['summary'][:160], 'effective_date': None, 'before_quote': analysis['before_quote'], 'after_quote': analysis['after_quote'], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('url'), 'after_snapshot_url': pricing_url}
                     triggers.append(trigger)
                     emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'llm', event_type='trigger')
-            changes = await providers.builtwith_changes(competitor_domain)
-            change_cached = changes.get('_switchboard_cache_hit', False)
-            emit(campaign_id, 'triggers', 'builtwith_change_cache_hit' if change_cached else 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith', event_type='step' if change_cached else None)
-            emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+            changes = {'Results': []}
+            if os.getenv('BUILTWITH_CHANGES_ENABLED', 'false') == 'true':
+                try:
+                    changes = await providers.builtwith_changes(competitor_domain)
+                    change_cached = changes.get('_switchboard_cache_hit', False)
+                    emit(campaign_id, 'triggers', 'builtwith_change_cache_hit' if change_cached else 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith', event_type='step' if change_cached else None)
+                    emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+                except providers.ProviderError:
+                    emit(campaign_id, 'triggers', 'builtwith_changes_skipped', 'BuiltWith Change API unavailable; using Lists data', 'system', event_type='step')
+            else:
+                emit(campaign_id, 'triggers', 'builtwith_changes_skipped', 'BuiltWith Change API disabled; using Lists data', 'system', event_type='step')
             for result in changes.get('Results', []):
                 if not isinstance(result, dict) or result.get('Lookup') != competitor_domain:
                     continue

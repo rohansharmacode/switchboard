@@ -17,7 +17,7 @@ class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         store.DB_PATH = self.temp.name + '/test.sqlite3'
-        self.env = patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test'})
+        self.env = patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
@@ -130,6 +130,23 @@ class ApiTests(unittest.TestCase):
         with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example'}), patch('backend.providers.request', fake_request):
             asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
+
+    def test_run_skips_unfunded_change_api(self):
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_no_changes', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+            store.ledger(c, 'topup', 100, 'topup:no-changes')
+        async def search(query, query_time=None):
+            return {'results': [{'url': 'https://rival.com/pricing'}]} if 'competitors' in query else {'results': []}
+        async def fetch(url):
+            return {'results': [{'url': url, 'content': 'Current price'}]}
+        async def builtwith(name):
+            return {'Results': {'R11': []}}
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes') as changes:
+            asyncio.run(run('cmp_no_changes'))
+        changes.assert_not_called()
+        self.assertEqual(self.client.get('/api/campaigns/cmp_no_changes').json()['status'], 'done')
+        with store.db() as c:
+            self.assertEqual(store.counters(c, 'cmp_no_changes')['builtwith_lookups'], 1)
 
     def test_runner_processes_multiple_competitors(self):
         with store.db() as c:
