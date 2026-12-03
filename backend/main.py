@@ -110,6 +110,7 @@ async def payment(required, campaign_id=None):
     return {'error': 'payment_required', 'balance': current, 'required': required, 'checkout_url': url, 'packs': PACKS}
 
 def emit(campaign_id, stage, step, message, source='system', delta=0, payment_data=None, event_type=None):
+    event = event_type or ('counters' if step == 'counters' else 'step')
     with store.db() as c:
         counts = store.counters(c, campaign_id)
         if step in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search'):
@@ -121,7 +122,7 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
             data['payment'] = payment_data
             data['checkout_url'] = payment_data['checkout_url']
             data['reason'] = 'insufficient_credits'
-        store.publish(c, campaign_id, event_type or step, data)
+        store.publish(c, campaign_id, event, data)
     for subscriber in SUBSCRIBERS.get(campaign_id, set()):
         subscriber.set()
     return data

@@ -131,6 +131,9 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
             self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
+            # Every SSE event name must be one the frontend subscribes to.
+            names = {r[0] for r in c.execute("SELECT DISTINCT event FROM stream_events WHERE campaign_id='cmp_run'")}
+        self.assertLessEqual(names, {'step', 'counters', 'trigger', 'prospect', 'payment_required', 'paid', 'error', 'done'})
         # Replaying the run cannot charge a lead twice.
         with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze), patch('backend.providers.select_prospects', select_all_prospects), patch('backend.providers.assess_prospect', assess_fit):
             asyncio.run(run('cmp_run'))
