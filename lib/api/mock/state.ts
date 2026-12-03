@@ -104,6 +104,11 @@ export function newRecord(campaign: Campaign, dataset: Dataset, finished: boolea
 }
 
 export function nextCampaignId(preset: Preset): string {
+  // Demo: every run starts from a full wallet, so a second run looks like the first.
+  if (demo) {
+    store.balance = DEMO_BALANCE;
+    store.balanceListeners.forEach((fn) => fn());
+  }
   store.seq += 1;
   return `cmp_${preset}_${String(store.seq).padStart(3, "0")}`;
 }
@@ -192,6 +197,8 @@ let demo = false;
 export function startDemo(): void {
   demo = true;
   store.timeScale = DEMO_TIME_SCALE;
+  // Run ids from the clock, so an id never repeats after a page reload.
+  store.seq = Math.floor(Date.now() / 1000) % 1_000_000;
   store.balance = DEMO_BALANCE;
 }
 

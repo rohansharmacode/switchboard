@@ -9,6 +9,7 @@ export const copy = {
     demoBadge: "Demo",
     demoTooltip: "A replay in your browser. Runs take about 5 seconds and use sample data, not live calls.",
     demoExit: "Exit demo",
+    demoReset: "Reset demo",
     demoStart: "Demo run",
     demoStartTooltip: "Open a 5 second replay of a full run with every screen filled in.",
     testModeBadge: "Test mode",

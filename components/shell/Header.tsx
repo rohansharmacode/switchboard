@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CirclePlay, Search } from "lucide-react";
+import { CirclePlay, RotateCcw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
 import { useDemoMode } from "@/lib/api/useMode";
@@ -68,6 +68,14 @@ function DemoControls() {
           {s.demoBadge}
         </Badge>
       </Tip>
+      {/* Plain links: a full load clears the in-browser demo and switches the API mode. */}
+      <a
+        href="/new?demo=1&preset=creem"
+        className="inline-flex h-9 items-center gap-2 rounded-box border border-rule-soft bg-paper px-3 text-small text-ink-2 hover:border-rule hover:text-ink"
+      >
+        <RotateCcw aria-hidden className="size-4 text-accent" />
+        {s.demoReset}
+      </a>
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load switches the API mode */}
       <a href="/?demo=0" className="text-small text-ink-3 hover:text-ink">
         {s.demoExit}
