@@ -8,6 +8,7 @@ import { ErrorState } from "@/components/states/ErrorState";
 import { SkeletonRows } from "@/components/states/Skeletons";
 import { ReplayBadge } from "@/components/shell/ReplayBadge";
 import { ProspectsTable } from "@/components/prospects/ProspectsTable";
+import { ProspectsOverview } from "@/components/prospects/ProspectsOverview";
 import { SchemaMismatchError } from "@/lib/api/errors";
 import { useCampaign, useCompetitors, useProspects } from "@/lib/api/queries";
 import { copy } from "@/lib/copy";
@@ -51,7 +52,10 @@ export function ProspectsScreen({ params }: { params: Promise<{ id: string }> })
           }
         />
       ) : (
-        <ProspectsTable prospects={prospects.data} competitors={competitors.data} campaignId={id} />
+        <>
+          <ProspectsOverview prospects={prospects.data} />
+          <ProspectsTable prospects={prospects.data} competitors={competitors.data} campaignId={id} />
+        </>
       )}
     </div>
   );
