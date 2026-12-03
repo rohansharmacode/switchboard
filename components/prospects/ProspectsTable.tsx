@@ -70,7 +70,7 @@ function SortHead({
         onClick={() => onSort(k)}
         aria-label={c.table.sortBy(label)}
         className={cn(
-          "inline-flex h-11 items-center gap-1.5 text-label font-medium whitespace-nowrap",
+          "inline-flex h-9 items-center gap-1.5 text-label font-medium whitespace-nowrap",
           on ? "text-ink" : "text-ink-2 hover:text-ink",
         )}
       >
@@ -143,8 +143,8 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card border border-rule-soft bg-paper px-3 py-2">
         <div role="group" aria-label={c.competitorFilter} className="flex flex-wrap gap-2">
           {[["", prospects.length] as const, ...names].map(([name, n]) => {
             const on = competitor === name;
@@ -155,7 +155,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                 aria-pressed={on}
                 onClick={() => setCompetitor(name)}
                 className={cn(
-                  "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-small font-medium transition-colors",
+                  "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-small font-medium transition-colors",
                   on ? "border-ink bg-ink text-paper" : "border-rule-soft bg-paper text-ink-2 hover:border-rule hover:text-ink",
                 )}
               >
@@ -209,7 +209,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
         />
       ) : (
         <div className="overflow-hidden rounded-card border border-rule-soft bg-paper">
-          <div className="max-h-[calc(100vh-300px)] min-h-[360px] overflow-auto">
+          <div className="max-h-[calc(100vh-260px)] min-h-[360px] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-body">
               <thead>
                 <tr>
@@ -226,7 +226,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                   const top = p.evidence[0];
                   const dim = p.status === "unqualified";
                   const active = p.id === activeId;
-                  const cell = "border-b border-rule-soft px-4 py-3.5 align-middle";
+                  const cell = "border-b border-rule-soft px-4 py-2 align-middle";
                   return (
                     <tr
                       key={p.id}

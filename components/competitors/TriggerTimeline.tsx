@@ -12,7 +12,7 @@ export type TimelineItem = { trigger: Trigger; competitor: Competitor; date: Dat
 
 const DAY = 86_400_000;
 const ZOOMS = [1, 1.5, 2, 3, 4];
-const LANE_H = 76;
+const LANE_H = 58;
 const AXIS_H = 40;
 const t = copy.competitors.timeline;
 
@@ -100,13 +100,15 @@ export function TriggerTimeline({ competitors, items, selectedId, onSelect }: Pr
 
   return (
     <div ref={wrapRef} className="relative" onKeyDown={onKeyDown}>
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule-soft px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule-soft px-5 py-2">
         <div className="flex items-center gap-3">
-          <h2 className="text-body font-semibold">{t.title}</h2>
+          <h2 className="text-body font-semibold" title={t.hint}>
+            {t.title}
+          </h2>
+          <span className="num rounded-full border border-rule-soft px-2 font-mono text-label text-ink-3">{items.length}</span>
           <span className="hidden items-center gap-1 text-label text-ink-3 lg:flex">
             <Kbd>&larr;</Kbd>
             <Kbd>&rarr;</Kbd>
-            <span className="ml-1">{t.hint}</span>
           </span>
         </div>
         <div role="group" aria-label={t.zoomLabel} className="flex items-center rounded-box border border-rule-soft bg-paper">

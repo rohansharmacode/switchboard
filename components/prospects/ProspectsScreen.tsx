@@ -20,7 +20,7 @@ export function ProspectsScreen({ params }: { params: Promise<{ id: string }> })
   const schema = prospects.error instanceof SchemaMismatchError;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
         <h1 className="text-title font-semibold tracking-tight">{copy.prospects.title}</h1>
         {prospects.data && prospects.data.length > 0 && (

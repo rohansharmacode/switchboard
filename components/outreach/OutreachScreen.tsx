@@ -176,20 +176,19 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
   const lastToast = toasts.sort((a, b) => b[1].at - a[1].at)[0];
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-title font-semibold tracking-tight">{c.title}</h1>
-          <p className="max-w-[64ch] text-body text-ink-2">{c.intro}</p>
-        </div>
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <h1 className="text-title font-semibold tracking-tight" title={c.intro}>
+          {c.title}
+        </h1>
         {drafts.length > 0 && (
           <dl className="flex divide-x divide-rule-soft rounded-card border border-rule-soft bg-paper">
             {(["pending", "approved", "rejected"] as const).map((s) => (
-              <div key={s} className="flex flex-col gap-0.5 px-5 py-2.5">
+              <div key={s} className="flex items-baseline gap-2.5 px-4 py-1.5">
                 <dt className="label">{c.counts[s]}</dt>
                 <dd
                   className={cn(
-                    "num font-mono text-title font-medium",
+                    "num font-mono text-lead font-semibold",
                     s === "approved" && "text-good",
                     s === "rejected" && "text-[#b91c1c]",
                   )}
@@ -225,10 +224,15 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
           }
         />
       ) : (
-        <div className="grid min-h-[620px] grid-cols-1 overflow-hidden rounded-card border border-rule-soft bg-paper lg:grid-cols-[minmax(300px,400px)_1fr]">
+        <div className="grid min-h-[560px] grid-cols-1 overflow-hidden rounded-card border border-rule-soft bg-paper lg:grid-cols-[minmax(300px,400px)_1fr]">
           <aside className="flex min-h-0 flex-col border-b border-rule-soft lg:border-r lg:border-b-0">
-            <div className="flex items-center justify-between gap-3 border-b border-rule-soft px-4 py-3">
-              <h2 className="text-small font-semibold">{c.queueTitle}</h2>
+            <div className="flex items-center justify-between gap-3 border-b border-rule-soft px-3 py-2">
+              <h2 className="flex items-center gap-2 text-small font-semibold">
+                {c.queueTitle}
+                <span className="num rounded-full border border-rule-soft px-2 font-mono text-label font-normal text-ink-3">
+                  {drafts.length}
+                </span>
+              </h2>
               <span className="flex items-center gap-1 text-label text-ink-3">
                 <Kbd>J</Kbd>
                 <Kbd>K</Kbd>
@@ -265,7 +269,7 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
                       aria-current={on ? "true" : undefined}
                       onClick={() => setSelectedId(d.id)}
                       className={cn(
-                        "flex w-full flex-col gap-1.5 border-b border-l-2 border-b-rule-soft px-4 py-3 text-left transition-colors",
+                        "flex w-full flex-col gap-1 border-b border-l-2 border-b-rule-soft px-3 py-2 text-left transition-colors",
                         on ? "border-l-accent bg-accent-soft/70" : "border-l-transparent hover:bg-paper-3",
                       )}
                     >

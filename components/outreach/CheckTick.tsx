@@ -10,15 +10,15 @@ export const CHECK_KEYS: CheckKey[] = ["opt_out_link", "evidence_linked", "not_o
 export function ComplianceChecklist({ checks }: { checks: Draft["checks"] }) {
   const c = copy.outreach;
   return (
-    <ul aria-label={c.checks.title} className="flex flex-col divide-y divide-rule-soft rounded-card border border-rule-soft bg-paper">
+    <ul aria-label={c.checks.title} className="flex flex-col divide-y divide-rule-soft rounded-card sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 border border-rule-soft bg-paper">
       {CHECK_KEYS.map((k) => {
         const ok = checks[k];
         return (
-          <li key={k} className="flex items-start gap-3 px-4 py-3">
+          <li key={k} title={c.checkHelp[k]} className="flex items-center gap-3 px-3 py-2">
             <span
               aria-hidden
               className={cn(
-                "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full",
+                "grid size-6 shrink-0 place-items-center rounded-full",
                 ok ? "bg-[#dcfce7] text-good" : "bg-[#fee2e2] text-[#b91c1c]",
               )}
             >
@@ -26,7 +26,6 @@ export function ComplianceChecklist({ checks }: { checks: Draft["checks"] }) {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-small font-semibold">{c.tickLabels[k]}</p>
-              <p className="text-small text-ink-2">{c.checkHelp[k]}</p>
             </div>
             <span className={cn("font-mono text-label font-medium", ok ? "text-good" : "text-[#b91c1c]")}>
               {ok ? c.tickPass : c.tickFail}

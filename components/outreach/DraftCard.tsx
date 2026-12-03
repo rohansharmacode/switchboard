@@ -48,7 +48,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
 
   return (
     <article className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-3 border-b border-rule-soft px-6 py-4">
+      <header className="flex flex-wrap items-center gap-3 border-b border-rule-soft px-5 py-2.5">
         <Initials name={company ?? c.unknownCompany} />
         <div className="min-w-0">
           <h2 className="truncate text-lead leading-tight font-semibold">{company ?? c.unknownCompany}</h2>
@@ -60,7 +60,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
         </span>
       </header>
 
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
         {status !== "pending" && (
           <div
             role="status"
@@ -91,7 +91,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
             value={body}
             disabled={!pending}
             onChange={(e) => setBody(e.target.value)}
-            rows={9}
+            rows={8}
             className="w-full resize-y rounded-input border border-rule-soft bg-paper p-4 text-body leading-relaxed text-ink outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/20 disabled:bg-paper-3 disabled:text-ink-2"
           />
         </label>
@@ -134,7 +134,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
       </div>
 
       {pending && (
-        <footer className="flex flex-wrap items-center gap-3 border-t border-rule-soft bg-paper-3 px-6 py-4">
+        <footer className="flex flex-wrap items-center gap-3 border-t border-rule-soft bg-paper-3 px-5 py-3">
           <Button variant="primary" disabled={blocked || dirty || busy} onClick={onApprove}>
             {c.approve}
           </Button>
@@ -144,7 +144,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
           {blocked ? (
             <p className="text-small text-[#b91c1c]">{c.blockedReason(failedChecks.map((k) => c.tickLabels[k]).join(", "))}</p>
           ) : (
-            <p className="text-small text-ink-3">{dirty ? c.dirtyHint : c.editHint}</p>
+            dirty && <p className="text-small text-ink-3">{c.dirtyHint}</p>
           )}
         </footer>
       )}

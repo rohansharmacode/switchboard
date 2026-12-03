@@ -180,11 +180,11 @@ function Ledger({
                       refund ? "bg-good-bg" : "hover:bg-paper-3",
                     )}
                   >
-                    <td className="relative w-[150px] py-3 pr-2 pl-5 align-top">
+                    <td className="relative w-[150px] py-1.5 pr-2 pl-5 align-top">
                       {!last && (
                         <span
                           aria-hidden
-                          className="absolute top-10 bottom-0 left-[33px] w-px bg-rule-soft"
+                          className="absolute top-8 bottom-0 left-[33px] w-px bg-rule-soft"
                         />
                       )}
                       <span className="flex items-center gap-2.5">
@@ -207,12 +207,12 @@ function Ledger({
                         </span>
                       </span>
                     </td>
-                    <td className="num w-[170px] py-3 pr-4 align-top font-mono text-label leading-7 whitespace-nowrap text-ink-3">
+                    <td className="num w-[170px] py-1.5 pr-4 align-top font-mono text-label leading-7 whitespace-nowrap text-ink-3">
                       <time dateTime={entry.ts}>
                         {time.format(new Date(entry.ts))}
                       </time>
                     </td>
-                    <td className="py-3 pr-4 align-top text-small leading-7">
+                    <td className="py-1.5 pr-4 align-top text-small leading-7">
                       {labels.get(entry.action) ?? entry.action}
                       {refund && (
                         <p className="text-label leading-snug text-good">
@@ -222,7 +222,7 @@ function Ledger({
                     </td>
                     <td
                       className={cn(
-                        "num py-3 pr-5 text-right align-top font-mono text-body leading-7 font-semibold",
+                        "num py-1.5 pr-5 text-right align-top font-mono text-body leading-7 font-semibold",
                         k.amount,
                       )}
                     >
@@ -269,12 +269,12 @@ export default function WalletPage() {
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <section
         aria-labelledby="balance-title"
         className="grid overflow-hidden rounded-card border border-rule-soft bg-paper lg:grid-cols-[1fr_1.25fr]"
       >
-        <div className="flex flex-col justify-between gap-6 border-b border-rule-soft p-6 lg:border-r lg:border-b-0">
+        <div className="flex flex-col gap-3 border-b border-rule-soft p-5 lg:border-r lg:border-b-0">
           <div className="flex items-center justify-between gap-3">
             <h1 id="balance-title" className="text-small font-semibold">
               {w.pageTitle}
@@ -299,13 +299,9 @@ export default function WalletPage() {
               </p>
             </div>
           )}
-          <p className="flex items-start gap-2 text-small text-ink-2">
-            <Undo2 aria-hidden className="mt-0.5 size-4 shrink-0 text-good" />
-            {w.refundExplainer}
-          </p>
         </div>
 
-        <div className="flex flex-col gap-4 p-6" aria-labelledby="packs-title">
+        <div className="flex flex-col gap-3 p-5" aria-labelledby="packs-title">
           <div className="flex items-center justify-between gap-3">
             <h2 id="packs-title" className="text-small font-semibold">
               {w.packsTitle}
@@ -336,7 +332,7 @@ export default function WalletPage() {
                       aria-checked={on}
                       onClick={() => setPackId(p.id)}
                       className={cn(
-                        "relative flex flex-col items-start gap-1 rounded-card border p-4 text-left transition-colors",
+                        "relative flex flex-col items-start gap-0.5 rounded-card border px-4 py-3 text-left transition-colors",
                         on
                           ? "border-accent bg-accent-soft ring-1 ring-accent"
                           : "border-rule-soft bg-paper hover:border-rule hover:bg-paper-3",
@@ -357,7 +353,7 @@ export default function WalletPage() {
                         {nf.format(p.credits)}
                       </span>
                       <span className="text-label text-ink-2">{w.credits}</span>
-                      <span className="num mt-2 font-mono text-small font-semibold">
+                      <span className="num mt-1 font-mono text-small font-semibold">
                         {money(p.price)}
                       </span>
                     </button>
@@ -375,7 +371,6 @@ export default function WalletPage() {
                     {w.packButton(pack.credits, money(pack.price))}
                   </Button>
                 )}
-                <p className="text-small text-ink-3">{w.choosePack}</p>
               </div>
             </>
           )}
@@ -466,9 +461,6 @@ export default function WalletPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="border-t border-rule-soft bg-paper-3 px-5 py-2 text-label text-ink-3">
-                {w.priceHint}
-              </p>
             </div>
           )}
         </section>

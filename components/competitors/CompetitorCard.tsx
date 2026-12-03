@@ -27,8 +27,8 @@ export function CompetitorCard({ competitor, selectedId, onSelect }: Props) {
         active ? "border-accent/50" : "border-rule-soft",
       )}
     >
-      <header className="flex items-center gap-3 border-b border-rule-soft px-5 py-4">
-        <Initials name={name} size="lg" />
+      <header className="flex items-center gap-3 border-b border-rule-soft px-4 py-2.5">
+        <Initials name={name} />
         <div className="min-w-0">
           <h3 className="truncate text-lead leading-tight font-semibold">{name}</h3>
           <p className="truncate font-mono text-label text-ink-3">{domain}</p>
@@ -45,29 +45,28 @@ export function CompetitorCard({ competitor, selectedId, onSelect }: Props) {
         </span>
       </header>
 
-      <div className="flex flex-col gap-1 border-b border-rule-soft bg-paper-3 px-5 py-3">
+      <div className="flex items-baseline gap-3 border-b border-rule-soft bg-paper-3 px-4 py-2">
         <span className="label">{copy.competitors.card.pricing}</span>
         <p className="font-mono text-small text-ink">{pricing_summary}</p>
       </div>
 
       {!history_available ? (
-        <div className="flex flex-1 flex-col gap-1 px-5 py-5">
+        <div className="flex flex-1 flex-col gap-1 px-4 py-3">
           <p className="text-body font-semibold">{copy.competitors.noHistory}</p>
-          <p className="text-small text-ink-2">{copy.competitors.noTriggersBody}</p>
         </div>
       ) : triggers.length === 0 ? (
-        <div className="flex flex-1 flex-col gap-1 px-5 py-5">
+        <div className="flex flex-1 flex-col gap-1 px-4 py-3">
           <p className="text-body font-semibold">{copy.competitors.noTriggersTitle}</p>
           <p className="text-small text-ink-2">{copy.competitors.noTriggersBody}</p>
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2 px-5 pt-4 pb-3">
+          <div className="flex flex-wrap gap-2 px-4 pt-3 pb-2">
             {types.map((type) => (
               <TriggerPill key={type} type={type} count={triggers.filter((tr) => tr.type === type).length} />
             ))}
           </div>
-          <ul className="flex flex-col pb-2">
+          <ul className="flex flex-col pb-1.5">
             {sorted.map((tr) => {
               const on = tr.id === selectedId;
               const Icon = TRIGGER_META[tr.type].icon;
@@ -80,7 +79,7 @@ export function CompetitorCard({ competitor, selectedId, onSelect }: Props) {
                     aria-label={copy.competitors.card.select(formatDate(date))}
                     onClick={() => onSelect?.(tr.id)}
                     className={cn(
-                      "group flex w-full items-center gap-3 border-l-2 px-5 py-2.5 text-left transition-colors",
+                      "group flex w-full items-center gap-3 border-l-2 px-4 py-1.5 text-left transition-colors",
                       on ? "border-accent bg-accent-soft" : "border-transparent hover:bg-paper-3",
                     )}
                   >

@@ -79,22 +79,27 @@ function Competitors({ params }: { params: Promise<{ id: string }> }) {
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <div className="flex flex-col">
           <div className="flex items-center gap-3">
-            <h1 className="text-title font-semibold tracking-tight">{text.title}</h1>
+            <h1 className="text-title font-semibold tracking-tight" title={text.subtitle}>
+              {text.title}
+            </h1>
             {campaign.data?.replay && <ReplayBadge />}
           </div>
-          <p className="max-w-[64ch] text-body text-ink-2">{text.subtitle}</p>
         </div>
-        {typeCounts.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {typeCounts.map(([type, n]) => (
-              <TriggerPill key={type} type={type} count={n} />
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {typeCounts.map(([type, n]) => (
+            <TriggerPill key={type} type={type} count={n} />
+          ))}
+          {list.length > 0 && (
+            <Link href={`/c/${id}/prospects`} className={cn(buttonVariants({ variant: "primary", size: "sm" }), "ml-2")}>
+              {text.cta}
+              <ArrowRight />
+            </Link>
+          )}
+        </div>
       </header>
 
       {competitors.isPending ? (
@@ -140,19 +145,12 @@ function Competitors({ params }: { params: Promise<{ id: string }> }) {
             </section>
           )}
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {list.map((c) => (
               <CompetitorCard key={c.domain} competitor={c} selectedId={selectedId} onSelect={setPicked} />
             ))}
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-card border border-rule-soft bg-paper px-5 py-4">
-            <p className="text-body text-ink-2">{text.ctaNote}</p>
-            <Link href={`/c/${id}/prospects`} className={cn(buttonVariants({ variant: "primary", size: "lg" }))}>
-              {text.cta}
-              <ArrowRight />
-            </Link>
-          </div>
         </>
       )}
     </div>

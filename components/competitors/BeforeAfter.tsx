@@ -56,13 +56,13 @@ function DiffSide({
         <span
           aria-hidden
           className={cn(
-            "w-10 shrink-0 border-r border-rule-soft py-4 text-center select-none",
+            "w-10 shrink-0 border-r border-rule-soft py-3 text-center select-none",
             before ? "bg-bad-bg/50 text-[#b91c1c]" : "bg-good-bg/60 text-good",
           )}
         >
           {before ? "-" : "+"}
         </span>
-        <p className="min-w-0 flex-1 px-4 py-4 break-words whitespace-pre-wrap">
+        <p className="min-w-0 flex-1 px-4 py-3 break-words whitespace-pre-wrap">
           {parts.map((p, i) =>
             p.kind === "same" || !p.text.trim() ? (
               <span key={i}>{p.text}</span>
@@ -116,7 +116,7 @@ export function TriggerDetail({ item, index, total, onStep }: DetailProps) {
   const ref = useEnter<HTMLDivElement>(trigger.id);
   return (
     <div ref={ref}>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-rule-soft px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-rule-soft px-5 py-3">
         <Initials name={competitor.name} />
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -178,7 +178,6 @@ export function TriggerDetail({ item, index, total, onStep }: DetailProps) {
           <span aria-hidden className="size-2.5 rounded-[2px] bg-[#dcfce7] ring-1 ring-good/40" />
           {c.detail.added}
         </span>
-        <span>{c.detail.diffNote}</span>
         <span className="ml-auto hidden items-center gap-1 md:flex">
           <Kbd>&larr;</Kbd>
           <Kbd>&rarr;</Kbd>
