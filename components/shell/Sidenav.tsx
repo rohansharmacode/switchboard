@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { Kbd } from "@/components/ui/kbd";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Tip } from "@/components/ui/tooltip";
 import { copy } from "@/lib/copy";
@@ -227,17 +226,14 @@ function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: s
         <Logo />
       </Link>
 
+      {/* Same box, icon size and gap as the nav rows, so icon and label share their columns. */}
       <button
         type="button"
         onClick={openPalette}
-        className="mt-4 flex h-9 items-center gap-4 rounded-box border border-rule-soft bg-paper pr-3 pl-[calc(--spacing(2.5)-1px)] text-left text-small text-ink-3 transition-colors hover:border-rule hover:text-ink-2"
+        className="mt-3 flex h-10 items-center gap-3 rounded-box border border-rule-soft bg-paper pr-2.5 pl-[calc(--spacing(2.5)-1px)] text-left text-body text-ink-3 transition-colors hover:border-rule hover:text-ink-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
-        <Search aria-hidden className="size-4" />
-        <span className="flex-1">{copy.shell.search}</span>
-        <span className="flex gap-1">
-          <Kbd>⌘</Kbd>
-          <Kbd>K</Kbd>
-        </span>
+        <Search aria-hidden className="size-5 shrink-0" />
+        <span className="flex-1 truncate">{copy.shell.search}</span>
       </button>
 
       <nav aria-label={n.main} className="mt-6 flex flex-col gap-6">
