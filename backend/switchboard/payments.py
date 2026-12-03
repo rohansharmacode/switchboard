@@ -23,7 +23,8 @@ def prices():
     return [{'action': 'run', 'label': 'Campaign run', 'credits': config.run_credits}, {'action': 'lead', 'label': 'Lead qualification', 'credits': config.lead_credits}]
 
 
-async def create_checkout(credits, campaign_id=None):
+async def create_checkout(credits, campaign_id=None, account_id=None):
+    """A Creem checkout whose credits go to `account_id` (default: the campaign's wallet)."""
     product_id = settings().creem_topup_product_id
     if not product_id:
         raise ConfigurationError('Creem top-up product is required')
@@ -32,15 +33,17 @@ async def create_checkout(credits, campaign_id=None):
     except ProviderError as exc:
         raise ApiError(502, 'provider_error', str(exc)) from exc
     with db.connect() as c:
-        c.execute('INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)', (result['id'], 'topup', campaign_id, None, ledger.ACCOUNT, credits, result['checkout_url']))
+        account_id = account_id or ledger.account_for(c, campaign_id)
+        c.execute('INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)', (result['id'], 'topup', campaign_id, None, account_id, credits, result['checkout_url']))
     return result['checkout_url']
 
 
-async def payment_required(required, campaign_id=None):
+async def payment_required(required, campaign_id=None, account_id=None):
     """The 402 body: current balance, what is needed and a checkout to cover it."""
     with db.connect() as c:
-        current = ledger.balance(c)
-    url = await create_checkout(PACKS[0]['credits'], campaign_id)
+        account_id = account_id or ledger.account_for(c, campaign_id)
+        current = ledger.balance(c, account_id)
+    url = await create_checkout(PACKS[0]['credits'], campaign_id, account_id)
     return {'error': 'payment_required', 'balance': current, 'required': required, 'checkout_url': url, 'packs': PACKS}
 
 
@@ -52,8 +55,12 @@ def settle(c, link, purchase_id):
     c.execute('INSERT OR IGNORE INTO settled_checkouts VALUES(?,?,?)', (link['id'], purchase_id, db.now()))
     if not inserted:
         return []
-    ledger.record(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id)
-    return [link['campaign_id']] if link['campaign_id'] else [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")]
+    ledger.record(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id, account_id=link['account_id'])
+    return [link['campaign_id']] if link['campaign_id'] else paused_campaigns(c, link['account_id'])
+
+
+def paused_campaigns(c, account_id):
+    return [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'") if ledger.account_for(c, r[0]) == account_id]
 
 
 async def _announce_paid(campaign_ids, reason):
@@ -96,17 +103,17 @@ async def wallet():
     with db.connect() as c:
         current = ledger.balance(c)
         entries = ledger.entries(c)
-        paused = [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")] if config.on_vercel and current >= config.run_credits else []
+        paused = paused_campaigns(c, ledger.DEMO_ACCOUNT) if config.on_vercel and current >= config.run_credits else []
     for campaign_id in paused:
         await scheduler.schedule(campaign_id, f'balance:{current}')
     return {'balance': current, 'packs': PACKS, 'ledger': entries}
 
 
-async def topup(pack_id):
+async def topup(pack_id, account_id=ledger.DEMO_ACCOUNT):
     chosen = pack(pack_id)
     if not chosen:
         raise ApiError(404, 'not_found', 'Unknown pack')
-    return {'checkout_url': await create_checkout(chosen['credits'])}
+    return {'checkout_url': await create_checkout(chosen['credits'], account_id=account_id), 'credits': chosen['credits']}
 
 
 def _verify(raw, signature):

@@ -23,10 +23,13 @@ SCHEMA = (
     'CREATE TABLE IF NOT EXISTS provider_cache(cache_key TEXT PRIMARY KEY, response TEXT NOT NULL, expires_at TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS stream_events(campaign_id TEXT NOT NULL, seq INTEGER NOT NULL, event TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(campaign_id, seq))',
     'CREATE TABLE IF NOT EXISTS run_leases(campaign_id TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS agent_keys(id TEXT PRIMARY KEY, key_hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_at TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS campaign_accounts(campaign_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)',
 )
 
 INDEXES = (
     'CREATE INDEX IF NOT EXISTS ledger_campaign ON ledger(campaign_id)',
+    'CREATE INDEX IF NOT EXISTS ledger_account ON ledger(account_id)',
     'CREATE INDEX IF NOT EXISTS competitors_campaign ON competitors(campaign_id)',
     'CREATE INDEX IF NOT EXISTS prospects_campaign ON prospects(campaign_id)',
     'CREATE INDEX IF NOT EXISTS campaigns_status ON campaigns(status)',

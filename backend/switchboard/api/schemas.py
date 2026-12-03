@@ -23,6 +23,10 @@ class TopupInput(BaseModel):
     pack_id: str
 
 
+class AgentInput(BaseModel):
+    name: str = Field('agent', min_length=1, max_length=64)
+
+
 class Record(BaseModel):
     """A stored JSON record: extra fields written by the runner are passed through."""
     model_config = ConfigDict(extra='allow')

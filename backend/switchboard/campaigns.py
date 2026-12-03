@@ -55,18 +55,20 @@ def estimate():
     return {'credits_min': config.run_credits, 'credits_max': config.run_credits + config.max_leads * config.lead_credits, 'basis': f'one run plus up to {config.max_leads} leads; unqualified leads are refunded'}
 
 
-async def start(product_url, region=None, icp=None):
-    """Create a campaign and queue its run. Returns the summary, or raises a 402/503 ApiError."""
+async def start(product_url, region=None, icp=None, account_id=ledger.DEMO_ACCOUNT):
+    """Create a campaign billed to `account_id` and queue its run. Returns the summary, or raises a 402/503 ApiError."""
     config = settings()
     if missing := config.missing_provider_keys():
         raise ConfigurationError('Missing provider configuration: ' + ', '.join(missing))
     with db.connect() as c:
-        funded = ledger.balance(c) >= config.run_credits
+        funded = ledger.balance(c, account_id) >= config.run_credits
     if not funded:
-        raise PaymentRequired(await payments.payment_required(config.run_credits))
+        raise PaymentRequired(await payments.payment_required(config.run_credits, account_id=account_id))
     campaign_id = db.uid('cmp')
     with db.connect() as c:
         c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', (campaign_id, product_name(product_url), product_url, region, icp, 'running', db.now()))
+        if account_id != ledger.DEMO_ACCOUNT:
+            c.execute('INSERT INTO campaign_accounts VALUES(?,?)', (campaign_id, account_id))
     try:
         await scheduler.schedule(campaign_id)
     except Exception as exc:
