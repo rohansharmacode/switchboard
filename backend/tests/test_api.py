@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
+import psycopg
 
 from fastapi.testclient import TestClient
 
@@ -329,12 +330,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()['error'], 'validation_error')
 
     def test_ledger_is_append_only_at_database_layer(self):
+        mutation_error = psycopg.DatabaseError if store.is_postgres() else sqlite3.IntegrityError
         with store.db() as c:
             store.ledger(c, 'topup', 10, 'topup:locked')
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaises(mutation_error):
             with store.db() as c:
                 c.execute("UPDATE ledger SET amount=100 WHERE idempotency_key='topup:locked'")
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaises(mutation_error):
             with store.db() as c:
                 c.execute("DELETE FROM ledger WHERE idempotency_key='topup:locked'")
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 10)

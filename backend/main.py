@@ -252,7 +252,7 @@ async def run(campaign_id):
                     emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
             competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
             with store.db() as c:
-                existing = c.execute("SELECT data FROM competitors WHERE campaign_id=? AND json_extract(data, '$.domain')=?", (campaign_id, competitor_domain)).fetchone()
+                existing = next((r for r in c.execute('SELECT data FROM competitors WHERE campaign_id=?', (campaign_id,)) if json.loads(r['data']).get('domain') == competitor_domain), None)
                 if existing:
                     competitor = json.loads(existing['data'])
                     triggers = competitor['triggers']
@@ -342,7 +342,7 @@ def campaign_response(campaign_id):
     with store.db() as c:
         row = require_campaign(c, campaign_id)
         counts = store.counters(c, campaign_id)
-        qualified = c.execute("SELECT COUNT(*) FROM prospects WHERE campaign_id=? AND json_extract(data,'$.qualified')=1", (campaign_id,)).fetchone()[0]
+        qualified = sum(bool(json.loads(r['data']).get('qualified')) for r in c.execute('SELECT data FROM prospects WHERE campaign_id=?', (campaign_id,)))
     return {'id': row['id'], 'product_name': row['product_name'], 'product_url': row['product_url'], 'status': row['status'], 'created_at': row['created_at'], 'roi': {'credits_spent': counts['credits_spent'], 'qualified_leads': qualified, 'cost_per_qualified_lead': round((counts['credits_spent']-counts['credits_refunded'])/qualified, 2) if qualified else None, 'offers_sent': 0, 'pipeline_value': None, 'pipeline_value_is_estimate': True}}
 
 @app.get('/api/campaigns/{campaign_id}')
@@ -418,7 +418,7 @@ async def reconcile_test_checkouts():
     if os.getenv('CREEM_TEST_MODE') != 'true':
         return
     with store.db() as c:
-        pending = [dict(r) for r in c.execute("SELECT cl.* FROM checkout_links cl LEFT JOIN settled_checkouts sc ON sc.checkout_id=cl.id WHERE cl.kind='topup' AND sc.checkout_id IS NULL ORDER BY cl.rowid DESC")]
+        pending = [dict(r) for r in c.execute("SELECT cl.* FROM checkout_links cl LEFT JOIN settled_checkouts sc ON sc.checkout_id=cl.id WHERE cl.kind='topup' AND sc.checkout_id IS NULL")]
     for link in pending:
         try:
             checkout_data = await providers.creem_get_checkout(link['id'])
