@@ -18,8 +18,8 @@ export const copy = {
   },
   start: {
     headline: "Find the customers a price hike just pushed out the door",
-    urlLabel: "Competitor website",
-    urlPlaceholder: "https://competitor.com",
+    urlLabel: "Your product website",
+    urlPlaceholder: "https://your-product.com",
     presetsLabel: "Or try a preset",
     presets: { creem: "CREEM", keenable: "Keenable", verda: "Verda" },
     advancedLabel: "More options",
