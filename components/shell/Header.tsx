@@ -27,13 +27,13 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
   const live = balance ?? wallet.data?.balance;
   return (
     <header className="sticky top-0 z-30 border-b border-rule-soft bg-paper/85 backdrop-blur-md lg:rounded-t-large">
-      <div className="mx-auto flex h-[var(--header-h)] max-w-[var(--content-max)] items-center gap-4 px-6 lg:px-8">
+      <div className="mx-auto flex h-[var(--header-h)] max-w-[var(--content-max)] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         <MobileNav />
         <Link href="/" aria-label={copy.shell.productName} className="hidden sm:block lg:hidden">
-          <LogoMark size={28} />
+          <LogoMark size={25} />
         </Link>
         <Breadcrumb />
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
           {replay && <ReplayBadge />}
           <VerdaChip className="hidden sm:inline-flex" />
           <button

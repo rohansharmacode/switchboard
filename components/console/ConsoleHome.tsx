@@ -122,7 +122,7 @@ export function ConsoleHome() {
           </div>
           <p className="text-small text-ink-2">{h.subtitle}</p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <PresetSelect value={preset} onChange={setPreset} />
           <Link href={`/new?preset=${preset}`} className={cn(buttonVariants({ variant: "primary", size: "md" }), "h-9")}>
             <Plus aria-hidden />

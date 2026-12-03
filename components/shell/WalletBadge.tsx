@@ -45,7 +45,7 @@ export function WalletBadge({ balance, low = false, unavailable = false, href = 
         <span aria-hidden className="grid size-6 place-items-center rounded-chip bg-creem-bg text-creem">
           <Coins className="size-3.5" />
         </span>
-        <span className="mono-label">{copy.shell.creditsLabel}</span>
+        <span className="mono-label hidden sm:inline">{copy.shell.creditsLabel}</span>
         {balance === undefined && unavailable ? (
           <span className="num font-mono text-body font-semibold text-ink-3">-</span>
         ) : balance === undefined ? (
