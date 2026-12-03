@@ -10,6 +10,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { ReplayBadge } from "@/components/shell/ReplayBadge";
 import { useOpenCampaignId } from "@/components/shell/recent";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/states/EmptyState";
 import { useTickUp } from "@/components/ui/use-tick-up";
 import { PRESET_ORDER } from "@/components/start/presets";
 import { useCampaign, useCompetitors, useProspects, useWallet } from "@/lib/api/queries";
@@ -85,7 +86,8 @@ function Kpi({ label, value, sub, action }: { label: string; value: number | und
 export function ConsoleHome() {
   const [preset, setPreset] = useState<Preset>("creem");
   const openId = useOpenCampaignId();
-  const campaign = useCampaign(openId).data;
+  const campaignQuery = useCampaign(openId);
+  const campaign = campaignQuery.data;
   const replay = campaign?.replay ?? false;
   const wallet = useWallet();
   const prospects = useProspects(openId);
@@ -97,7 +99,9 @@ export function ConsoleHome() {
   const summaries = now === null ? [] : summarize(list, rows, now);
   const open = summaries.filter((s) => s.status === "act_now" || s.status === "open").length;
   const actNow = summaries.filter((s) => s.status === "act_now").length;
-  const ready = competitors.data && prospects.data && now !== null;
+  // No campaign yet (or the remembered one is gone): show zeros and a start button, not skeletons.
+  const noCampaign = !openId || campaignQuery.isError || competitors.isError || prospects.isError;
+  const ready = noCampaign || (competitors.data && prospects.data && now !== null);
   const k = h.kpi;
 
   return (
@@ -130,11 +134,11 @@ export function ConsoleHome() {
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius)] border border-line bg-line lg:grid-cols-4">
         <Kpi
           label={k.competitors}
-          value={competitors.data?.length}
+          value={noCampaign ? 0 : competitors.data?.length}
           sub={k.competitorsSub(list.filter((c) => c.history_available).length)}
         />
-        <Kpi label={k.windows} value={ready ? open : undefined} sub={k.windowsSub(actNow)} />
-        <Kpi label={k.prospects} value={prospects.data ? rows.filter(isToTake).length : undefined} sub={k.prospectsSub(rows.length)} />
+        <Kpi label={k.windows} value={noCampaign ? 0 : ready ? open : undefined} sub={k.windowsSub(actNow)} />
+        <Kpi label={k.prospects} value={noCampaign ? 0 : prospects.data ? rows.filter(isToTake).length : undefined} sub={k.prospectsSub(rows.length)} />
         <Kpi
           label={k.credits}
           value={wallet.data?.balance}
@@ -148,7 +152,19 @@ export function ConsoleHome() {
         />
       </div>
 
-      {!ready ? (
+      {noCampaign ? (
+        <EmptyState
+          icon={Zap}
+          title="No campaigns yet"
+          body="Start a campaign to find competitors with a price change and the customers it pushed out."
+          action={
+            <Link href={`/new?preset=${preset}`} className={buttonVariants({ variant: "primary", size: "md" })}>
+              <Plus aria-hidden />
+              {copy.console.create}
+            </Link>
+          }
+        />
+      ) : !ready ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-[26rem] rounded-[var(--radius)]" />

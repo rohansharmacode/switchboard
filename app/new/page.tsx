@@ -6,6 +6,7 @@ import { REPLAY_ID } from "@/components/start/presets";
 import { Button } from "@/components/ui/button";
 import { VerdaPrivacy } from "@/components/verda/VerdaPrivacy";
 import { copy } from "@/lib/copy";
+import { apiMode } from "@/lib/api";
 
 export default function NewCampaign() {
   return (
@@ -15,12 +16,14 @@ export default function NewCampaign() {
           <h1 className="text-title font-semibold tracking-tight">{copy.console.newTitle}</h1>
           <p className="max-w-[72ch] text-small text-ink-2">{copy.start.newSubtitle}</p>
         </div>
-        <Button asChild variant="secondary" size="md">
-          <Link href={`/c/${REPLAY_ID}`}>
-            <CirclePlay aria-hidden className="text-accent" />
-            {copy.start.replayLink}
-          </Link>
-        </Button>
+        {apiMode === "mock" && (
+          <Button asChild variant="secondary" size="md">
+            <Link href={`/c/${REPLAY_ID}`}>
+              <CirclePlay aria-hidden className="text-accent" />
+              {copy.start.replayLink}
+            </Link>
+          </Button>
+        )}
       </header>
       <Suspense fallback={null}>
         <StartForm />
