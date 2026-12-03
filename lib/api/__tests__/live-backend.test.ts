@@ -176,6 +176,33 @@ describe("live client against real backend payloads", () => {
     }
   });
 
+  it("accepts llm_step events from main and from draft PR #18 (claude/live-backend)", () => {
+    const mainStep = backend.events.find((e) => e.event === "llm_step")!.data;
+    // Shape from emit() and providers.py on claude/live-backend.
+    const prStep = {
+      ...mainStep,
+      llm: { provider: "verda", region: "DE", model: "deepseek-4-1-flash-1017", fallback: false, latency_ms: 812, input_tokens: 1000, output_tokens: 200, cache_read_tokens: 400, tokens: 1200, cost_usd: 0.0001062 },
+      counters: { ...mainStep.counters, llm_calls: 1, llm_cost_usd: 0.0001062 },
+    };
+    const main = RunEvent.parse(adaptRunEvent(mainStep));
+    expect(main.llm).toBeUndefined();
+    expect(main.counters.llm_calls).toBeUndefined();
+
+    const pr = RunEvent.parse(adaptRunEvent(prStep));
+    expect(pr.llm).toEqual({ model: "deepseek-4-1-flash-1017", latency_ms: 812, tokens: 1200, cost_usd: 0.0001062 });
+    expect(pr.counters).toMatchObject({ llm_calls: 1, llm_cost_usd: 0.0001062 });
+
+    // Every llm field is optional: tokens come from the split counts, an incomplete block is dropped.
+    const { tokens: _tokens, ...noTotal } = prStep.llm;
+    void _tokens;
+    expect(RunEvent.parse(adaptRunEvent({ ...prStep, llm: noTotal })).llm?.tokens).toBe(1200);
+    const partial = RunEvent.parse(adaptRunEvent({ ...prStep, llm: { provider: "verda", fallback: true }, counters: { ...prStep.counters, llm_cost_usd: null } }));
+    expect(partial.llm).toBeUndefined();
+    expect(partial.counters.llm_cost_usd).toBeUndefined();
+    expect(partial.counters.llm_calls).toBe(1);
+    expect(RunEvent.safeParse(adaptRunEvent({ ...prStep, llm: null })).success).toBe(true);
+  });
+
   it("paid, error, cache hit and refund events from main.py parse", () => {
     for (const raw of [paidEvent, errorEvent, cacheHitEvent, refundEvent]) {
       expect(RunEvent.safeParse(adaptRunEvent(raw)).success).toBe(true);

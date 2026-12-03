@@ -31,19 +31,42 @@ export const adaptPricing = (raw: unknown): unknown => {
   if (Array.isArray(obj.prices)) return obj.prices;
   return raw;
 };
+// llm_step events on main carry no llm block. Draft PR #18 (claude/live-backend) sends
+// llm {provider, region, model, fallback, latency_ms, input_tokens, output_tokens, cache_read_tokens,
+// tokens, cost_usd} and adds counters.llm_calls and counters.llm_cost_usd. Every field is optional:
+// an llm block without model, latency_ms, tokens and cost_usd is dropped (never filled in), so the
+// event itself still parses. A counter that is not a number is dropped the same way.
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const LLM_REQUIRED = ["latency_ms", "tokens", "cost_usd"] as const;
+const adaptLlm = (raw: Obj): Obj | undefined => {
+  const llm: Obj = { ...raw };
+  for (const key of [...LLM_REQUIRED, "input_tokens", "output_tokens", "cache_read_tokens"]) {
+    if (llm[key] !== undefined) llm[key] = num(llm[key]);
+  }
+  if (llm.tokens === undefined && isNum(llm.input_tokens) && isNum(llm.output_tokens)) {
+    llm.tokens = llm.input_tokens + llm.output_tokens;
+  }
+  const complete = typeof llm.model === "string" && LLM_REQUIRED.every((key) => isNum(llm[key]));
+  return complete ? llm : undefined;
+};
+const adaptCounters = (raw: Obj): Obj => {
+  const counters: Obj = { ...raw };
+  for (const key of ["llm_calls", "llm_cost_usd"]) {
+    if (counters[key] === undefined) continue;
+    counters[key] = num(counters[key]);
+    if (!isNum(counters[key])) delete counters[key];
+  }
+  return counters;
+};
 export const adaptRunEvent = (raw: unknown): unknown => {
   if (!isObj(raw)) return raw;
   const out: Obj = { ...raw };
-  if (isObj(raw.llm)) {
-    const llm: Obj = { ...raw.llm, cost_usd: num(raw.llm.cost_usd) };
-    if (llm.tokens === undefined && typeof llm.input_tokens === "number" && typeof llm.output_tokens === "number") {
-      llm.tokens = llm.input_tokens + llm.output_tokens;
-    }
-    out.llm = llm;
+  if ("llm" in out) {
+    const llm = isObj(raw.llm) ? adaptLlm(raw.llm) : undefined;
+    if (llm) out.llm = llm;
+    else delete out.llm;
   }
-  if (isObj(raw.counters) && raw.counters.llm_cost_usd !== undefined) {
-    out.counters = { ...raw.counters, llm_cost_usd: num(raw.counters.llm_cost_usd) };
-  }
+  if (isObj(raw.counters)) out.counters = adaptCounters(raw.counters);
   return out;
 };
 export const adaptPaymentRequired = (raw: unknown): unknown => raw;
