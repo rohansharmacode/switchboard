@@ -50,6 +50,7 @@ export interface RunRecord {
   finished: boolean;
   cancelled: boolean;
   wake?: () => void;
+  errorListeners: Set<(e: unknown) => void>;
 }
 
 export interface CampaignRecord {
@@ -96,7 +97,7 @@ export function newRecord(campaign: Campaign, dataset: Dataset, finished: boolea
       prospects: new Map(),
       drafts: 0,
     },
-    run: { events: [], listeners: new Set(), started: finished, finished, cancelled: false },
+    run: { events: [], listeners: new Set(), errorListeners: new Set(), started: finished, finished, cancelled: false },
     draftStatus: new Map(),
     draftEdits: new Map(),
   };
@@ -196,7 +197,9 @@ export function reset(): void {
     rec.run.listeners.clear();
     rec.run.wake?.();
   }
-  const scale = store.timeScale;
+  const keep = { scale: store.timeScale, seq: store.seq, ledgerSeq: store.ledgerSeq };
   store = fresh();
-  store.timeScale = scale;
+  store.timeScale = keep.scale;
+  store.seq = keep.seq; // ids never repeat after reset
+  store.ledgerSeq = keep.ledgerSeq;
 }

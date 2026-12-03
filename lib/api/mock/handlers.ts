@@ -1,6 +1,6 @@
 // Mock implementation of SwitchboardApi. No network, no backend.
 import type { MockControls, ProspectFilters, SwitchboardApi } from "../api";
-import { ApiResponseError } from "../errors";
+import { ApiResponseError, PaymentRequiredError } from "../errors";
 import type { Campaign, Competitor, CreateCampaignInput, Draft, Preset, Prospect } from "../types";
 import {
   addRecord,
@@ -13,11 +13,12 @@ import {
   newRecord,
   nextCampaignId,
   PACKS,
+  paymentBody,
   PRICE_LIST,
   reset as resetState,
   topupCredits,
 } from "./state";
-import { planCost, subscribe } from "./stream";
+import { estimateFor, subscribe } from "./stream";
 
 async function latency<T>(value: () => T): Promise<T> {
   const ms = (150 + Math.random() * 250) * getTimeScale();
@@ -47,22 +48,21 @@ function runChecks(subject: string, body: string, base: Draft["checks"]): Draft[
   };
 }
 
+// Draft ids include the campaign id, so actions change that campaign only.
+const SEP = "__";
 function visibleDraft(rec: CampaignRecord, d: Draft): Draft {
   const edit = rec.draftEdits.get(d.id);
   const checks = edit ? runChecks(edit.subject, edit.body, d.checks) : d.checks;
-  return { ...d, ...edit, checks, status: rec.draftStatus.get(d.id) ?? d.status };
+  return { ...d, ...edit, id: `${rec.campaign.id}${SEP}${d.id}`, checks, status: rec.draftStatus.get(d.id) ?? d.status };
 }
 
-// Draft ids keep their dataset prefix. The newest campaign of that preset owns them.
 const created: CampaignRecord[] = [];
 
 function mustDraft(draftId: string): { rec: CampaignRecord; draft: Draft } {
-  const m = /^drf_(creem|keenable|verda)_/.exec(draftId);
-  if (m) {
-    const rec = [...created].reverse().find((r) => r.dataset.preset === m[1]) ?? getRecord(`cmp_${m[1]}_replay`);
-    const draft = rec?.dataset.drafts.find((d) => d.id === draftId);
-    if (rec && draft) return { rec, draft };
-  }
+  const [cid, baseId] = draftId.split(SEP);
+  const rec = cid && baseId ? getRecord(cid) : undefined;
+  const draft = rec?.dataset.drafts.find((d) => d.id === baseId);
+  if (rec && draft) return { rec, draft };
   throw new ApiResponseError(404, "not_found", `Draft ${draftId} not found`);
 }
 
@@ -71,6 +71,8 @@ export const mockApi: SwitchboardApi = {
     latency<Campaign>(() => {
       const preset = pickPreset(input);
       const ds = DATASETS[preset];
+      const min = estimateFor(newRecord({ ...ds.campaign }, ds, false)).min;
+      if (getBalance() < min) throw new PaymentRequiredError(paymentBody(min));
       const campaign: Campaign = {
         ...ds.campaign,
         id: nextCampaignId(preset),
@@ -88,10 +90,7 @@ export const mockApi: SwitchboardApi = {
   estimate: (input) =>
     latency(() => {
       const ds = DATASETS[pickPreset(input)];
-      const probe = newRecord({ ...ds.campaign }, ds, false);
-      const { gross, refunds } = planCost(probe);
-      const max = gross;
-      const min = Math.round((gross - refunds) * 0.7);
+      const { min, max } = estimateFor(newRecord({ ...ds.campaign }, ds, false));
       return { credits_min: min, credits_max: max, basis: "price list x expected calls" };
     }),
 
@@ -132,21 +131,21 @@ export const mockApi: SwitchboardApi = {
   approveDraft: (draftId) =>
     latency(() => {
       const { rec, draft } = mustDraft(draftId);
-      rec.draftStatus.set(draftId, "approved");
+      rec.draftStatus.set(draft.id, "approved");
       return visibleDraft(rec, draft);
     }),
 
   rejectDraft: (draftId) =>
     latency(() => {
       const { rec, draft } = mustDraft(draftId);
-      rec.draftStatus.set(draftId, "rejected");
+      rec.draftStatus.set(draft.id, "rejected");
       return visibleDraft(rec, draft);
     }),
 
   patchDraft: (draftId, patch) =>
     latency(() => {
       const { rec, draft } = mustDraft(draftId);
-      rec.draftEdits.set(draftId, patch);
+      rec.draftEdits.set(draft.id, patch);
       return visibleDraft(rec, draft);
     }),
 

@@ -1,5 +1,6 @@
 // Simulated campaign run: about 25 s, debits from the price list, one 402 pause, resume after top-up.
 import type { RunStreamHandlers, Unsubscribe } from "../api";
+import { ApiResponseError } from "../errors";
 import type { Counters, Roi, RunEvent, Source, Stage } from "../types";
 import {
   canAfford,
@@ -143,7 +144,7 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
     if (rec.run.cancelled) return;
 
     const cost = s.action ? priceOf(s.action) : 0;
-    if (cost > 0 && !canAfford(cost)) {
+    while (cost > 0 && !canAfford(cost)) {
       const required = plan.slice(i).reduce((n, x) => n + (x.action ? priceOf(x.action) : 0), 0);
       rec.campaign.status = "paused_payment";
       emit(rec, {
@@ -158,10 +159,12 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
       });
       if (rec.run.cancelled) return;
       rec.campaign.status = "running";
-      emit(rec, {
-        stage: s.stage, step: "resumed", source: "creem", credits_delta: 0, counters: { ...counters },
-        message: "Top-up received, run continues",
-      });
+      if (canAfford(cost)) {
+        emit(rec, {
+          stage: s.stage, step: "resumed", source: "creem", credits_delta: 0, counters: { ...counters },
+          message: "Top-up received, run continues",
+        });
+      }
     }
 
     let delta = 0;
@@ -181,11 +184,15 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
     });
   }
 
+  finish(rec, counters);
+}
+
+function computeRoi(rec: CampaignRecord, grossSpent: number): Roi {
   const ds = rec.dataset;
   const qualified = ds.prospects.filter((p) => p.status !== "unqualified").length;
   const refunded = ds.prospects.reduce((n, p) => n + p.credits_refunded, 0);
-  const net = counters.credits_spent - refunded;
-  const roi: Roi = {
+  const net = grossSpent - refunded;
+  return {
     credits_spent: net,
     qualified_leads: qualified,
     cost_per_qualified_lead: qualified ? Math.round((net / qualified) * 10) / 10 : null,
@@ -193,43 +200,82 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
     pipeline_value: null,
     pipeline_value_is_estimate: true,
   };
+}
+
+function finish(rec: CampaignRecord, counters: Counters): void {
+  const roi = computeRoi(rec, counters.credits_spent);
   rec.campaign.roi = roi;
   rec.campaign.status = "done";
   rec.reveal.all = true;
   rec.run.finished = true;
   emit(rec, {
     stage: "done", step: "done", source: "system", credits_delta: 0, counters: { ...counters },
-    message: `Run complete: ${qualified} qualified prospects`,
+    message: `Run complete: ${roi.qualified_leads} qualified prospects`,
   });
+}
+
+// Stored history for replay campaigns: the same plan, no waiting and no wallet changes.
+function synthesizeHistory(rec: CampaignRecord): void {
+  const counters: Counters = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0 };
+  for (const s of buildPlan(rec)) {
+    let delta = 0;
+    if (s.action) {
+      delta = -priceOf(s.action);
+      counters.credits_spent += -delta;
+      if (s.action === "keenable_search" || s.action === "timemachine_snapshot") counters.keenable_calls += 1;
+      if (s.action === "builtwith_lookup") counters.builtwith_lookups += 1;
+    } else if (s.refundCredits) delta = s.refundCredits;
+    emit(rec, { stage: s.stage, step: s.step, source: s.source, message: s.message, credits_delta: delta, counters: { ...counters } });
+  }
+  finish(rec, counters);
+}
+
+export function estimateFor(rec: CampaignRecord): { min: number; max: number } {
+  const { gross, refunds } = planCost(rec);
+  return { min: Math.round((gross - refunds) * 0.7), max: gross };
 }
 
 export function startRun(rec: CampaignRecord): void {
   if (rec.run.started) return;
   rec.run.started = true;
-  void runLoop(rec);
+  runLoop(rec).catch((err) => {
+    rec.campaign.status = "failed";
+    rec.run.errorListeners.forEach((fn) => fn(err));
+  });
 }
 
 export function subscribe(campaignId: string, handlers: RunStreamHandlers, lastEventId?: string): Unsubscribe {
   const rec = getRecord(campaignId);
   let closed = false;
   let listener: ((e: RunEvent) => void) | undefined;
-  if (!rec) {
-    setTimeout(() => handlers.onError?.(new Error(`Campaign ${campaignId} not found`)), 0);
-    return () => {};
-  }
+  let onErr: ((e: unknown) => void) | undefined;
+  const safe = (fn: () => void) => {
+    try { fn(); } catch (err) { handlers.onError?.(err); }
+  };
   const timer = setTimeout(() => {
     if (closed) return;
-    handlers.onOpen?.();
+    if (!rec) {
+      handlers.onError?.(new ApiResponseError(404, "not_found", `Campaign ${campaignId} not found`));
+      return;
+    }
+    if (rec.run.finished && rec.run.events.length === 0) synthesizeHistory(rec);
+    safe(() => handlers.onOpen?.());
     const idx = lastEventId ? rec.run.events.findIndex((e) => e.id === lastEventId) : -1;
-    rec.run.events.slice(idx + 1).forEach((e) => handlers.onEvent(e));
-    if (rec.run.finished) return;
-    listener = (e) => { if (!closed) handlers.onEvent(e); };
+    for (const e of rec.run.events.slice(idx + 1)) {
+      if (closed) return;
+      safe(() => handlers.onEvent(e));
+    }
+    if (closed || rec.run.finished) return;
+    listener = (e) => { if (!closed) safe(() => handlers.onEvent(e)); };
+    onErr = (err) => { if (!closed) handlers.onError?.(err); };
     rec.run.listeners.add(listener);
+    rec.run.errorListeners.add(onErr);
     startRun(rec);
   }, 0);
   return () => {
     closed = true;
     clearTimeout(timer);
-    if (listener) rec.run.listeners.delete(listener);
+    if (listener) rec?.run.listeners.delete(listener);
+    if (onErr) rec?.run.errorListeners.delete(onErr);
   };
 }
