@@ -1,7 +1,7 @@
 """Find direct competitors' pricing pages and the switch triggers on them."""
 from .. import campaigns, db, events
 from ..config import settings
-from ..providers import ProviderError, builtwith, claude, keenable
+from ..providers import ProviderError, builtwith, keenable, llm
 from . import parsing
 
 MAX_CANDIDATES = 10
@@ -32,10 +32,10 @@ async def find(campaign_id, product_url):
     events.provider_step(campaign_id, 'competitors', 'search', 'search_cache_hit', 'Searched competitor pricing pages', 'keenable', search)
     found = parsing.results(search)
     candidates = pricing_candidates(found, own)
-    selected = await claude.select_competitors(product_url, candidates) if candidates else []
+    selected = await llm.select_competitors(product_url, candidates) if candidates else []
     if not selected:
         # Comparison articles name competitors without linking their pricing: search for each by name.
-        names = await claude.discover_competitors(product_url, found)
+        names = await llm.discover_competitors(product_url, found)
         events.emit(campaign_id, 'competitors', 'llm_step', 'Identified competitor names from search evidence', 'llm')
         targeted = []
         for name in names:
@@ -43,7 +43,7 @@ async def find(campaign_id, product_url):
             events.provider_step(campaign_id, 'competitors', 'search', 'search_cache_hit', f'Searched official pricing for {name}', 'keenable', result)
             targeted.extend(parsing.results(result))
         candidates = pricing_candidates(targeted, own)
-        selected = await claude.select_competitors(product_url, candidates) if candidates else []
+        selected = await llm.select_competitors(product_url, candidates) if candidates else []
     events.emit(campaign_id, 'competitors', 'llm_step', 'Selected direct competitors from pricing results', 'llm')
     chosen = [candidates[i] for i in selected[:settings().max_competitors]]
     if not chosen:
@@ -101,7 +101,7 @@ async def _price_triggers(campaign_id, pricing_url, historical, current, after_t
     before_text = historical.get('content') if historical else None
     if not (before_text and after_text and before_at) or before_text == after_text:
         return []
-    analysis = await claude.analyze_price_change(before_text, after_text)
+    analysis = await llm.analyze_price_change(before_text, after_text)
     events.emit(campaign_id, 'triggers', 'llm_step', 'Compared historical and current prices', 'llm')
     if not analysis:
         return []

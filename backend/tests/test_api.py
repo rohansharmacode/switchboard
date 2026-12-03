@@ -17,7 +17,7 @@ from backend.switchboard.config import settings
 from backend.switchboard.pipeline.billing import RunPaused, wait_for_funds as ensure_balance
 from backend.switchboard.pipeline.parsing import historical_as_of, real_company_domain, relevant_evidence_result
 from backend.switchboard.pipeline.runner import run
-from backend.switchboard.providers import ProviderError, builtwith, claude, creem, http, keenable
+from backend.switchboard.providers import ProviderError, builtwith, creem, http, keenable, llm, verda
 
 async def select_all(product_url, candidates):
     return list(range(min(3, len(candidates))))
@@ -34,7 +34,7 @@ async def select_all_prospects(product_url, icp, region, competitor, candidates,
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.env = patch.dict(os.environ, {'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3', 'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'ANTHROPIC_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
+        self.env = patch.dict(os.environ, {'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3', 'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'VERDA_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
@@ -119,7 +119,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.claude.analyze_price_change', analyze), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.llm.analyze_price_change', analyze), patch('backend.switchboard.providers.llm.select_prospects', select_all_prospects), patch('backend.switchboard.providers.llm.assess_prospect', assess_fit):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
@@ -144,7 +144,7 @@ class ApiTests(unittest.TestCase):
             names = {r[0] for r in c.execute("SELECT DISTINCT event FROM stream_events WHERE campaign_id='cmp_run'")}
         self.assertLessEqual(names, {'step', 'counters', 'trigger', 'prospect', 'payment_required', 'paid', 'error', 'done'})
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.claude.analyze_price_change', analyze), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.llm.analyze_price_change', analyze), patch('backend.switchboard.providers.llm.select_prospects', select_all_prospects), patch('backend.switchboard.providers.llm.assess_prospect', assess_fit):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
@@ -154,9 +154,9 @@ class ApiTests(unittest.TestCase):
             calls.append(1)
             return {'content': [{'type': 'text', 'text': '{"names":["Paddle","InventedPay"]}'}]}
         results = [{'title': 'Paddle vs Creem', 'snippet': 'Compare merchant of record fees'}]
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.switchboard.providers.http.request', fake_request):
-            first = asyncio.run(claude.discover_competitors('https://creem.io', results))
-            second = asyncio.run(claude.discover_competitors('https://creem.io', results))
+        with patch('backend.switchboard.providers.verda.messages', fake_request):
+            first = asyncio.run(llm.discover_competitors('https://creem.io', results))
+            second = asyncio.run(llm.discover_competitors('https://creem.io', results))
         self.assertEqual(first, ['Paddle'])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
@@ -167,9 +167,9 @@ class ApiTests(unittest.TestCase):
             calls.append(1)
             return {'content': [{'type': 'text', 'text': '{"indices":[1,0,1,99]}'}]}
         candidates = [{'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.switchboard.providers.http.request', fake_request):
-            first = asyncio.run(claude.select_competitors('https://demo.com', candidates))
-            second = asyncio.run(claude.select_competitors('https://demo.com', candidates))
+        with patch('backend.switchboard.providers.verda.messages', fake_request):
+            first = asyncio.run(llm.select_competitors('https://demo.com', candidates))
+            second = asyncio.run(llm.select_competitors('https://demo.com', candidates))
         self.assertEqual(first, [1, 0])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
@@ -215,49 +215,37 @@ class ApiTests(unittest.TestCase):
         self.assertIsNone(real_company_domain('fake.example.com'))
         self.assertEqual(real_company_domain('Fit.com'), 'fit.com')
 
-    def test_anthropic_prospect_assessment_is_cached_and_limits_uncited_intent(self):
+    def test_llm_prospect_assessment_is_cached_and_limits_uncited_intent(self):
         calls = []
-        async def fake_request(method, url, **kwargs):
-            calls.append((url, kwargs['payload']))
+        async def fake_messages(payload):
+            calls.append(payload)
             return {'content': [{'type': 'text', 'text': '{"qualified":true,"intent_score":89,"reason":"Detected competitor use fits the ICP."}'}]}
         candidate = {'domain': 'fit.com', 'company_name': 'Fit Inc', 'technology': 'Paddle', 'last_seen': '2026-12-01'}
         evidence = [{'source': 'builtwith', 'url': 'https://builtwith.com/fit.com', 'quote': None, 'acquired_at': db.now()}]
-        with patch('backend.switchboard.providers.http.request', fake_request):
-            first = asyncio.run(claude.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
-            second = asyncio.run(claude.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
+        with patch('backend.switchboard.providers.verda.messages', fake_messages):
+            first = asyncio.run(llm.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
+            second = asyncio.run(llm.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
         self.assertEqual(first['intent_score'], 60)
         self.assertTrue(first['qualified'])
         self.assertTrue(second['_switchboard_cache_hit'])
         self.assertEqual(len(calls), 1)
-        self.assertIn('B2B SaaS', calls[0][1]['messages'][0]['content'])
-        self.assertIn('fit.com', calls[0][1]['messages'][0]['content'])
-        self.assertEqual(calls[0][1]['output_config']['format']['schema']['properties']['intent_score'], {'type': 'integer'})
+        self.assertIn('B2B SaaS', calls[0]['messages'][0]['content'])
+        self.assertIn('fit.com', calls[0]['messages'][0]['content'])
+        self.assertEqual(calls[0]['tools'][0]['input_schema']['properties']['intent_score'], {'type': 'integer'})
 
-    def test_anthropic_shortlist_uses_only_source_indices_and_cache(self):
+    def test_llm_shortlist_uses_only_source_indices_and_cache(self):
         calls = []
-        async def fake_request(method, url, **kwargs):
-            calls.append(kwargs['payload'])
+        async def fake_messages(payload):
+            calls.append(payload)
             return {'content': [{'type': 'text', 'text': '{"indices":[2,2,99,-1,true,0]}'}]}
         candidates = [{'domain': 'first.com', 'last_seen': '2026-12-01'}, {'domain': 'second.com', 'last_seen': '2026-12-01'}, {'domain': 'third.com', 'last_seen': '2026-12-01'}]
-        with patch('backend.switchboard.providers.http.request', fake_request):
-            first = asyncio.run(claude.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
-            second = asyncio.run(claude.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
+        with patch('backend.switchboard.providers.verda.messages', fake_messages):
+            first = asyncio.run(llm.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
+            second = asyncio.run(llm.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
         self.assertEqual(first, [2, 0])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
         self.assertIn('third.com', calls[0]['messages'][0]['content'])
-
-    def test_anthropic_truncated_json_retries_with_more_output_tokens(self):
-        calls = []
-        async def fake_request(method, url, *, payload, **kwargs):
-            calls.append(payload['max_tokens'])
-            if len(calls) == 1:
-                return {'stop_reason': 'max_tokens', 'content': [{'type': 'text', 'text': '{"indices": ['}]}
-            return {'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': '{"indices": [0]}'}]}
-        with patch('backend.switchboard.providers.http.request', fake_request):
-            result = asyncio.run(claude.structured('system', 'content', claude.INDICES, 'test'))
-        self.assertEqual(calls, [1024, 4096])
-        self.assertEqual(result, {'indices': [0]})
 
     def test_agentic_leads_use_real_metadata_and_relevant_keenable_evidence(self):
         from datetime import datetime, timezone
@@ -286,7 +274,7 @@ class ApiTests(unittest.TestCase):
         async def assess(product_url, icp, region, competitor, candidate, evidence):
             seen.append((icp, region, candidate['company_name'], [e['url'] for e in evidence]))
             return {'qualified': candidate['domain'] == 'fit.com', 'intent_score': 82 if candidate['domain'] == 'fit.com' else 18, 'reason': 'Fit judged from cited facts.'}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess):
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.llm.select_prospects', select_all_prospects), patch('backend.switchboard.providers.llm.assess_prospect', assess):
             asyncio.run(run('cmp_gtm'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_gtm').json()['status'], 'done')
         prospects = {p['domain']: p for p in self.client.get('/api/campaigns/cmp_gtm/prospects').json()}
@@ -298,13 +286,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 40)
         self.assertEqual([x[:3] for x in seen], [('B2B SaaS', 'US', 'Fit Inc'), ('B2B SaaS', 'US', 'Unfit Ltd')])
 
-    def test_anthropic_analysis_rejects_ungrounded_price_claim(self):
+    def test_llm_analysis_rejects_ungrounded_price_claim(self):
         async def fake_request(*args, **kwargs):
             value = {'changed': True, 'before_quote': '$5', 'after_quote': '$20', 'summary': 'Price rose'}
             return {'content': [{'type': 'text', 'text': json.dumps(value)}]}
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.switchboard.providers.http.request', fake_request):
+        with patch('backend.switchboard.providers.verda.messages', fake_request):
             with self.assertRaises(ProviderError):
-                asyncio.run(claude.analyze_price_change('Plan $10', 'Plan $20'))
+                asyncio.run(llm.analyze_price_change('Plan $10', 'Plan $20'))
 
     def test_creem_checkout_returns_to_frontend_wallet(self):
         captured = {}
@@ -328,7 +316,7 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': url, 'content': 'Current price'}]}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes') as changes:
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes') as changes:
             asyncio.run(run('cmp_no_changes'))
         changes.assert_not_called()
         self.assertEqual(self.client.get('/api/campaigns/cmp_no_changes').json()['status'], 'done')
@@ -353,7 +341,7 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': url, 'content': 'Current price'}]}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.claude.discover_competitors', discover), patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith):
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.llm.discover_competitors', discover), patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith):
             asyncio.run(run('cmp_discovery'))
         self.assertIn('Paddle official pricing', queries)
         self.assertEqual(self.client.get('/api/campaigns/cmp_discovery/competitors').json()[0]['domain'], 'paddle.com')
@@ -380,7 +368,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.llm.select_prospects', select_all_prospects), patch('backend.switchboard.providers.llm.assess_prospect', assess_fit):
             asyncio.run(run('cmp_multi'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
         self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
@@ -428,7 +416,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'lead.com', 'FD': current_epoch, 'LD': current_epoch}]}}
-        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.llm.select_prospects', select_all_prospects), patch('backend.switchboard.providers.llm.assess_prospect', assess_fit):
             asyncio.run(run('cmp_restart'))
         with db.connect() as c:
             errors = [r[0] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_restart' AND event='error'")]
@@ -607,6 +595,38 @@ class ApiTests(unittest.TestCase):
             body = ''.join(response.iter_text())
         self.assertIn('id: 2', body)
         self.assertNotIn('id: 1', body)
+
+class LlmEventTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3'})
+        self.env.start()
+        db.init()
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_x', 'X', 'https://x.com', None, None, 'running', db.now()))
+        verda.take_calls()
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def test_llm_events_carry_verda_meta_and_count_every_call(self):
+        meta = {'provider': 'verda', 'region': 'DE', 'model': 'deepseek-4-1-flash-1017', 'fallback': False, 'latency_ms': 900, 'input_tokens': 100, 'output_tokens': 20, 'cache_read_tokens': 0, 'tokens': 120, 'cost_usd': 0.0000135}
+        verda._record(meta)
+        first = events.emit('cmp_x', 'competitors', 'llm_step', 'Selected', 'llm')
+        plain = events.emit('cmp_x', 'competitors', 'llm_step', 'Selected again', 'llm')
+        # Two calls before one LLM event (a retry with other candidates) are both counted.
+        verda._record(dict(meta))
+        verda._record({**meta, 'model': 'glm-5-4'})
+        second = events.emit('cmp_x', 'triggers', 'llm_step', 'Compared', 'llm')
+        self.assertEqual(first['llm']['model'], 'deepseek-4-1-flash-1017')
+        self.assertNotIn('llm', plain)
+        self.assertEqual(first['counters']['llm_calls'], 1)
+        self.assertEqual(second['llm']['model'], 'glm-5-4')
+        self.assertEqual(second['counters']['llm_calls'], 3)
+        self.assertAlmostEqual(second['counters']['llm_cost_usd'], 0.0000405)
+        with db.connect() as c:
+            self.assertEqual(events.counters(c, 'cmp_x')['llm_calls'], 3)
 
 if __name__ == '__main__':
     unittest.main()

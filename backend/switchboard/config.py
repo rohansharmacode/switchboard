@@ -37,8 +37,10 @@ class Settings:
     builtwith_api_key: str | None
     builtwith_cache_hours: int
     builtwith_changes_enabled: bool
-    anthropic_api_key: str | None
-    anthropic_model: str
+    verda_api_key: str | None
+    verda_base_url: str
+    llm_model: str
+    llm_fallback_model: str
     assessment_cache_hours: int
     creem_api_key: str | None
     creem_webhook_secret: str | None
@@ -46,7 +48,7 @@ class Settings:
     creem_topup_product_id: str | None
 
     def missing_provider_keys(self):
-        keys = {'KEENABLE_API_KEY': self.keenable_api_key, 'BUILTWITH_API_KEY': self.builtwith_api_key, 'ANTHROPIC_API_KEY': self.anthropic_api_key}
+        keys = {'KEENABLE_API_KEY': self.keenable_api_key, 'BUILTWITH_API_KEY': self.builtwith_api_key, 'VERDA_API_KEY': self.verda_api_key}
         return [name for name, value in keys.items() if not value]
 
 
@@ -71,9 +73,11 @@ def settings() -> Settings:
         builtwith_api_key=os.getenv('BUILTWITH_API_KEY') or None,
         builtwith_cache_hours=_int('BUILTWITH_CACHE_HOURS', 168),
         builtwith_changes_enabled=os.getenv('BUILTWITH_CHANGES_ENABLED', 'false') == 'true',
-        # The misspelled name is still accepted for existing local .env files.
-        anthropic_api_key=os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY') or None,
-        anthropic_model=os.getenv('ANTHROPIC_MODEL') or 'claude-haiku-5-5',
+        verda_api_key=os.getenv('VERDA_API_KEY') or None,
+        verda_base_url=os.getenv('VERDA_BASE_URL') or 'https://inference.verda.com',
+        llm_model=os.getenv('LLM_MODEL') or 'deepseek-4-1-flash-1017',
+        # An empty LLM_FALLBACK_MODEL turns the fallback off.
+        llm_fallback_model=os.getenv('LLM_FALLBACK_MODEL', 'glm-5-4'),
         assessment_cache_hours=_int('PROSPECT_ASSESSMENT_CACHE_HOURS', 168),
         creem_api_key=os.getenv('CREEM_API_KEY') or None,
         creem_webhook_secret=os.getenv('CREEM_WEBHOOK_SECRET') or None,

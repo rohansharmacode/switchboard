@@ -5,6 +5,7 @@ from time import monotonic
 
 from . import db, ledger
 from .config import settings
+from .providers import verda
 
 # The named SSE events the frontend subscribes to; the step name travels in the payload.
 STREAM_EVENTS = ('step', 'counters', 'trigger', 'prospect', 'payment_required', 'paid', 'error', 'done')
@@ -17,17 +18,22 @@ VERCEL_STREAM_SECONDS = 240
 _waiters: dict[str, set[asyncio.Event]] = {}
 
 
-INTEGRATION_COUNTERS = ('keenable_calls', 'builtwith_lookups')
+INTEGRATION_COUNTERS = {'keenable_calls': int, 'builtwith_lookups': int, 'llm_calls': int, 'llm_cost_usd': (int, float)}
 
 
 def _integration_counts(c, campaign_id):
     """Provider-call totals so far: carried on the latest event, recounted only if it has none."""
     last = c.execute('SELECT data FROM stream_events WHERE campaign_id=? ORDER BY seq DESC LIMIT 1', (campaign_id,)).fetchone()
-    carried = (json.loads(last[0]).get('counters') or {}) if last else dict.fromkeys(INTEGRATION_COUNTERS, 0)
-    if all(type(carried.get(name)) is int for name in INTEGRATION_COUNTERS):
+    carried = (json.loads(last[0]).get('counters') or {}) if last else {name: 0 for name in INTEGRATION_COUNTERS}
+    if all(type(carried.get(name)) in (kind if isinstance(kind, tuple) else (kind,)) for name, kind in INTEGRATION_COUNTERS.items()):
         return {name: carried[name] for name in INTEGRATION_COUNTERS}
-    steps = [json.loads(r[0]).get('step') for r in c.execute('SELECT data FROM stream_events WHERE campaign_id=?', (campaign_id,))]
-    return {'keenable_calls': sum(s in KEENABLE_STEPS for s in steps), 'builtwith_lookups': sum(s in BUILTWITH_STEPS for s in steps)}
+    rows = [json.loads(r[0]) for r in c.execute('SELECT data FROM stream_events WHERE campaign_id=?', (campaign_id,))]
+    steps = [row.get('step') for row in rows]
+    calls = [row['llm'] for row in rows if isinstance(row.get('llm'), dict)]
+    return {
+        'keenable_calls': sum(s in KEENABLE_STEPS for s in steps), 'builtwith_lookups': sum(s in BUILTWITH_STEPS for s in steps),
+        'llm_calls': len(calls), 'llm_cost_usd': round(sum(call.get('cost_usd') or 0 for call in calls), 8),
+    }
 
 
 def counters(c, campaign_id):
@@ -59,6 +65,11 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, *, event=N
         counts['keenable_calls'] += step in KEENABLE_STEPS
         counts['builtwith_lookups'] += step in BUILTWITH_STEPS
         data = {'id': '', 'ts': db.now(), 'stage': stage, 'step': step, 'message': message, 'source': source, 'credits_delta': delta, 'counters': counts}
+        if source == 'llm' and (calls := verda.take_calls()):
+            # Every call since the last LLM event is counted; the event shows the latest one.
+            data['llm'] = calls[-1]
+            counts['llm_calls'] += len(calls)
+            counts['llm_cost_usd'] = round(counts['llm_cost_usd'] + sum(call['cost_usd'] for call in calls), 8)
         if payment:
             data.update(payment=payment, checkout_url=payment['checkout_url'], reason='insufficient_credits')
         publish(c, campaign_id, event, data)

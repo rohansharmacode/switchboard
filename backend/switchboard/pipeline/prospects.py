@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 
 from .. import campaigns, db, events, ledger
 from ..config import settings
-from ..providers import builtwith, claude, keenable
+from ..providers import builtwith, keenable, llm
 from . import billing, parsing
 
 MAX_RECORDS = 50
@@ -83,7 +83,7 @@ async def qualify(campaign, competitor):
     accounts = shortlist(detections(listing), known | {own, competitor['domain']})
     if remaining <= 0 or not accounts:
         return
-    picks = await claude.select_prospects(campaign['product_url'], campaign['icp'], campaign['region'], name, [a.summary() for a in accounts], remaining)
+    picks = await llm.select_prospects(campaign['product_url'], campaign['icp'], campaign['region'], name, [a.summary() for a in accounts], remaining)
     events.emit(campaign_id, 'prospects', 'llm_step', f'Selected {len(picks)} accounts from {len(accounts)} BuiltWith detections', 'llm')
     for index in picks:
         account = accounts[index]
@@ -104,7 +104,7 @@ async def _assess(campaign, competitor, account, evidence):
         evidence.append({'id': db.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': parsing.capture(found)})
     price_change = next((t.get('magnitude_text') for t in competitor['triggers'] if t.get('type') == 'price_change'), None)
     candidate = {'domain': domain, 'company_name': account.company, 'country': account.metadata.get('Country'), 'industry': account.metadata.get('Vertical'), 'employees': account.employees, 'technology': name, 'first_seen': account.first_seen, 'last_seen': account.last_seen, 'price_change': price_change}
-    assessment = await claude.assess_prospect(campaign['product_url'], campaign['icp'], campaign['region'], name, candidate, evidence)
+    assessment = await llm.assess_prospect(campaign['product_url'], campaign['icp'], campaign['region'], name, candidate, evidence)
     events.emit(campaign_id, 'prospects', 'llm_cache_hit' if assessment.get('_switchboard_cache_hit') else 'llm_step', f'Assessed fit for {domain}', 'llm')
     return assessment['qualified'], assessment['intent_score'], assessment['reason']
 
