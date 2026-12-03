@@ -13,7 +13,7 @@ async def _cached(kind, endpoint, payload, hours):
     if not key:
         raise ProviderError('KEENABLE_API_KEY is missing')
     cache_key = cache.key('keenable:' + kind, payload)
-    cached = cache.get(cache_key)
+    cached = cache.get(cache_key) if hours > 0 else None
     if isinstance(cached, dict):
         return {**cached, '_switchboard_cache_hit': True}
     result = await http.request('POST', BASE_URL + endpoint, headers={'X-API-Key': key}, payload=payload)
@@ -21,7 +21,7 @@ async def _cached(kind, endpoint, payload, hours):
         result = {**result, '_switchboard_fetched_at': db.now()}
         items = result.get('results') if isinstance(result.get('results'), list) else []
         # A failed page fetch must be retried by the next run, not replayed from the cache.
-        if not any(isinstance(item, dict) and item.get('error') for item in items):
+        if hours > 0 and not any(isinstance(item, dict) and item.get('error') for item in items):
             cache.put(cache_key, result, hours)
     return result
 

@@ -1,4 +1,5 @@
 """Turn a competitor's BuiltWith installations into charged leads: qualified, or refunded."""
+import asyncio
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
@@ -85,20 +86,35 @@ async def qualify(campaign, competitor):
         return
     picks = await llm.select_prospects(campaign['product_url'], campaign['icp'], campaign['region'], name, [a.summary() for a in accounts], remaining)
     events.emit(campaign_id, 'prospects', 'llm_step', f'Selected {len(picks)} accounts from {len(accounts)} BuiltWith detections', 'llm')
-    for index in picks:
-        account = accounts[index]
-        with db.connect() as c:
-            if campaigns.prospect_count(c, campaign_id) >= config.max_leads:
-                return
-            if campaigns.has_prospect(c, campaigns.prospect_id(campaign_id, account.domain)):
-                continue
-        await _research(campaign, competitor, account)
+    chosen = [accounts[index] for index in picks]
+    # Start the evidence searches for every recent pick at once; each lead still bills in order.
+    searches = {a.domain: asyncio.ensure_future(keenable.search(_evidence_query(a, name))) for a in chosen if _recent(a)}
+    try:
+        for account in chosen:
+            with db.connect() as c:
+                if campaigns.prospect_count(c, campaign_id) >= config.max_leads:
+                    return
+                if campaigns.has_prospect(c, campaigns.prospect_id(campaign_id, account.domain)):
+                    continue
+            await _research(campaign, competitor, account, searches.pop(account.domain, None))
+    finally:
+        for task in searches.values():
+            task.cancel()
 
 
-async def _assess(campaign, competitor, account, evidence):
+def _evidence_query(account, technology):
+    return f'{account.domain} {technology} alternative complaint'
+
+
+def _recent(account):
+    age_days = (datetime.now(timezone.utc).date() - date.fromisoformat(account.last_seen)).days
+    return 0 <= age_days <= settings().tech_recency_days
+
+
+async def _assess(campaign, competitor, account, evidence, search_task=None):
     """Search for a switching signal, then ask for a fit assessment of the cited facts."""
     campaign_id, domain, name = campaign['id'], account.domain, competitor['name']
-    search = await keenable.search(f'{domain} {name} alternative complaint')
+    search = await (search_task or keenable.search(_evidence_query(account, name)))
     events.provider_step(campaign_id, 'evidence', 'evidence_search', 'evidence_cache_hit', f'Searched evidence for {domain}', 'keenable', search)
     if found := parsing.relevant_evidence_result(search, domain):
         evidence.append({'id': db.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': parsing.capture(found)})
@@ -109,14 +125,13 @@ async def _assess(campaign, competitor, account, evidence):
     return assessment['qualified'], assessment['intent_score'], assessment['reason']
 
 
-async def _research(campaign, competitor, account):
+async def _research(campaign, competitor, account, search_task=None):
     config = settings()
     campaign_id, domain = campaign['id'], account.domain
     prospect_id = campaigns.prospect_id(campaign_id, domain)
     evidence = [{'id': db.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': parsing.timestamp(account.last_epoch)}]
-    age_days = (datetime.now(timezone.utc).date() - date.fromisoformat(account.last_seen)).days
-    if 0 <= age_days <= config.tech_recency_days:
-        qualified, score, reason = await _assess(campaign, competitor, account, evidence)
+    if _recent(account):
+        qualified, score, reason = await _assess(campaign, competitor, account, evidence, search_task)
     else:
         qualified, score, reason = False, 0, STALE_REASON
     triggers = competitor['triggers']

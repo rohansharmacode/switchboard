@@ -69,8 +69,9 @@ def settings() -> Settings:
         keenable_api_key=os.getenv('KEENABLE_API_KEY') or None,
         keenable_lookback_days=_int('KEENABLE_LOOKBACK_DAYS', 90),
         keenable_query_time=os.getenv('KEENABLE_QUERY_TIME') or None,
-        keenable_search_cache_hours=_int('KEENABLE_SEARCH_CACHE_HOURS', 24),
-        keenable_fetch_cache_hours=_int('KEENABLE_FETCH_CACHE_HOURS', 1),
+        # KEENABLE_CACHE_HOURS sets both (0 turns the cache off); the per-kind variables override it.
+        keenable_search_cache_hours=_int('KEENABLE_SEARCH_CACHE_HOURS', _int('KEENABLE_CACHE_HOURS', 24)),
+        keenable_fetch_cache_hours=_int('KEENABLE_FETCH_CACHE_HOURS', _int('KEENABLE_CACHE_HOURS', 24)),
         keenable_history_cache_hours=_int('KEENABLE_HISTORY_CACHE_HOURS', 168),
         builtwith_api_key=os.getenv('BUILTWITH_API_KEY') or None,
         builtwith_cache_hours=_int('BUILTWITH_CACHE_HOURS', 168),

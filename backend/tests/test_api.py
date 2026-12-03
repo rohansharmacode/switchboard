@@ -486,6 +486,43 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()['error'], 'validation_error')
 
+    def test_independent_keenable_calls_overlap(self):
+        # Each fake waits until its sibling call has started: run one after the other, they would time out.
+        from datetime import datetime, timezone
+        epoch = int(datetime.now(timezone.utc).timestamp())
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_fast', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 200, 'topup:fast')
+        started = {}
+        async def both(name, *expected):
+            started.setdefault(name, asyncio.Event()).set()
+            for other in expected:
+                await asyncio.wait_for(started.setdefault(other, asyncio.Event()).wait(), timeout=2)
+        async def fetch(url):
+            await both('fetch', 'history')
+            return {'results': [{'url': url, 'content': 'Plan $20'}]}
+        async def history(url, as_of):
+            await both('history', 'fetch')
+            return {'results': [{'status': 'not_captured'}]}
+        async def search(query):
+            if 'competitors' in query:
+                return {'results': [{'url': 'https://rival.com/pricing'}]}
+            domain = query.split()[0]
+            await both(domain, 'one.com', 'two.com')
+            return {'results': []}
+        async def lists(name):
+            return {'Results': {'R11': [{'D': 'one.com', 'FD': epoch - 86400, 'LD': epoch}, {'D': 'two.com', 'FD': epoch - 86400, 'LD': epoch}]}}
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', history), patch('backend.switchboard.providers.builtwith.lists', lists), patch('backend.switchboard.providers.llm.select_prospects', select_all_prospects), patch('backend.switchboard.providers.llm.assess_prospect', assess_fit):
+            asyncio.run(run('cmp_fast'))
+        with db.connect() as c:
+            errors = [r[0] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_fast' AND event='error'")]
+            steps = [json.loads(r[0])['step'] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_fast' ORDER BY seq")]
+        self.assertEqual(errors, [])
+        self.assertEqual(self.client.get('/api/campaigns/cmp_fast').json()['status'], 'done')
+        # Events still come out in pipeline order.
+        self.assertLess(steps.index('fetch'), steps.index('timemachine_snapshot'))
+        self.assertEqual(steps.count('evidence_search'), 2)
+
     def test_health_reports_database(self):
         response = self.client.get('/api/health')
         self.assertEqual(response.status_code, 200)

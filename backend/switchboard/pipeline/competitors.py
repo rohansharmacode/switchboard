@@ -1,4 +1,6 @@
 """Find direct competitors' pricing pages and the switch triggers on them."""
+import asyncio
+
 from .. import campaigns, db, events
 from ..config import settings
 from ..providers import ProviderError, builtwith, keenable, llm
@@ -38,8 +40,9 @@ async def find(campaign_id, product_url):
         names = await llm.discover_competitors(product_url, found)
         events.emit(campaign_id, 'competitors', 'llm_step', 'Identified competitor names from search evidence', 'llm')
         targeted = []
-        for name in names:
-            result = await keenable.search(f'{name} official pricing')
+        # Independent searches run together; their events keep the names' order.
+        found_by_name = await asyncio.gather(*(keenable.search(f'{name} official pricing') for name in names))
+        for name, result in zip(names, found_by_name):
             events.provider_step(campaign_id, 'competitors', 'search', 'search_cache_hit', f'Searched official pricing for {name}', 'keenable', result)
             targeted.extend(parsing.results(result))
         candidates = pricing_candidates(targeted, own)
@@ -68,12 +71,13 @@ async def load_or_analyze(campaign_id, candidate):
 
 
 async def analyze(campaign_id, pricing_url, domain, name):
-    current_response = await keenable.fetch(pricing_url)
+    # The live page and its Time Machine copy are fetched together.
+    current_response, prior = await asyncio.gather(keenable.fetch(pricing_url), _fetch_history(pricing_url))
     current = parsing.first_result(current_response)
     if not isinstance(current, dict) or current.get('error'):
         raise ProviderError('Keenable could not fetch the pricing page')
     events.provider_step(campaign_id, 'triggers', 'fetch', 'fetch_cache_hit', f'Fetched {pricing_url}', 'keenable', current_response)
-    historical = await _historical(campaign_id, pricing_url)
+    historical = _historical(campaign_id, pricing_url, prior)
     after_text = current.get('content') or current.get('text')
     # Live fetch time is a real acquisition time when the page has no capture date.
     after_at = parsing.capture(current) or current_response.get('_switchboard_fetched_at') or db.now()
@@ -82,11 +86,17 @@ async def analyze(campaign_id, pricing_url, domain, name):
     return {'name': name, 'domain': domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(parsing.capture(historical))}
 
 
-async def _historical(campaign_id, pricing_url):
-    """The Time Machine capture of the same page, or None. Missing history never fails a run."""
+async def _fetch_history(pricing_url):
+    """The Time Machine response, or the ProviderError explaining why there is none."""
     try:
-        prior = await keenable.historical_fetch(pricing_url, parsing.historical_as_of())
-    except ProviderError:
+        return await keenable.historical_fetch(pricing_url, parsing.historical_as_of())
+    except ProviderError as exc:
+        return exc
+
+
+def _historical(campaign_id, pricing_url, prior):
+    """The Time Machine capture of the same page, or None. Missing history never fails a run."""
+    if isinstance(prior, ProviderError):
         events.emit(campaign_id, 'triggers', 'timemachine_unavailable', f'No Time Machine capture available for {pricing_url}')
         return None
     events.provider_step(campaign_id, 'triggers', 'timemachine_snapshot', 'timemachine_cache_hit', f'Read historical capture of {pricing_url}', 'keenable', prior)
