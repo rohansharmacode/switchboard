@@ -407,10 +407,21 @@ async def creem_webhook(request: Request):
 def record_paid(c, link, event_id, obj, simulated):
     order = obj.get('order') or {}
     amount = {'amount': order.get('amount'), 'currency': order.get('currency')} if isinstance(order, dict) and isinstance(order.get('amount'), int) and order.get('currency') else None
-    data = {'id': store.uid('pev'), 'ts': store.now(), 'type': 'paid', 'prospect_id': link['prospect_id'], 'offer_id': None, 'simulated': simulated}
+    offer_row = c.execute('SELECT id FROM offers WHERE prospect_id=?', (link['prospect_id'],)).fetchone()
+    data = {'id': store.uid('pev'), 'ts': store.now(), 'type': 'paid', 'prospect_id': link['prospect_id'], 'offer_id': offer_row['id'] if offer_row else None, 'simulated': simulated}
     if amount:
         data['amount'] = amount
-    c.execute('INSERT INTO pipeline_events VALUES(?,?,?,?,?,?,?,?)', (data['id'], link['campaign_id'], link['prospect_id'], 'paid', event_id, int(simulated), json.dumps(data), data['ts']))
+    prior_sim = c.execute('SELECT id,data FROM pipeline_events WHERE creem_event_id=?', ('sim:' + link['id'],)).fetchone() if not simulated else None
+    if prior_sim:
+        data['id'] = prior_sim['id']
+        c.execute('UPDATE pipeline_events SET creem_event_id=?, simulated=0, data=? WHERE id=?', (event_id, json.dumps(data), data['id']))
+    else:
+        c.execute('INSERT INTO pipeline_events VALUES(?,?,?,?,?,?,?,?)', (data['id'], link['campaign_id'], link['prospect_id'], 'paid', event_id, int(simulated), json.dumps(data), data['ts']))
+    prospect_row = c.execute('SELECT data FROM prospects WHERE id=?', (link['prospect_id'],)).fetchone()
+    if prospect_row:
+        prospect = json.loads(prospect_row['data'])
+        prospect['status'] = 'won'
+        c.execute('UPDATE prospects SET data=? WHERE id=?', (json.dumps(prospect), link['prospect_id']))
     return (link['campaign_id'], link['prospect_id'], False)
 
 @app.post('/api/dev/simulate-paid')
@@ -421,8 +432,8 @@ async def simulate_paid(body: SimulateInput):
         link = c.execute("SELECT * FROM checkout_links WHERE id=? AND kind='offer'", (body.checkout_id,)).fetchone()
         if not link:
             raise HTTPException(404, detail={'error': 'not_found'})
-        if c.execute('SELECT 1 FROM pipeline_events WHERE creem_event_id=?', ('sim:'+body.checkout_id,)).fetchone():
-            return {'ok': True}
+        if c.execute('SELECT 1 FROM pipeline_events WHERE prospect_id=? AND type=\'paid\'', (link['prospect_id'],)).fetchone():
+            return {'ok': True, 'simulated': False}
         record_paid(c, link, 'sim:'+body.checkout_id, {}, True)
     emit(link['campaign_id'], 'pipeline', 'paid', 'Simulated offer payment', 'system', event_type='paid', simulated=True)
     return {'ok': True, 'simulated': True}

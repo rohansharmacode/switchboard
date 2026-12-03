@@ -81,6 +81,48 @@ class ApiTests(unittest.TestCase):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
 
+    def test_offer_payment_updates_pipeline_and_simulated_fallback(self):
+        prospect = {'id': 'pro_one', 'company': 'One', 'domain': 'one.com', 'competitor_used': 'rival.com', 'tech': [], 'intent_score': 80, 'evidence': [], 'status': 'offered', 'qualified': True, 'credits_refunded': 0}
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_paid', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+            c.execute('INSERT INTO prospects VALUES(?,?,?)', ('pro_one', 'cmp_paid', json.dumps(prospect)))
+            c.execute('INSERT INTO offers VALUES(?,?,?)', ('off_one', 'pro_one', json.dumps({'id': 'off_one'})))
+            c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_offer', 'offer', 'cmp_paid', 'pro_one', 'demo', 0, 'https://checkout.creem.io/ch_offer'))
+        event = {'id': 'evt_paid', 'eventType': 'checkout.completed', 'object': {'id': 'ch_offer', 'order': {'id': 'ord_paid', 'amount': 2940, 'currency': 'EUR'}}}
+        raw = json.dumps(event).encode()
+        headers = {'creem-signature': hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()}
+        self.assertEqual(self.client.post('/api/webhooks/creem', content=raw, headers=headers).status_code, 200)
+        pipeline = self.client.get('/api/campaigns/cmp_paid/pipeline').json()
+        self.assertEqual(pipeline['funnel']['paid'], 1)
+        self.assertEqual(pipeline['events'][0]['offer_id'], 'off_one')
+        self.assertEqual(pipeline['events'][0]['amount']['amount'], 2940)
+        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/prospects').json()[0]['status'], 'won')
+        # A simulated fallback cannot duplicate an already verified payment.
+        fallback = self.client.post('/api/dev/simulate-paid', json={'checkout_id': 'ch_offer'}).json()
+        self.assertFalse(fallback['simulated'])
+        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['funnel']['paid'], 1)
+        with store.db() as c:
+            prospect['id'] = 'pro_two'
+            prospect['domain'] = 'two.com'
+            c.execute('INSERT INTO prospects VALUES(?,?,?)', ('pro_two', 'cmp_paid', json.dumps(prospect)))
+            c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_two', 'offer', 'cmp_paid', 'pro_two', 'demo', 0, 'https://checkout.creem.io/ch_two'))
+        self.assertTrue(self.client.post('/api/dev/simulate-paid', json={'checkout_id': 'ch_two'}).json()['simulated'])
+        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['funnel']['paid'], 2)
+        event['id'] = 'evt_two'
+        event['object']['id'] = 'ch_two'
+        event['object']['order']['id'] = 'ord_two'
+        raw = json.dumps(event).encode()
+        headers['creem-signature'] = hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()
+        self.assertEqual(self.client.post('/api/webhooks/creem', content=raw, headers=headers).status_code, 200)
+        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['funnel']['paid'], 2)
+        self.assertFalse(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['events'][1]['simulated'])
+        with store.db() as c:
+            events = [json.loads(r[0]) for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_paid' ORDER BY seq")]
+        self.assertEqual(events[0]['step'], 'paid')
+        self.assertTrue(events[1]['simulated'])
+        self.assertFalse(events[2].get('simulated', False))
+
+
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post('/api/webhooks/creem', content=b'{}', headers={'creem-signature': 'bad'})
         self.assertEqual(response.status_code, 401)
