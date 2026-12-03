@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import os
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -161,6 +162,8 @@ async def run(campaign_id):
         prior = await providers.keenable_search(pricing_url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01'))
         emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
         historical = first_result(prior)
+        if isinstance(historical, dict) and historical.get('url') != pricing_url:
+            historical = None
         before_at = capture(historical)
         after_at = capture(current) or store.now()  # live fetch time is a real acquisition time
         before_text = (historical.get('content') or historical.get('snippet')) if isinstance(historical, dict) else None
@@ -176,7 +179,8 @@ async def run(campaign_id):
                 emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'keenable', event_type='trigger')
         competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
         with store.db() as c:
-            c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
+            if not c.execute("SELECT 1 FROM competitors WHERE campaign_id=? AND json_extract(data, '$.domain')=?", (campaign_id, competitor_domain)).fetchone():
+                c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
         listing = await providers.builtwith_list(name)
         emit(campaign_id, 'prospects', 'builtwith_lookup', f'Looked up {name} installations', 'builtwith')
         records = listing.get('Results') or []
@@ -185,19 +189,30 @@ async def run(campaign_id):
         for item in records[:10]:
             if not isinstance(item, dict) or not item.get('D'):
                 continue
-            prospect_id = store.uid('pro')
             domain = item['D']
+            prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
+            with store.db() as c:
+                if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
+                    continue
             first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
             last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
             evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': store.now()}
             recent = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
-            prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': [evidence], 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else 40}
+            evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
+            emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
+            found = first_result(evidence_search)
+            if isinstance(found, dict) and found.get('url') and found.get('snippet') and capture(found):
+                evidence2 = {'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)}
+                evidence_items = [evidence, evidence2]
+            else:
+                evidence_items = [evidence]
+            prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else 40}
             await ensure_balance(campaign_id, 40)
             with store.db() as c:
                 store.ledger(c, 'charge', 40, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
                 if not recent:
                     store.ledger(c, 'refund', 40, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
-                c.execute('INSERT INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
+                c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
             emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -40, event_type='prospect')
             emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
             if recent and os.getenv('CREEM_OFFER_PRODUCT_ID'):

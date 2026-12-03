@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import json
@@ -9,7 +10,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend import store
-from backend.main import app
+from backend.main import app, run
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -45,6 +46,40 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/webhooks/creem', content=raw2, headers=headers).status_code, 200)
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 500)
         self.assertEqual(len(self.client.get('/api/wallet').json()['ledger']), 1)
+
+    def test_runner_uses_captured_evidence_and_refunds_stale_lead(self):
+        from datetime import datetime, timezone
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_run', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+            store.ledger(c, 'topup', 200, 'topup:seed')
+        current_epoch = int(datetime.now(timezone.utc).timestamp())
+        searches = [
+            {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Rival pricing'}]},
+            {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Plan $10', 'acquired_at': '2026-01-01T00:00:00Z'}]},
+            {'results': [{'url': 'https://news.example/review', 'snippet': 'Rival is expensive', 'acquired_at': '2026-12-01T00:00:00Z'}]},
+            {'results': []},
+        ]
+        async def search(*args, **kwargs):
+            return searches.pop(0)
+        async def fetch(*args, **kwargs):
+            return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Plan $20'}]}
+        async def builtwith(*args, **kwargs):
+            return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith):
+            asyncio.run(run('cmp_run'))
+        self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
+        prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
+        self.assertEqual(len(prospects), 2)
+        self.assertEqual({p['status'] for p in prospects}, {'qualified', 'unqualified'})
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
+        competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
+        self.assertEqual(competitor['triggers'][0]['type'], 'price_change')
+        with store.db() as c:
+            self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
+        # Replaying the run cannot charge a lead twice.
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith):
+            asyncio.run(run('cmp_run'))
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
 
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post('/api/webhooks/creem', content=b'{}', headers={'creem-signature': 'bad'})
