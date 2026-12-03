@@ -141,7 +141,7 @@ export function CommandPalette() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-ink/20 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-[80] bg-ink/15" />
         <Dialog.Content
           aria-describedby={undefined}
           className="fixed top-[14vh] left-1/2 z-[81] w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 outline-none"
