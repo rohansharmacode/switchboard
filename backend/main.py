@@ -221,6 +221,9 @@ async def run(campaign_id):
                 if not recent:
                     store.ledger(c, 'refund', 40, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
                 c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
+                if recent:
+                    draft = make_draft(prospect)
+                    c.execute('INSERT OR IGNORE INTO drafts VALUES(?,?,?)', (draft['id'], campaign_id, json.dumps(draft)))
             emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -40, event_type='prospect')
             emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
             if recent and os.getenv('CREEM_OFFER_PRODUCT_ID'):
@@ -312,6 +315,42 @@ async def prospects(campaign_id: str, competitor: str | None = None, min_score: 
         require_campaign(c, campaign_id)
         items = [json.loads(r[0]) for r in c.execute('SELECT data FROM prospects WHERE campaign_id=?', (campaign_id,))]
     return [p for p in items if (not competitor or p['competitor_used'] == competitor) and p['intent_score'] >= min_score]
+
+def draft_checks(subject, body):
+    return {'opt_out_link': 'reply stop' in body.lower() or 'unsubscribe' in body.lower(), 'evidence_linked': 'https://' in body or 'http://' in body, 'not_on_dnc_list': False}
+
+def make_draft(prospect):
+    evidence_url = prospect['evidence'][0]['url']
+    subject = f"A switching option for {prospect['company']}"
+    body = f"We noticed {prospect['company']} uses {prospect['competitor_used']} ({evidence_url}). If a change is on your roadmap, we can share an alternative. Reply STOP to opt out."
+    return {'id': 'drf_' + prospect['id'][4:], 'prospect_id': prospect['id'], 'channel': 'email', 'subject': subject, 'body': body, 'checks': draft_checks(subject, body), 'status': 'pending'}
+
+def update_draft(draft_id, status=None, patch=None):
+    with store.db() as c:
+        row = c.execute('SELECT data FROM drafts WHERE id=?', (draft_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, detail={'error': 'not_found', 'message': 'Draft not found'})
+        draft = json.loads(row['data'])
+        if patch:
+            draft['subject'] = patch.subject
+            draft['body'] = patch.body
+            draft['checks'] = draft_checks(patch.subject, patch.body)
+        if status:
+            draft['status'] = status
+        c.execute('UPDATE drafts SET data=? WHERE id=?', (json.dumps(draft), draft_id))
+    return draft
+
+@app.post('/api/outreach/{draft_id}/approve')
+async def approve_draft(draft_id: str):
+    return update_draft(draft_id, status='approved')
+
+@app.post('/api/outreach/{draft_id}/reject')
+async def reject_draft(draft_id: str):
+    return update_draft(draft_id, status='rejected')
+
+@app.patch('/api/outreach/{draft_id}')
+async def patch_draft(draft_id: str, patch: DraftPatch):
+    return update_draft(draft_id, patch=patch)
 
 @app.get('/api/campaigns/{campaign_id}/outreach')
 async def outreach(campaign_id: str):

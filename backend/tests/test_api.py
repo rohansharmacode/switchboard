@@ -75,6 +75,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
         self.assertEqual(len(prospects), 2)
+        drafts = self.client.get('/api/campaigns/cmp_run/outreach').json()
+        self.assertEqual(len(drafts), 1)
+        self.assertFalse(drafts[0]['checks']['not_on_dnc_list'])
+        draft_id = drafts[0]['id']
+        edited = self.client.patch(f'/api/outreach/{draft_id}', json={'subject': 'New subject', 'body': 'Plain text'}).json()
+        self.assertFalse(edited['checks']['evidence_linked'])
+        self.assertEqual(self.client.post(f'/api/outreach/{draft_id}/approve').json()['status'], 'approved')
+        self.assertEqual(self.client.post(f'/api/outreach/{draft_id}/reject').json()['status'], 'rejected')
         self.assertEqual({p['status'] for p in prospects}, {'qualified', 'unqualified'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
         competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
