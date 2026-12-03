@@ -9,6 +9,7 @@ import { cn } from "@/components/ui/cn";
 import { StatusDot } from "@/components/ui/status-dot";
 import { isPaymentEvent } from "@/lib/api/queries";
 import { copy } from "@/lib/copy";
+import { LlmCallLine } from "@/components/verda/LlmCallLine";
 import { SourceTag } from "./SourceTag";
 import { STAGE_LABEL } from "./source";
 
@@ -59,6 +60,7 @@ export function ActivityFeed({ events, running }: { events: RunEvent[]; running:
             {rows.map((e) => {
               const refund = e.credits_delta > 0;
               const pay = isPaymentEvent(e);
+              const llm = e.source === "llm";
               return (
                 <motion.li
                   key={e.id}
@@ -68,9 +70,10 @@ export function ActivityFeed({ events, running }: { events: RunEvent[]; running:
                   transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                   className={cn(
                     GRID,
-                    "relative h-10 border-b border-rule-faint px-5 last:border-b-0 hover:bg-paper-2",
+                    "relative border-b border-rule-faint px-5 last:border-b-0 hover:bg-paper-2",
                     refund && "bg-good-bg",
                     pay && "bg-warn-bg",
+                    llm ? "min-h-10 py-2" : "h-10",
                   )}
                 >
                   {(refund || pay) && <span aria-hidden className={cn("absolute inset-y-0 left-0 w-0.5", refund ? "bg-good" : "bg-warn")} />}
@@ -78,9 +81,12 @@ export function ActivityFeed({ events, running }: { events: RunEvent[]; running:
                     {timeFmt.format(new Date(e.ts))}
                   </time>
                   <SourceTag source={e.source} />
-                  <p className="min-w-0 truncate text-small text-ink" title={`${STAGE_LABEL[e.stage]}: ${e.message}`}>
-                    {e.message}
-                  </p>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <p className="min-w-0 truncate text-small text-ink" title={`${STAGE_LABEL[e.stage]}: ${e.message}`}>
+                      {e.message}
+                    </p>
+                    {llm && <LlmCallLine llm={e.llm} />}
+                  </div>
                   <span className="text-right text-small">
                     <Delta value={e.credits_delta} />
                   </span>

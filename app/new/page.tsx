@@ -4,6 +4,7 @@ import { CirclePlay } from "lucide-react";
 import { StartForm } from "@/components/start/StartForm";
 import { REPLAY_ID } from "@/components/start/presets";
 import { Button } from "@/components/ui/button";
+import { VerdaPrivacy } from "@/components/verda/VerdaPrivacy";
 import { copy } from "@/lib/copy";
 
 export default function NewCampaign() {
@@ -24,6 +25,7 @@ export default function NewCampaign() {
       <Suspense fallback={null}>
         <StartForm />
       </Suspense>
+      <VerdaPrivacy />
     </div>
   );
 }

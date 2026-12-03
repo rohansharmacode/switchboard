@@ -12,6 +12,7 @@ import { SkeletonRows } from "@/components/states/Skeletons";
 import { TestModeBadge } from "@/components/shell/TestModeBadge";
 import { AreaChart, ChartPanel } from "@/components/charts";
 import { Panel } from "@/components/wallet/Panel";
+import { VerdaPrivacy } from "@/components/verda/VerdaPrivacy";
 import { PriceTable } from "@/components/wallet/PriceTable";
 import { KindPill, LedgerTable } from "@/components/wallet/LedgerTable";
 import { runningBalance } from "@/components/wallet/ledgerMath";
@@ -216,6 +217,7 @@ export default function WalletPage() {
       ) : (
         <Dashboard data={wallet.data} labels={labels} prices={pricing.data ?? []} />
       )}
+      <VerdaPrivacy className="xl:col-span-12" />
     </div>
   );
 }
