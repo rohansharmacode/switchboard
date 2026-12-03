@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Activity,
+  ChevronRight,
   History,
   LayoutGrid,
   ReceiptText,
@@ -20,6 +21,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Tip } from "@/components/ui/tooltip";
 import { copy } from "@/lib/copy";
+import { useCompetitors } from "@/lib/api/queries";
+import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 import { openPalette } from "./CommandPalette";
 import { Logo } from "./Logo";
 import { recordVisit, useOpenCampaignId, useRecent } from "./recent";
@@ -31,6 +34,8 @@ type Item = {
   href: (campaignId?: string) => string | undefined;
   /** Matches nested routes too. */
   prefix?: boolean;
+  /** Shows a dropdown with one row per competitor. */
+  expand?: boolean;
 };
 
 const n = copy.shell.nav;
@@ -39,7 +44,7 @@ const GROUPS: { label: string; items: Item[]; campaign?: boolean }[] = [
     label: n.campaigns,
     campaign: true,
     items: [
-      { label: n.competitors, icon: Target, href: (id) => (id ? `/c/${id}/competitors` : undefined), prefix: true },
+      { label: n.competitors, icon: Target, href: (id) => (id ? `/c/${id}/competitors` : undefined), prefix: true, expand: true },
       { label: n.prospects, icon: Users, href: (id) => (id ? `/c/${id}/prospects` : undefined), prefix: true },
       { label: n.outreach, icon: Send, href: (id) => (id ? `/c/${id}/outreach` : undefined), prefix: true },
       { label: n.run, icon: Activity, href: (id) => (id ? `/c/${id}` : undefined) },
@@ -90,6 +95,39 @@ function SidenavWithPath() {
   return <SidenavView pathname={pathname} campaignId={routeId ?? lastOpen} />;
 }
 
+/** Dropdown under Competitors: every competitor in the open campaign, with its logo. */
+function CompetitorList({ campaignId, pathname }: { campaignId: string; pathname: string }) {
+  const { data, isLoading } = useCompetitors(campaignId);
+  const selected = useSearchParams().get("c");
+  const base = `/c/${campaignId}/competitors`;
+  const onTabs = pathname === base;
+  const list = data ?? [];
+  if (isLoading) return <p className="py-1 pl-10 text-label text-ink-3">{n.competitorsLoading}</p>;
+  if (list.length === 0) return <p className="py-1 pl-10 text-label text-ink-3">{n.competitorsEmpty}</p>;
+  return (
+    <ul className="ml-5 flex flex-col gap-0.5 border-l border-line py-0.5 pl-2">
+      {list.map((c, i) => {
+        const active = onTabs && (selected ? selected === c.domain : i === 0);
+        return (
+          <li key={c.domain}>
+            <Link
+              href={`${base}?c=${encodeURIComponent(c.domain)}`}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex h-7 items-center gap-2 rounded-box px-2 text-small transition-colors duration-150",
+                active ? "bg-panel-2 font-semibold text-ink" : "text-ink-2 hover:bg-ink/[0.04] hover:text-ink",
+              )}
+            >
+              <CompanyLogo domain={c.domain} name={c.name} size="sm" />
+              <span className="truncate">{c.name}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function NavRow({ item, pathname, campaignId }: { item: Item; pathname: string; campaignId?: string }) {
   const { label, icon: Icon, href, prefix } = item;
   const to = href(campaignId);
@@ -110,15 +148,50 @@ function NavRow({ item, pathname, campaignId }: { item: Item; pathname: string; 
       </span>
     );
   }
-  return (
+  const link = (
     <Link
       href={to}
       aria-current={active ? "page" : undefined}
-      className={cn(row, active ? "bg-paper shadow-[0_0_0_1px_var(--rule-soft)]" : "hover:bg-ink/[0.04]")}
+      className={cn(row, "flex-1", active ? "bg-paper shadow-[0_0_0_1px_var(--rule-soft)]" : "hover:bg-ink/[0.04]")}
     >
       {active && <span aria-hidden className="absolute top-1.5 bottom-1.5 -left-3 w-0.5 rounded-full bg-accent" />}
       {body}
     </Link>
+  );
+  if (!item.expand || !campaignId) return link;
+  return <ExpandRow link={link} label={label} campaignId={campaignId} pathname={pathname} />;
+}
+
+function ExpandRow({
+  link,
+  label,
+  campaignId,
+  pathname,
+}: {
+  link: React.ReactNode;
+  label: string;
+  campaignId: string;
+  pathname: string;
+}) {
+  // Open by default; the chevron folds it.
+  const [folded, setFolded] = useState(false);
+  const open = !folded;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex items-center gap-1">
+        {link}
+        <button
+          type="button"
+          onClick={() => setFolded(open)}
+          aria-expanded={open}
+          aria-label={open ? n.hideCompetitors(label) : n.showCompetitors(label)}
+          className="flex size-8 shrink-0 items-center justify-center rounded-box text-ink-3 hover:bg-ink/[0.04] hover:text-ink"
+        >
+          <ChevronRight aria-hidden className={cn("size-4 transition-transform duration-150", open && "rotate-90")} />
+        </button>
+      </div>
+      {open && <CompetitorList campaignId={campaignId} pathname={pathname} />}
+    </div>
   );
 }
 
