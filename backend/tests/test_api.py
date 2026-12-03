@@ -114,6 +114,22 @@ class ApiTests(unittest.TestCase):
             asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
 
+    def test_provider_failure_refunds_run_once(self):
+        from backend import providers
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_fail', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+            store.ledger(c, 'topup', 100, 'topup:fail')
+        async def fail_search(*args, **kwargs):
+            raise providers.ProviderError('Search unavailable')
+        with patch('backend.providers.keenable_search', fail_search):
+            asyncio.run(run('cmp_fail'))
+            asyncio.run(run('cmp_fail'))
+        with store.db() as c:
+            self.assertEqual(store.balance(c), 100)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='refund:run:cmp_fail'").fetchone()[0], 1)
+            self.assertEqual(store.counters(c, 'cmp_fail')['credits_spent'], 20)
+            self.assertEqual(store.counters(c, 'cmp_fail')['credits_refunded'], 20)
+
     def test_resume_reuses_persisted_trigger_ids(self):
         from datetime import datetime, timezone
         current_epoch = int(datetime.now(timezone.utc).timestamp())

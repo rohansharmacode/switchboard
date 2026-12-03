@@ -259,7 +259,12 @@ async def run(campaign_id):
         raise
     except Exception as exc:
         with store.db() as c:
+            charged = c.execute('SELECT 1 FROM ledger WHERE idempotency_key=?', (f'charge:run:{campaign_id}',)).fetchone()
+            if charged:
+                store.ledger(c, 'refund', RUN_CREDITS, f'refund:run:{campaign_id}', campaign_id, action='run_refund')
             c.execute("UPDATE campaigns SET status='failed' WHERE id=?", (campaign_id,))
+        if charged:
+            emit(campaign_id, 'done', 'counters', 'Failed run credits refunded', 'system', RUN_CREDITS)
         emit(campaign_id, 'done', 'error', str(exc), event_type='error')
 
 @app.post('/api/campaigns/estimate')
