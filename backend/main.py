@@ -19,6 +19,11 @@ from . import providers, store
 PACKS = [{'id': 'pack_500', 'credits': 500, 'price': {'amount': 900, 'currency': 'EUR'}}]
 RUN_CREDITS = int(os.getenv('CREDITS_PER_RUN', '20'))
 LEAD_CREDITS = int(os.getenv('CREDITS_PER_LEAD', '40'))
+def max_competitors():
+    return max(1, int(os.getenv('MAX_COMPETITORS', '3')))
+
+def max_leads():
+    return max(1, int(os.getenv('MAX_LEADS', '10')))
 PRICES = [{'action': 'run', 'label': 'Campaign run', 'credits': RUN_CREDITS}, {'action': 'lead', 'label': 'Lead qualification', 'credits': LEAD_CREDITS}]
 RUNS = {}
 SUBSCRIBERS: dict[str, set[asyncio.Event]] = {}
@@ -178,7 +183,7 @@ async def run(campaign_id):
             raise providers.ProviderError('Keenable returned no competitor pricing result')
         selected = await providers.select_competitors(product_url, candidates)
         emit(campaign_id, 'competitors', 'llm_step', 'Selected direct competitors from pricing results', 'llm')
-        candidates = [candidates[i] for i in selected]
+        candidates = [candidates[i] for i in selected[:max_competitors()]]
         if not candidates:
             raise providers.ProviderError('No direct competitor pricing page was verified')
         for result in candidates:
@@ -250,7 +255,7 @@ async def run(campaign_id):
                 records = records.get('R11') or records.get('R9') or []
             for item in records[:10]:
                 with store.db() as c:
-                    if c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0] >= 10:
+                    if c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0] >= max_leads():
                         break
                 if not isinstance(item, dict) or not item.get('D'):
                     continue
@@ -301,7 +306,7 @@ async def run(campaign_id):
 
 @app.post('/api/campaigns/estimate')
 async def estimate(body: CampaignInput):
-    return {'credits_min': RUN_CREDITS, 'credits_max': RUN_CREDITS + 10 * LEAD_CREDITS, 'basis': 'one run plus up to ten leads; unqualified leads are refunded'}
+    return {'credits_min': RUN_CREDITS, 'credits_max': RUN_CREDITS + max_leads() * LEAD_CREDITS, 'basis': f'one run plus up to {max_leads()} leads; unqualified leads are refunded'}
 
 @app.post('/api/campaigns', status_code=201)
 async def create_campaign(body: CampaignInput):

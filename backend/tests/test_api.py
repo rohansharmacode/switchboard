@@ -11,7 +11,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend import store
-from backend.main import app, run, ensure_balance
+from backend.main import app, run, ensure_balance, max_competitors
 
 async def select_all(product_url, candidates):
     return list(range(min(3, len(candidates))))
@@ -20,7 +20,7 @@ class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         store.DB_PATH = self.temp.name + '/test.sqlite3'
-        self.env = patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true'})
+        self.env = patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
@@ -164,6 +164,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/campaigns/cmp_no_changes').json()['status'], 'done')
         with store.db() as c:
             self.assertEqual(store.counters(c, 'cmp_no_changes')['builtwith_lookups'], 1)
+
+    def test_low_credit_limits_adjust_estimate(self):
+        with patch.dict(os.environ, {'MAX_COMPETITORS': '1', 'MAX_LEADS': '3'}):
+            self.assertEqual(max_competitors(), 1)
+            estimate = self.client.post('/api/campaigns/estimate', json={'product_url': 'https://demo.com'}).json()
+        self.assertEqual(estimate['credits_min'], 20)
+        self.assertEqual(estimate['credits_max'], 140)
 
     def test_runner_processes_multiple_competitors(self):
         with store.db() as c:
