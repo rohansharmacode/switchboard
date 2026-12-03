@@ -47,7 +47,7 @@ function Competitors({ params }: { params: Promise<{ id: string }> }) {
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-4">
-          <h1 className="text-hero font-semibold tracking-tight">{text.title}</h1>
+          <h1 className="text-hero font-medium tracking-tight">{text.title}</h1>
           {campaign.data?.replay && <ReplayBadge />}
         </div>
         <p className="max-w-[64ch] text-lead text-ink-2">{text.subtitle}</p>

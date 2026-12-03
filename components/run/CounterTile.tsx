@@ -5,7 +5,7 @@ import { Activity, Bot, CreditCard, Layers, Search, type LucideIcon } from "luci
 import type { Counters, Source } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
 import { copy } from "@/lib/copy";
-import { SOURCE_BG, SOURCE_LABEL, SOURCE_TEXT } from "./source";
+import { SOURCE_LABEL, SOURCE_TEXT } from "./source";
 
 const nf = new Intl.NumberFormat("en-US");
 
@@ -60,16 +60,16 @@ export function CounterTile({ label, value, source, from, className }: CounterTi
   return (
     <div className={cn("glass flex items-center justify-between gap-4 p-6", className)}>
       <div className="flex min-w-0 flex-col gap-2">
-        <span className="text-small font-bold text-ink-2">{label}</span>
+        <span className="text-small font-medium text-ink-2">{label}</span>
         <span className="flex items-baseline gap-3">
-          <span className="num text-hero font-bold tracking-tight" aria-hidden>
+          <span className="num text-hero font-medium" aria-hidden>
             {nf.format(shown)}
           </span>
-          <span className={cn("text-small font-bold", SOURCE_TEXT[source])}>{SOURCE_LABEL[source]}</span>
+          <span className={cn("text-small font-medium", SOURCE_TEXT[source])}>{SOURCE_LABEL[source]}</span>
         </span>
       </div>
-      <span aria-hidden className={cn("icon-box size-14 text-paper", SOURCE_BG[source])}>
-        <Icon className="size-7" />
+      <span aria-hidden className={cn("icon-box size-12", SOURCE_TEXT[source])}>
+        <Icon className="size-6" />
       </span>
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {label}: {nf.format(value)}
@@ -80,7 +80,7 @@ export function CounterTile({ label, value, source, from, className }: CounterTi
 
 export function RunCounters({ counters, from }: { counters: Counters; from?: Counters }) {
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
       <CounterTile label={copy.run.tiles.searches} source="keenable" value={counters.keenable_calls} from={from?.keenable_calls} />
       <CounterTile
         label={copy.run.tiles.techLookups}

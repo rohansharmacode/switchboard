@@ -46,7 +46,7 @@ function OutreachScreen({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-title font-semibold tracking-tight">{c.title}</h1>
+        <h1 className="text-title font-medium tracking-tight">{c.title}</h1>
         <p className="mt-2 max-w-[64ch] text-lead text-ink-2">{c.intro}</p>
       </div>
 
@@ -87,7 +87,7 @@ function OutreachScreen({ params }: { params: Promise<{ id: string }> }) {
                 className="border-r border-rule-soft p-5 last:border-r-0"
               >
                 <dt className="text-small text-ink-2">{label}</dt>
-                <dd className="text-stat font-semibold">{n}</dd>
+                <dd className="text-stat font-medium">{n}</dd>
               </div>
             ))}
           </dl>

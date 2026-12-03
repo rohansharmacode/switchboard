@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function SkeletonRows({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="glass divide-y divide-rule-soft px-2" role="status" aria-busy="true">
+    <div className="glass divide-y divide-rule-soft" role="status" aria-busy="true">
       <span className="sr-only">Loading</span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-4 px-4 py-4">
@@ -18,7 +18,7 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
 
 export function SkeletonTiles({ count = 3 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-3 gap-6" role="status" aria-busy="true">
+    <div className="grid grid-cols-3 gap-2" role="status" aria-busy="true">
       <span className="sr-only">Loading</span>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="glass flex flex-col gap-4 p-6">

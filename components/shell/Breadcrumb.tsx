@@ -19,7 +19,7 @@ function screenName(pathname: string): string {
   return "Switchboard";
 }
 
-/** "Pages / Screen" breadcrumb with the screen name below, as in the Vision UI navbar. */
+/** "Pages / Screen" breadcrumb with the screen name below. */
 export function Breadcrumb() {
   return (
     <Suspense fallback={<BreadcrumbView name="" />}>
@@ -35,10 +35,10 @@ function BreadcrumbWithPath() {
 function BreadcrumbView({ name }: { name: string }) {
   return (
     <div className="flex flex-col justify-center gap-0.5">
-      <p className="text-small text-ink-2">
-        Pages <span aria-hidden>/</span> <span className="text-ink">{name}</span>
+      <p className="text-label text-ink-3">
+        Pages <span aria-hidden>/</span> <span className="text-ink-2">{name}</span>
       </p>
-      <p className="text-body font-bold text-ink">{name}</p>
+      <p className="text-lead font-semibold text-ink">{name}</p>
     </div>
   );
 }

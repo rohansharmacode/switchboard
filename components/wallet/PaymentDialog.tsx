@@ -56,29 +56,29 @@ export function PaymentPanel({
       </div>
 
       <div className="flex flex-col gap-2 px-6 pt-6">
-        <Title className="text-title font-bold">{copy.payment.heading}</Title>
+        <Title className="text-title font-medium">{copy.payment.heading}</Title>
         <Desc className="text-body text-ink-2">
           {copy.payment.explainer(nf.format(required))}
         </Desc>
       </div>
 
       <dl className="mx-6 mt-6 grid grid-cols-3 gap-3">
-        <div className="glass-inner flex flex-col gap-2 rounded-panel p-4">
+        <div className="glass-inner flex flex-col gap-2 p-4">
           <dt className="label">{copy.payment.balanceLabel}</dt>
-          <dd className="num text-stat font-bold">{nf.format(balance)}</dd>
+          <dd className="num text-stat font-medium">{nf.format(balance)}</dd>
         </div>
-        <div className="glass-inner flex flex-col gap-2 rounded-panel p-4">
+        <div className="glass-inner flex flex-col gap-2 p-4">
           <dt className="label">{copy.payment.requiredLabel}</dt>
-          <dd className="num text-stat font-bold">{nf.format(required)}</dd>
+          <dd className="num text-stat font-medium">{nf.format(required)}</dd>
         </div>
-        <div className="glass-inner flex flex-col gap-2 rounded-panel p-4">
+        <div className="glass-inner flex flex-col gap-2 p-4">
           <dt className="label text-bad">{copy.payment.shortByLabel}</dt>
-          <dd className="num text-stat font-bold text-bad">{nf.format(short)}</dd>
+          <dd className="num text-stat font-medium text-bad">{nf.format(short)}</dd>
         </div>
       </dl>
 
       {packs.length === 0 ? (
-        <p className="mx-6 mt-6 rounded-panel border border-dashed border-rule px-4 py-5 text-body text-ink-2">
+        <p className="mx-6 mt-6 rounded-card border border-dashed border-rule px-4 py-5 text-body text-ink-2">
           {copy.payment.noPacks}
         </p>
       ) : (
@@ -94,12 +94,12 @@ export function PaymentPanel({
                   aria-pressed={on}
                   onClick={() => setPackId(p.id)}
                   className={cn(
-                    "flex flex-col items-start gap-1 rounded-panel border border-rule bg-paper-2/60 p-4 text-left disabled:opacity-50",
+                    "flex flex-col items-start gap-1 rounded-card border border-rule-soft bg-paper p-4 text-left disabled:opacity-50",
                     i === 0 && "col-start-1",
-                    on ? "border-accent bg-accent-fill/20 outline-2 -outline-offset-2 outline-accent outline-solid" : "hover:border-ink-2",
+                    on ? "border-accent bg-[#eff6ff] outline-1 -outline-offset-2 outline-accent outline-solid" : "hover:border-rule hover:bg-paper-3",
                   )}
                 >
-                  <span className="num text-lead font-bold">{copy.payment.packCredits(nf.format(p.credits))}</span>
+                  <span className="num text-lead font-semibold">{copy.payment.packCredits(nf.format(p.credits))}</span>
                   <span className="num text-small text-ink-2">{money(p.price)}</span>
                 </button>
               );
@@ -109,7 +109,7 @@ export function PaymentPanel({
       )}
 
       {failed && (
-        <p role="alert" className="mx-6 mt-6 rounded-panel border border-bad px-4 py-3 text-body text-bad">
+        <p role="alert" className="mx-6 mt-6 rounded-card border border-bad/30 bg-[#fef2f2] px-4 py-3 text-body text-bad">
           {copy.wallet.topUpFailed}
         </p>
       )}
@@ -148,7 +148,7 @@ type PaymentDialogProps = PaymentPanelProps & {
 export function PaymentDialog({ open, onOpenChange, ...panel }: PaymentDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="border-0 bg-transparent">
         <PaymentPanel {...panel} asDialog />
       </DialogContent>
     </Dialog>

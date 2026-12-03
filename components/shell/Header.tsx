@@ -17,9 +17,9 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
   const wallet = useWallet();
   const live = balance ?? wallet.data?.balance;
   return (
-    <header className="pt-4">
+    <header className="border-b border-rule-soft">
       <div className="mx-auto flex h-20 max-w-[1360px] items-center gap-6 px-8">
-        <Link href="/" className="text-small font-bold tracking-[0.18em] text-ink uppercase lg:hidden">
+        <Link href="/" className="text-lead font-semibold tracking-[-0.02em] text-ink lg:hidden">
           {copy.shell.productName}
         </Link>
         <Breadcrumb />

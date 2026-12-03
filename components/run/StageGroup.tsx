@@ -32,10 +32,10 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
   return (
     <section className="border-b border-rule-soft last:border-b-0">
       <header className="flex items-center gap-4 px-5 pt-5 pb-3">
-        <span className="icon-box num size-9 bg-paper-2 text-small font-bold text-accent">{String(index).padStart(2, "0")}</span>
-        <h3 className="text-lead font-bold">{STAGE_LABEL[stage]}</h3>
+        <span className="icon-box num size-9 text-small font-medium text-ink-2">{String(index).padStart(2, "0")}</span>
+        <h3 className="text-lead font-semibold">{STAGE_LABEL[stage]}</h3>
         {active && (
-          <span className="label inline-flex items-center gap-2 text-accent">
+          <span className="label inline-flex items-center gap-2 rounded-full bg-[#dbeafe] px-2.5 py-0.5 text-accent">
             <span aria-hidden className="sb-blink size-2 rounded-full bg-accent" />
             Running
           </span>

@@ -21,8 +21,8 @@ export function WalletBadge({ balance, low = false, unavailable = false, href = 
     <Link
       href={href}
       className={cn(
-        "glass flex h-14 items-center gap-3 rounded-panel px-5 hover:bg-white/[0.04]",
-        low && "bg-warn-bg ring-1 ring-warn/50",
+        "flex h-12 items-center gap-3 rounded-full border border-rule-soft bg-paper px-5 hover:border-rule hover:bg-paper-3",
+        low && "border-warn/40 bg-warn-bg hover:bg-warn-bg",
         className,
       )}
       aria-label={balance === undefined ? copy.shell.creditsLoading : copy.shell.creditsAria(nf.format(balance))}
@@ -33,7 +33,7 @@ export function WalletBadge({ balance, low = false, unavailable = false, href = 
       ) : balance === undefined ? (
         <Skeleton className="h-7 w-16" />
       ) : (
-        <span className={cn("num text-lead font-bold", low ? "text-warn" : "text-ink")}>{nf.format(balance)}</span>
+        <span className={cn("num text-lead font-semibold", low ? "text-warn" : "text-ink")}>{nf.format(balance)}</span>
       )}
     </Link>
   );

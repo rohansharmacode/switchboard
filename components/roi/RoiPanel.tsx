@@ -17,7 +17,7 @@ function Cell({ label, value, estimate = false }: { label: string; value: string
         <span className="label">{label}</span>
         {estimate && <Badge variant="warn">{copy.roi.estimate}</Badge>}
       </div>
-      <span className="num text-title font-semibold tracking-tight">{value}</span>
+      <span className="num text-title font-medium tracking-tight">{value}</span>
     </div>
   );
 }

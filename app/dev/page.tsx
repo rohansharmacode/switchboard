@@ -105,7 +105,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   return (
     <section className="glass flex flex-col gap-5 p-6">
       <div className="flex items-baseline gap-4">
-        <h2 className="text-title font-semibold">{title}</h2>
+        <h2 className="text-title font-medium">{title}</h2>
         {note && <p className="text-small text-ink-3">{note}</p>}
       </div>
       {children}
@@ -133,7 +133,7 @@ export default function DevPage() {
   return (
     <div className="flex flex-col gap-12">
       <div className="flex items-center gap-4">
-        <h1 className="text-hero font-semibold tracking-tight">Components</h1>
+        <h1 className="text-hero font-medium tracking-tight">Components</h1>
         <ReplayBadge />
         <p className="ml-auto max-w-[44ch] text-small text-ink-3">
           Every presentational component with recorded sample data, for review and screenshots.
@@ -153,9 +153,9 @@ export default function DevPage() {
           <Swatch name="Accent" varName="--accent" />
         </div>
         <div className="flex items-baseline gap-8">
-          <span className="num text-hero font-semibold">1,240</span>
-          <span className="num text-stat font-semibold">48</span>
-          <span className="text-title font-semibold">Title</span>
+          <span className="num text-hero font-medium">1,240</span>
+          <span className="num text-stat font-medium">48</span>
+          <span className="text-title font-medium">Title</span>
           <span className="text-lead">Lead text</span>
           <span className="text-body">Body text at 18 px</span>
           <span className="label">Mono label</span>

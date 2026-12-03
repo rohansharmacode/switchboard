@@ -1,53 +1,55 @@
 @import "tailwindcss";
 
 /*
-  Switchboard design tokens, styled after Vision UI Dashboard (free version,
-  MIT, Creative Tim and Simmmple). Dark navy page, glass cards with a 20px
-  radius, blue icon boxes, Plus Jakarta Sans.
-  Projector first: base 18px, numbers 48px or more, WCAG AA on navy.
+  Switchboard design tokens. The style follows the Dub design system
+  reference on Refero: a near-white canvas, 1px #e5e5e5 hairline borders
+  instead of elevation, one electric blue accent, a deep sapphire primary
+  button, 12px cards, 8px buttons, 6px inputs and 9999px pills.
+  Projector first: base 18px, numbers 48px or more, WCAG AA on white.
   Token names stay the same so existing screens follow the new values.
 */
 
 :root {
-  /* Surfaces. paper is the solid navy used for inputs and dialogs. */
-  --paper: #0f1535;
-  --paper-2: #1a1f37;
-  --page: linear-gradient(159.02deg, #0f123b 14.25%, #090d2e 56.45%, #020515 86.14%);
-  --glass: linear-gradient(127.09deg, rgba(6, 11, 40, 0.94) 19.41%, rgba(10, 14, 35, 0.49) 76.65%);
-  --glass-solid: linear-gradient(126.97deg, rgb(6, 11, 40) 28.26%, rgb(10, 14, 35) 91.2%);
-  --glass-inner: linear-gradient(127.09deg, rgba(24, 29, 60, 0.94) 19.41%, rgba(10, 14, 35, 0.49) 76.65%);
-  --divider: linear-gradient(90deg, rgba(224, 225, 226, 0) 0%, rgba(224, 225, 226, 0.6) 50%, rgba(224, 225, 226, 0) 100%);
+  /* Surfaces. paper is the card and panel white; paper-2 is Paper Mist. */
+  --paper: #ffffff;
+  --paper-2: #f5f5f5;
+  --paper-3: #fafafa;
+  --page: #f5f5f5;
 
-  /* Ink on navy. ink-2 is Vision UI secondary text, 7.9:1. ink-3 stays above 4.5:1. */
-  --ink: #ffffff;
-  --ink-2: #a0aec0;
-  --ink-3: #8592ab;
-  --rule: #56577a;
-  --rule-soft: #2b2f55;
+  /* Ink on white. ink-2 is Steel (7.8:1), ink-3 is Fog (4.7:1). */
+  --ink: #171717;
+  --ink-2: #525252;
+  --ink-3: #737373;
+  --rule: #d4d4d4;
+  --rule-soft: #e5e5e5;
 
-  /* One accent. accent is for text, lines and focus (5.3:1).
-     accent-fill is the Vision UI blue for buttons and icon boxes (white text 4.5:1). */
-  --accent: #2d8cfc;
-  --accent-fill: #0070f3;
+  /* One accent. accent is Electric Blue for text, lines and focus (5.2:1).
+     accent-fill is Deep Sapphire, the one primary action per surface. */
+  --accent: #2563eb;
+  --accent-fill: #1e40af;
+  --accent-fill-hover: #1e3a8a;
   --accent-ink: #ffffff;
 
-  /* One colour per source, each readable on navy */
-  --src-keenable: #21d4fd;
-  --src-builtwith: #a585ff;
-  --src-creem: #ff7ac6;
-  --src-llm: #c8ec6b;
-  --src-system: #a0aec0;
+  /* One colour per source, mapped to the accent pills: blue, violet,
+     orange, green and grey. Orange and green use the darker step so text
+     stays above 4.5:1 on white. */
+  --src-keenable: #2563eb;
+  --src-builtwith: #7c3aed;
+  --src-creem: #c2410c;
+  --src-llm: #15803d;
+  --src-system: #525252;
 
-  /* Semantic */
-  --good: #01b574;
-  --bad: #ee5d50;
-  --warn: #ffb547;
-  --warn-bg: rgba(255, 181, 71, 0.14);
+  /* Semantic, AA on white */
+  --good: #15803d;
+  --bad: #dc2626;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
 }
 
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -55,6 +57,7 @@
   --color-rule-soft: var(--rule-soft);
   --color-accent: var(--accent);
   --color-accent-fill: var(--accent-fill);
+  --color-accent-fill-hover: var(--accent-fill-hover);
   --color-accent-ink: var(--accent-ink);
   --color-keenable: var(--src-keenable);
   --color-builtwith: var(--src-builtwith);
@@ -72,43 +75,50 @@
   --color-border: var(--rule-soft);
   --color-ring: var(--accent);
 
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  /* Satoshi is the reference display face. It could not be fetched at build
+     time, so display uses the documented substitute: Inter 500 at -0.02em. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
-  --font-serif: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
+  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  /* Radii: cards 20, inner panels 15, icon boxes and controls 12 */
-  --radius-card: 20px;
-  --radius-panel: 15px;
-  --radius-box: 12px;
+  /* Radii from the reference vocabulary only: 16, 12, 8, 6, 9999 */
+  --radius-large: 16px;
+  --radius-card: 12px;
+  --radius-panel: 12px;
+  --radius-box: 8px;
+  --radius-input: 6px;
 
   /* Type scale on an 18px root, readable from 3 m */
   --text-label: 0.8125rem;
-  --text-label--line-height: 1.2;
-  --text-small: 0.9rem;
-  --text-small--line-height: 1.45;
+  --text-label--line-height: 1.35;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.43;
   --text-body: 1rem;
-  --text-body--line-height: 1.55;
-  --text-lead: 1.25rem;
+  --text-body--line-height: 1.5;
+  --text-lead: 1.125rem;
   --text-lead--line-height: 1.4;
   --text-title: 1.75rem;
   --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.02em;
   --text-stat: 2.75rem;
   --text-stat--line-height: 1;
-  --text-hero: 4rem;
-  --text-hero--line-height: 0.95;
+  --text-stat--letter-spacing: -0.02em;
+  --text-hero: 3rem;
+  --text-hero--line-height: 1.04;
+  --text-hero--letter-spacing: -0.02em;
 }
 
 html {
   font-size: 18px;
-  background: #020515;
+  background: var(--page);
 }
 
 body {
   background: var(--page);
-  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-sans);
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 @layer base {
@@ -124,49 +134,51 @@ body {
   outline-offset: 2px;
 }
 
-/* Glass card: the Vision UI card surface. */
+/* Dashboard card: white, 1px hairline, 12px radius, no shadow. */
 @utility glass {
-  background: var(--glass);
-  backdrop-filter: blur(120px);
+  background: var(--paper);
+  border: 1px solid var(--rule-soft);
   border-radius: var(--radius-card);
 }
 
-/* Opaque version for dialogs and drawers that sit over content. */
+/* Same card for dialogs and drawers that sit over content. */
 @utility glass-solid {
-  background: var(--glass-solid);
-  border-radius: var(--radius-card);
+  background: var(--paper);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius-large);
 }
 
-/* Inner panel inside a glass card. */
+/* Muted alt card nested inside a white card. */
 @utility glass-inner {
-  background: var(--glass-inner);
+  background: var(--paper-3);
+  border: 1px solid var(--rule-soft);
   border-radius: var(--radius-card);
 }
 
-/* Fading horizontal divider, as in the Vision UI sidenav. */
+/* Plain hairline divider. */
 @utility divider-fade {
   height: 1px;
-  background: var(--divider);
+  background: var(--rule-soft);
 }
 
-/* Filled icon box, 12px radius, white icon. */
+/* Outlined icon tile, 8px radius. */
 @utility icon-box {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  border: 1px solid var(--rule-soft);
   border-radius: var(--radius-box);
-  color: #ffffff;
+  background: var(--paper);
 }
 
 @layer components {
-  /* Small bold uppercase label in Vision UI secondary grey */
+  /* Small label in Steel, Inter 500, sentence case */
   .label {
     font-family: var(--font-sans);
     font-size: var(--text-label);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    line-height: 1.2;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.35;
     color: var(--ink-2);
   }
 }

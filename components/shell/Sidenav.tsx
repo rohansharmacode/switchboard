@@ -22,7 +22,7 @@ const ITEMS: Item[] = [
   { label: "Wallet", icon: Wallet, href: () => "/wallet" },
 ];
 
-/** Left glass navigation in the Vision UI style. Visual only: reads the path, fetches nothing. */
+/** Light left navigation with ghost rows. Visual only: reads the path, fetches nothing. */
 export function Sidenav() {
   return (
     <Suspense fallback={<SidenavView pathname="" />}>
@@ -39,24 +39,21 @@ function SidenavView({ pathname }: { pathname: string }) {
   const campaignId = /^\/c\/([^/]+)/.exec(pathname)?.[1];
 
   return (
-    <aside className="glass fixed inset-y-4 left-4 z-40 hidden w-[264px] flex-col px-4 py-7 lg:flex">
-      <Link href="/" className="px-3 text-center text-small font-bold tracking-[0.18em] text-ink uppercase">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[240px] flex-col bg-paper-2 px-3 py-5 lg:flex">
+      <Link href="/" className="flex h-10 items-center px-3 text-lead font-semibold tracking-[-0.02em] text-ink">
         Switchboard
       </Link>
-      <div aria-hidden className="divider-fade mt-7 mb-6" />
-      <nav aria-label="Main" className="flex flex-col gap-1.5">
+      <nav aria-label="Main" className="mt-6 flex flex-col gap-0.5">
         {ITEMS.map(({ label, icon: Icon, href }) => {
           const to = href(campaignId);
           const active = to !== undefined && pathname === to;
           const body = (
             <>
-              <span aria-hidden className={cn("icon-box size-10", active ? "bg-accent-fill" : "bg-paper-2 text-accent")}>
-                <Icon className="size-5" />
-              </span>
-              <span className={cn("text-small text-ink", active ? "font-bold" : "font-medium")}>{label}</span>
+              <Icon aria-hidden className={cn("size-[1.1rem] shrink-0", active ? "text-accent" : "text-ink-2")} />
+              <span className={cn("text-small", active ? "font-semibold text-ink" : "font-medium text-ink-2")}>{label}</span>
             </>
           );
-          const row = "flex items-center gap-4 rounded-panel px-3 py-2.5";
+          const row = "flex items-center gap-3 rounded-box px-3 py-2";
           if (!to) {
             return (
               <span key={label} aria-disabled className={cn(row, "opacity-45")}>
@@ -69,7 +66,7 @@ function SidenavView({ pathname }: { pathname: string }) {
               key={label}
               href={to}
               aria-current={active ? "page" : undefined}
-              className={cn(row, active ? "bg-paper-2" : "hover:bg-white/[0.04]")}
+              className={cn(row, active ? "bg-paper ring-1 ring-rule-soft" : "hover:bg-ink/5")}
             >
               {body}
             </Link>

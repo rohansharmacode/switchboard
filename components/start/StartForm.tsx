@@ -85,7 +85,7 @@ export function StartForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
       <div className="flex flex-col gap-3">
-        <label htmlFor="product-url" className="text-label uppercase tracking-wide text-ink-2">
+        <label htmlFor="product-url" className="label">
           {copy.start.urlLabel}
         </label>
         <Input

@@ -37,4 +37,4 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Design credit
 
-The visual style follows Vision UI Dashboard React (free version) by Creative Tim and Simmmple, released under the MIT License: https://github.com/creativetimofficial/vision-ui-dashboard-react. Colours, gradients and radii are taken from its theme. No logos or images from the template are used.
+The visual style follows the Dub design system reference on Refero (https://styles.refero.design/style/b0d80806-b724-4ed1-a1d1-074edd3c9bc9). Only the visual style is used: no logos, names or brand assets.

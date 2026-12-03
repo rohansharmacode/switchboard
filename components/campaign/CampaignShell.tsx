@@ -42,7 +42,7 @@ export function CampaignShell({ params, children }: { params: Promise<{ id: stri
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-10">
       <CampaignHeader campaign={campaign.data} />
       <CampaignTabs id={id} />
       <RoiPanel roi={campaign.data.roi} counters={stream.counters} />

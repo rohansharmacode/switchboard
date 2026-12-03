@@ -79,11 +79,11 @@ export function TriggerTimeline({ triggers, selectedId, onSelect }: TriggerTimel
             <span className={cn("flex flex-col gap-1", flip ? "items-end pr-3" : "pl-3")}>
               <time
                 dateTime={d.toISOString()}
-                className={cn("font-serif text-title leading-none", selected ? "text-accent" : "text-ink")}
+                className={cn("font-serif text-title font-medium leading-none", selected ? "text-accent" : "text-ink")}
               >
                 {formatDate(d)}
               </time>
-              <span className="text-body font-bold leading-snug">{t.magnitude_text}</span>
+              <span className="text-body font-semibold leading-snug">{t.magnitude_text}</span>
               <span className="label">{TRIGGER_LABEL[t.type]}</span>
             </span>
             <span

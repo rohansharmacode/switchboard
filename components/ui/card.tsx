@@ -9,14 +9,14 @@ function CardHeader({ className, ...props }: React.ComponentProps<"header">) {
   return (
     <header
       data-slot="card-header"
-      className={cn("flex items-baseline justify-between gap-4 px-6 pt-6 pb-2", className)}
+      className={cn("flex items-baseline justify-between gap-4 px-6 pt-5 pb-2", className)}
       {...props}
     />
   );
 }
 
 function CardTitle({ className, ...props }: React.ComponentProps<"h3">) {
-  return <h3 data-slot="card-title" className={cn("text-lead font-bold", className)} {...props} />;
+  return <h3 data-slot="card-title" className={cn("text-lead font-semibold", className)} {...props} />;
 }
 
 function CardLabel({ className, ...props }: React.ComponentProps<"span">) {

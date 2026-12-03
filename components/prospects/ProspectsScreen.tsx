@@ -22,7 +22,7 @@ export function ProspectsScreen({ params }: { params: Promise<{ id: string }> })
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-4">
-        <h1 className="text-title font-semibold">{copy.prospects.title}</h1>
+        <h1 className="text-title font-medium">{copy.prospects.title}</h1>
         {campaign.data?.replay && <ReplayBadge />}
       </div>
 

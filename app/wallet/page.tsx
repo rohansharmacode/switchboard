@@ -74,7 +74,7 @@ export default function WalletPage() {
           <QueryError error={wallet.error} onRetry={() => void wallet.refetch()} retrying={wallet.isFetching} />
         ) : (
           <p className="flex items-baseline gap-4">
-            <span className="num text-hero font-semibold">{nf.format(wallet.data.balance)}</span>
+            <span className="num text-hero font-medium">{nf.format(wallet.data.balance)}</span>
             <span className="text-lead text-ink-2">{copy.wallet.credits}</span>
           </p>
         )}
@@ -82,7 +82,7 @@ export default function WalletPage() {
       </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="packs-title">
-        <h2 id="packs-title" className="text-title font-semibold">
+        <h2 id="packs-title" className="text-title font-medium">
           {copy.wallet.packsTitle}
         </h2>
         {packs.length === 0 ? (
@@ -110,7 +110,7 @@ export default function WalletPage() {
       </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="ledger-title">
-        <h2 id="ledger-title" className="text-title font-semibold">
+        <h2 id="ledger-title" className="text-title font-medium">
           {copy.wallet.ledgerTitle}
         </h2>
         {wallet.isPending ? (
@@ -151,7 +151,7 @@ export default function WalletPage() {
       </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="price-title">
-        <h2 id="price-title" className="text-title font-semibold">
+        <h2 id="price-title" className="text-title font-medium">
           {copy.wallet.priceListTitle}
         </h2>
         {pricing.isPending ? (

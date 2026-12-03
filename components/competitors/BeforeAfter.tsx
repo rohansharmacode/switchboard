@@ -47,7 +47,7 @@ export function BeforeAfter({ trigger }: { trigger: Trigger }) {
     <div className="glass-inner overflow-hidden">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-rule-soft px-6 py-4">
         <span className="label">{TRIGGER_LABEL[trigger.type]}</span>
-        <span className="text-lead font-bold">{trigger.magnitude_text}</span>
+        <span className="text-lead font-semibold">{trigger.magnitude_text}</span>
         <a
           href={trigger.source_url}
           target="_blank"
@@ -74,7 +74,7 @@ export function BeforeAfter({ trigger }: { trigger: Trigger }) {
         />
         <span
           aria-hidden
-          className="absolute top-1/2 left-1/2 hidden size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-box bg-accent-fill text-accent-ink md:grid"
+          className="absolute top-1/2 left-1/2 hidden size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-rule-soft bg-paper text-ink-2 md:grid"
         >
           <ArrowRight className="size-5" />
         </span>

@@ -25,8 +25,8 @@ export function RunLog({ events, running = false }: RunLogProps) {
   const latest = events[events.length - 1].stage;
 
   return (
-    <div className="glass overflow-hidden p-2">
-      <div className="grid grid-cols-[6rem_8.5rem_1fr_5rem] gap-4 border-b border-rule px-5 py-4">
+    <div className="glass overflow-hidden">
+      <div className="grid grid-cols-[6rem_8.5rem_1fr_5rem] gap-4 border-b border-rule-soft bg-paper-3 px-5 py-3">
         <span className="label">Time</span>
         <span className="label">Source</span>
         <span className="label">Step</span>

@@ -65,7 +65,7 @@ export function ProspectDrawer({ prospect, competitors, campaignId, onClose }: P
                     {prospect.evidence.map((e, i) => (
                       <li key={e.id ?? i} className="flex flex-col gap-2 p-4">
                         <div className="flex items-center justify-between gap-4 font-mono text-small text-ink-2">
-                          <span className="uppercase tracking-[0.08em]">{d.evidenceKinds[e.kind]}</span>
+                          <span>{d.evidenceKinds[e.kind]}</span>
                           <span>{formatDate(e.acquired_at)}</span>
                         </div>
                         <blockquote className="text-body">&ldquo;{e.quote}&rdquo;</blockquote>

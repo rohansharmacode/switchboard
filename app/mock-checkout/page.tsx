@@ -28,7 +28,7 @@ function MockCheckout() {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-start gap-6 border border-rule p-8">
       <TestModeBadge />
-      <h1 className="text-title font-semibold">{text.title}</h1>
+      <h1 className="text-title font-medium">{text.title}</h1>
       <p className="text-body text-ink-2">{text.body}</p>
       {!mockControls ? (
         <p role="alert" className="text-body text-bad">

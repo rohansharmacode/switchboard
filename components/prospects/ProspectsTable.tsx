@@ -44,7 +44,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
           <select
             value={competitor}
             onChange={(e) => setCompetitor(e.target.value)}
-            className="glass-inner h-11 min-w-56 rounded-panel border border-rule px-3 text-body"
+            className="h-11 min-w-56 rounded-input border border-rule bg-paper px-3 text-body"
           >
             <option value="">{c.filters.all}</option>
             {names.map((n) => (
@@ -89,7 +89,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
           }
         />
       ) : (
-        <div className="glass overflow-hidden">
+        <div className="overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
