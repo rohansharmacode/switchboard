@@ -45,6 +45,7 @@ function HostDialog({ state, payment }: { state: PaymentState; payment: PaymentR
           if (!next) cancel();
         }}
         waiting={waiting}
+        resumed={state.status === "resuming"}
         failed={failed}
         onTopUp={(pack) => {
           lastPack.current = pack?.id;

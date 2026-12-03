@@ -22,6 +22,21 @@ export function triggerDate(t: Trigger): Date {
   return t.effective_date ? new Date(`${t.effective_date}T00:00:00Z`) : new Date(t.after_acquired_at);
 }
 
+const shortFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+export function formatShort(d: Date | string) {
+  return shortFmt.format(typeof d === "string" ? new Date(d) : d);
+}
+
+/** Host name of a URL, without www. Falls back to the input. */
+export function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 export const TRIGGER_LABEL: Record<TriggerType, string> = {
   price_increase: "Price increase",
   limit_cut: "Limit cut",

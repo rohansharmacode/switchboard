@@ -20,9 +20,14 @@ export function ProspectsScreen({ params }: { params: Promise<{ id: string }> })
   const schema = prospects.error instanceof SchemaMismatchError;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
-        <h1 className="text-title font-medium">{copy.prospects.title}</h1>
+        <h1 className="text-title font-semibold tracking-tight">{copy.prospects.title}</h1>
+        {prospects.data && prospects.data.length > 0 && (
+          <span className="num rounded-full border border-rule-soft bg-paper px-2.5 py-0.5 font-mono text-label text-ink-2">
+            {prospects.data.length}
+          </span>
+        )}
         {campaign.data?.replay && <ReplayBadge />}
       </div>
 
