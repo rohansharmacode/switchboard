@@ -34,7 +34,7 @@ export function Tip({ content, children, side = "top", focusable = true, classNa
           side={side}
           sideOffset={8}
           collisionPadding={12}
-          className="z-[60] max-w-[300px] rounded-box border border-ink bg-ink px-3 py-2 text-small leading-snug text-paper shadow-[var(--shadow-pop)]"
+          className="z-[60] max-w-[300px] rounded-chip border border-ink bg-ink px-2.5 py-1.5 text-label leading-snug font-medium text-paper shadow-[var(--shadow-pop)]"
         >
           {content}
           <T.Arrow className="fill-ink" width={10} height={5} />

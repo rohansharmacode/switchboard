@@ -4,20 +4,26 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/components/ui/cn";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-box border font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[1.1em] [&_svg]:shrink-0",
+  [
+    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-box border font-medium select-none",
+    "transition-[background-color,border-color,color,box-shadow] duration-150",
+    "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent-line",
+    "active:translate-y-px disabled:pointer-events-none disabled:opacity-45",
+    "[&_svg]:size-[1.05em] [&_svg]:shrink-0",
+  ].join(" "),
   {
     variants: {
       variant: {
         primary: "border-accent-fill bg-accent-fill text-accent-ink hover:border-accent-fill-hover hover:bg-accent-fill-hover",
         secondary: "border-rule-soft bg-paper text-ink hover:border-rule hover:bg-paper-2",
-        ghost: "border-transparent bg-transparent text-ink hover:bg-paper-2",
-        danger: "border-bad/40 bg-paper text-bad hover:bg-[#fee2e2]",
+        ghost: "border-transparent bg-transparent text-ink-2 hover:bg-paper-2 hover:text-ink",
+        danger: "border-bad/35 bg-paper text-bad hover:border-bad/60 hover:bg-bad-bg",
       },
       size: {
-        sm: "h-9 px-3 text-small",
-        md: "h-11 px-5 text-body",
-        lg: "h-14 px-7 text-lead",
-        icon: "size-10",
+        sm: "h-8 px-3 text-small",
+        md: "h-10 px-4 text-small",
+        lg: "h-12 px-6 text-body",
+        icon: "size-9",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },

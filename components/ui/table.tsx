@@ -1,10 +1,11 @@
 import * as React from "react";
 import { cn } from "@/components/ui/cn";
 
+/** Dense data table: muted head, faint row rules, row hover. Numbers line up via tabular figures on body. */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div className="glass w-full overflow-x-auto">
-      <table data-slot="table" className={cn("w-full border-collapse text-body", className)} {...props} />
+      <table data-slot="table" className={cn("w-full border-collapse text-small", className)} {...props} />
     </div>
   );
 }
@@ -20,18 +21,26 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
-      className={cn("border-b border-rule-soft data-[state=selected]:bg-paper-2 hover:bg-paper-3", className)}
+      className={cn(
+        "border-b border-rule-faint transition-colors hover:bg-paper-3 data-[state=selected]:bg-accent-soft",
+        className,
+      )}
       {...props}
     />
   );
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  return <th className={cn("label px-5 py-3 text-left", className)} {...props} />;
+  return (
+    <th
+      className={cn("h-10 px-4 text-left align-middle text-label font-medium whitespace-nowrap text-ink-3", className)}
+      {...props}
+    />
+  );
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
-  return <td className={cn("px-5 py-4 align-top", className)} {...props} />;
+  return <td className={cn("px-4 py-3 align-middle text-ink", className)} {...props} />;
 }
 
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell };

@@ -162,6 +162,35 @@ export const copy = {
         source: "creem",
       },
     ],
+    newSubtitle: "Point Switchboard at your product. It finds competitors, their price changes and the customers ready to switch.",
+    presetCardsTitle: "Start from a preset",
+    presetFindsLabel: "Looks for",
+    presetCards: {
+      creem: {
+        category: "Payments for software",
+        finds: ["Checkout fee rises", "Payout holds", "Billing add-ons"],
+      },
+      keenable: {
+        category: "Web search API",
+        finds: ["Per query price rises", "Cut free quotas", "Content billed extra"],
+      },
+      verda: {
+        category: "GPU cloud",
+        finds: ["GPU hour price rises", "Long commitments", "On demand removed"],
+      },
+    },
+    presetSelected: "Selected",
+    optionsHint: "Optional. Narrows who the run looks for.",
+    estimateUnit: "credits",
+    estimateRangeLabel: "Estimated range",
+    balanceLabel: "Your balance",
+    balanceCovers: "Your balance covers the top of the range.",
+    balanceShort: "The run may pause for a top up before it ends.",
+    rangeMin: "Low",
+    rangeMax: "High",
+    estimateLoading: "Getting estimate",
+    estimatePrefix: "Estimate:",
+    balancePending: "Loading",
   },
   run: {
     stages: {
@@ -497,10 +526,19 @@ export const copy = {
       title: "Something went wrong",
       body: "The request failed. Try again.",
       retry: "Retry",
+      retrying: "Retrying",
+      loadFailed: "This did not load",
     },
     schemaMismatch: {
       title: "The server sent data we did not expect",
       body: "Reload the page. If it keeps happening, tell the team.",
+    },
+    close: "Close",
+    loading: "Loading",
+    noHistory: {
+      title: "No history saved for this page",
+      body: (domain?: string): string =>
+        `Keenable has no earlier copy of ${domain ?? "this pricing page"}, so there is nothing to compare yet.`,
     },
   },
   charts: {

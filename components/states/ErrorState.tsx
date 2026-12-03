@@ -1,7 +1,8 @@
 "use client";
 
-import { CircleAlert, RotateCw } from "lucide-react";
+import { TriangleAlert, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { copy } from "@/lib/copy";
 
 type ErrorStateProps = {
   title?: string;
@@ -10,18 +11,21 @@ type ErrorStateProps = {
   retrying?: boolean;
 };
 
-export function ErrorState({ title = "This did not load", message, onRetry, retrying = false }: ErrorStateProps) {
+/** Failed request: icon, what failed, how to fix it, one retry action. */
+export function ErrorState({ title = copy.states.error.loadFailed, message, onRetry, retrying = false }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex items-start gap-4 rounded-card border border-bad/25 bg-bad-bg px-5 py-4">
-      <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-bad" />
-      <div className="flex-1">
-        <p className="text-body font-semibold text-bad">{title}</p>
-        <p className="mt-1 max-w-[64ch] text-small text-ink-2">{message}</p>
+    <div role="alert" className="flex items-start gap-3 rounded-card border border-bad/30 bg-bad-bg px-4 py-3.5">
+      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border border-bad/30 bg-paper text-bad">
+        <TriangleAlert className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <p className="text-small font-semibold text-ink">{title}</p>
+        <p className="mt-0.5 max-w-[64ch] text-small text-ink-2">{message}</p>
       </div>
       {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry} disabled={retrying}>
+        <Button variant="secondary" size="sm" onClick={onRetry} disabled={retrying} type="button">
           <RotateCw className={retrying ? "animate-spin" : undefined} />
-          {retrying ? "Retrying" : "Try again"}
+          {retrying ? copy.states.error.retrying : copy.states.error.retry}
         </Button>
       )}
     </div>
