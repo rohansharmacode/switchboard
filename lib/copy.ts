@@ -399,7 +399,7 @@ export const copy = {
     },
     queued: "Queued. No real send in the demo.",
     title: "Outreach approval queue",
-    intro: "Review each draft. Nothing is sent until you approve it, and the demo never sends for real.",
+    intro: "Review each draft. Nothing is sent until you approve it.",
     counts: { pending: "Pending", approved: "Approved", rejected: "Rejected" },
     channels: { email: "Email", linkedin: "LinkedIn" },
     subjectLabel: "Subject",

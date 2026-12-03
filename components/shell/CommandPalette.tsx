@@ -25,7 +25,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { PRESET_ORDER, PRESET_URLS, REPLAY_ID } from "@/components/start/presets";
 import { PaymentRequiredError } from "@/lib/api/errors";
 import { useCreateCampaign } from "@/lib/api/queries";
-import { apiMode } from "@/lib/api";
+import { apiMode, demoMode } from "@/lib/api";
 import type { Preset } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
 import { LogoMark } from "./Logo";
@@ -116,7 +116,7 @@ export function CommandPalette() {
         },
       });
     }
-    if (apiMode === "mock") list.push({ id: "replay", group: "demo", label: copy.palette.openReplay, icon: CirclePlay, run: go(`/c/${REPLAY_ID}`) });
+    if (apiMode === "mock" && !demoMode) list.push({ id: "replay", group: "demo", label: copy.palette.openReplay, icon: CirclePlay, run: go(`/c/${REPLAY_ID}`) });
     return list;
   }, [campaignId, router, create]);
 

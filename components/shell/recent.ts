@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { REPLAY_ID } from "@/components/start/presets";
-import { apiMode } from "@/lib/api";
+import { apiMode, demoMode } from "@/lib/api";
 import { useCampaigns } from "@/lib/api/queries";
 
 /** Recently visited pages, kept in localStorage like a console's history. */
@@ -57,10 +57,10 @@ export function useKnownCampaignIds(): string[] {
   const ids: string[] = [];
   for (const e of recent) {
     if (!e.campaignId || ids.includes(e.campaignId)) continue;
-    if (apiMode === "live" && e.campaignId === REPLAY_ID) continue;
+    if ((apiMode === "live" || demoMode) && e.campaignId === REPLAY_ID) continue;
     ids.push(e.campaignId);
   }
-  if (apiMode === "mock" && !ids.includes(REPLAY_ID)) ids.push(REPLAY_ID);
+  if (apiMode === "mock" && !demoMode && !ids.includes(REPLAY_ID)) ids.push(REPLAY_ID);
   if (!server) return ids;
   const onServer = server.map((c) => c.id);
   return [...ids.filter((id) => onServer.includes(id)), ...onServer.filter((id) => !ids.includes(id))];

@@ -18,6 +18,12 @@ function detectDemo(): boolean {
     const flag = new URLSearchParams(window.location.search).get("demo");
     if (flag === "1") window.sessionStorage.setItem(DEMO_KEY, "1");
     if (flag === "0") window.sessionStorage.removeItem(DEMO_KEY);
+    if (flag !== null) {
+      // Keep the address bar clean once the flag is stored.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("demo");
+      window.history.replaceState(window.history.state, "", url);
+    }
     return window.sessionStorage.getItem(DEMO_KEY) === "1";
   } catch {
     return false;

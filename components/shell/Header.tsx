@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CirclePlay, RotateCcw, Search } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { CirclePlay, Search } from "lucide-react";
 import { Tip } from "@/components/ui/tooltip";
 import { useDemoMode } from "@/lib/api/useMode";
 import { Kbd } from "@/components/ui/kbd";
@@ -38,7 +37,7 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
         </Link>
         <Breadcrumb />
         <div className="ml-auto flex items-center gap-3">
-          {demo ? <DemoControls /> : <DemoStart />}
+          {!demo && <DemoStart />}
           {replay && !demo && <ReplayBadge />}
           <VerdaChip className="hidden sm:inline-flex" />
           <button
@@ -60,31 +59,6 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
 
 /* Plain links, not next/link: the API mode is chosen on page load, so switching needs a full load. */
 const s = copy.shell;
-
-function DemoControls() {
-  return (
-    <span className="flex items-center gap-2">
-      <Tip content={s.demoTooltip} side="bottom">
-        <Badge variant="warn" className="text-micro">
-          <span aria-hidden className="size-1.5 rounded-full bg-warn" />
-          {s.demoBadge}
-        </Badge>
-      </Tip>
-      {/* Plain links: a full load clears the in-browser demo and switches the API mode. */}
-      <a
-        href="/new?demo=1&preset=creem"
-        className="inline-flex h-9 items-center gap-2 rounded-box border border-rule-soft bg-paper px-3 text-small text-ink-2 hover:border-rule hover:text-ink"
-      >
-        <RotateCcw aria-hidden className="size-4 text-accent" />
-        {s.demoReset}
-      </a>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load switches the API mode */}
-      <a href="/?demo=0" className="text-small text-ink-3 hover:text-ink">
-        {s.demoExit}
-      </a>
-    </span>
-  );
-}
 
 function DemoStart() {
   return (
