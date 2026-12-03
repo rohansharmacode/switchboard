@@ -1,12 +1,11 @@
+# Production deploys are prebuilt in CI (vercel build, then vercel deploy --prebuilt).
+# The upload must include every file the build output references (node_modules, .next,
+# the backend's virtualenv under backend/.vercel, build/lib, egg-info), so this file
+# ignores only secrets and local databases.
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
 backend/.env
 **/*.sqlite3*
-.env
-.env.*
-.venv
-.next
-node_modules
-backend/__pycache__
-backend/tests
-backend/build
-backend/*.egg-info
-**/*.pyc
