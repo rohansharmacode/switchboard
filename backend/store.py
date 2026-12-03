@@ -153,6 +153,12 @@ def claim_run(campaign_id):
         row = c.execute('INSERT INTO run_leases VALUES(?,?,?) ON CONFLICT(campaign_id) DO UPDATE SET token=EXCLUDED.token, expires_at=EXCLUDED.expires_at WHERE run_leases.expires_at<? RETURNING token', (campaign_id, token, expires, now())).fetchone()
     return token if row else None
 
+def lease_active(campaign_id):
+    if not is_postgres():
+        return False
+    with db() as c:
+        return c.execute('SELECT 1 FROM run_leases WHERE campaign_id=? AND expires_at>?', (campaign_id, now())).fetchone() is not None
+
 def release_run(campaign_id, token):
     if is_postgres() and token:
         with db() as c:
