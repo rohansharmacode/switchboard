@@ -23,6 +23,22 @@ async def request(method, url, *, headers=None, params=None, payload=None):
     except (httpx.HTTPError, ValueError) as exc:
         raise ProviderError(f'{url.split("/")[2]} request failed: {type(exc).__name__}') from exc
 
+def keenable_cache_hours():
+    return int(os.getenv('KEENABLE_CACHE_HOURS', '24'))
+
+async def keenable_cached(cache_key, call):
+    """Reuse a real Keenable response for the same request, so a repeat run is fast."""
+    hours = keenable_cache_hours()
+    if hours > 0:
+        cached = store.cache_get(cache_key)
+        if cached is not None:
+            return {**cached, '_switchboard_cache_hit': True} if isinstance(cached, dict) else cached
+    result = await call()
+    failed = isinstance(result, dict) and any(isinstance(r, dict) and r.get('error') for r in result.get('results') or [])
+    if hours > 0 and isinstance(result, dict) and not failed:
+        store.cache_put(cache_key, result, hours)
+    return result
+
 async def keenable_search(query, query_time=None):
     key = os.getenv('KEENABLE_API_KEY')
     if not key:
@@ -30,13 +46,15 @@ async def keenable_search(query, query_time=None):
     body = {'query': query}
     if query_time:
         body['query_time'] = query_time
-    return await request('POST', 'https://api.keenable.ai/v1/search', headers={'X-API-Key': key}, payload=body)
+    cache_key = 'keenable:search:' + hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    return await keenable_cached(cache_key, lambda: request('POST', 'https://api.keenable.ai/v1/search', headers={'X-API-Key': key}, payload=body))
 
 async def keenable_fetch(url):
     key = os.getenv('KEENABLE_API_KEY')
     if not key:
         raise ProviderError('KEENABLE_API_KEY is missing')
-    return await request('POST', 'https://api.keenable.ai/v1/fetch', headers={'X-API-Key': key}, payload={'urls': [url], 'retrieval': {'max_age_hours': 0}})
+    cache_key = 'keenable:fetch:' + hashlib.sha256(url.encode()).hexdigest()
+    return await keenable_cached(cache_key, lambda: request('POST', 'https://api.keenable.ai/v1/fetch', headers={'X-API-Key': key}, payload={'urls': [url], 'retrieval': {'max_age_hours': 0}}))
 
 async def builtwith_list(technology):
     cache_key = 'builtwith:list:' + technology.lower()
