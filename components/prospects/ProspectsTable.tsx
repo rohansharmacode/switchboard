@@ -166,7 +166,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
             );
           })}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="label">{c.minScoreFilter}</span>
           <div role="group" aria-label={c.minScoreFilter} className="flex rounded-box border border-rule-soft bg-paper-2 p-0.5">
             {SCORE_STEPS.map((s) => {

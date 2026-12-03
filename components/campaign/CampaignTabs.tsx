@@ -16,7 +16,8 @@ export function CampaignTabs({ id }: { id: string }) {
     { href: `${base}/outreach`, label: copy.campaign.tabs.outreach },
   ];
   return (
-    <nav aria-label="Campaign" className="flex gap-1 border-b border-rule-soft">
+    // Scrolls sideways on narrow screens instead of pushing the page wider.
+    <nav aria-label="Campaign" className="-mx-4 flex gap-1 overflow-x-auto border-b border-rule-soft px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
       {tabs.map((t) => {
         const active = t.href === base ? pathname === base : pathname.startsWith(t.href);
         return (
@@ -25,7 +26,7 @@ export function CampaignTabs({ id }: { id: string }) {
             href={t.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative -mb-px flex h-11 items-center rounded-t-box px-4 text-small font-medium transition-colors",
+              "relative -mb-px flex h-11 shrink-0 items-center rounded-t-box px-3 text-small font-medium whitespace-nowrap transition-colors sm:px-4",
               active ? "text-ink" : "text-ink-3 hover:bg-paper-2 hover:text-ink",
             )}
           >

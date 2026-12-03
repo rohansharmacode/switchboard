@@ -17,7 +17,7 @@ type MarkProps = {
   title?: string;
 };
 
-export function LogoMark({ size = 24, className, title }: MarkProps) {
+export function LogoMark({ size = 21, className, title }: MarkProps) {
   return (
     <svg
       width={size}
@@ -40,7 +40,7 @@ export function LogoMark({ size = 24, className, title }: MarkProps) {
 }
 
 /** Mark plus wordmark. The wordmark is real text in Geist so it stays crisp at any size. */
-export function Logo({ className, size = 24 }: { className?: string; size?: number }) {
+export function Logo({ className, size = 21 }: { className?: string; size?: number }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark size={size} />
