@@ -94,7 +94,7 @@ export function RoiPanel({ roi, counters }: RoiPanelProps) {
       {llmCost !== undefined && (
         <KpiTile
           label={copy.verda.roi.cost}
-          value={<span data-testid="roi-llm-cost">{usd(llmCost)}</span>}
+          value={<span data-testid="roi-llm-cost" className="text-title">{usd(llmCost)}</span>}
           sub={
             <Sub
               text={llmCalls !== undefined ? copy.verda.roi.callsSub(llmCalls) : src}
