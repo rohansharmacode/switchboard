@@ -241,6 +241,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertIn('third.com', calls[0]['messages'][0]['content'])
 
+    def test_anthropic_truncated_json_retries_with_more_output_tokens(self):
+        from backend import providers
+        calls = []
+        class FakeResponse:
+            def __init__(self, value):
+                self.value = value
+            def raise_for_status(self):
+                pass
+            def json(self):
+                return self.value
+        class FakeClient:
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                pass
+            async def request(self, method, url, *, json, **kwargs):
+                calls.append(json['max_tokens'])
+                if len(calls) == 1:
+                    return FakeResponse({'stop_reason': 'max_tokens', 'content': [{'type': 'text', 'text': '{"indices": ['}]})
+                return FakeResponse({'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': '{"indices": [0]}'}]})
+        with patch('backend.providers.httpx.AsyncClient', return_value=FakeClient()):
+            result = asyncio.run(providers.request('POST', 'https://api.anthropic.com/v1/messages', payload={'max_tokens': 1024}))
+        self.assertEqual(calls, [1024, 4096])
+        self.assertEqual(result['content'][0]['text'], '{"indices": [0]}')
+
     def test_agentic_leads_use_real_metadata_and_relevant_keenable_evidence(self):
         from datetime import datetime, timezone
         epoch = int(datetime.now(timezone.utc).timestamp())
