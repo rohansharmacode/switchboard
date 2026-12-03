@@ -4,6 +4,9 @@ import * as React from "react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { tk } from "@/components/ui/tokens";
+import { copy } from "@/lib/copy";
+import "./motion.css";
 
 const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
@@ -12,17 +15,22 @@ const SheetClose = SheetPrimitive.Close;
 function SheetContent({ className, children, ...props }: React.ComponentProps<typeof SheetPrimitive.Content>) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/30" />
+      <SheetPrimitive.Overlay className="sb-fade fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
       <SheetPrimitive.Content
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-[min(640px,100vw)] flex-col overflow-y-auto rounded-none border-l border-rule-soft bg-paper text-ink",
+          "sb-slide fixed inset-y-0 right-0 z-50 flex w-[min(640px,100vw)] flex-col overflow-y-auto border-l text-ink shadow-[var(--shadow-pop)]",
+          tk.panel,
+          tk.line,
           className,
         )}
         {...props}
       >
         {children}
-        <SheetPrimitive.Close className="absolute top-4 right-4 rounded-box p-1.5 text-ink-2 hover:bg-paper-2 hover:text-ink" aria-label="Close">
-          <X className="size-5" />
+        <SheetPrimitive.Close
+          className={cn("absolute top-4 right-4 grid size-8 place-items-center text-ink-2 transition-colors hover:text-ink", tk.radius, tk.hover, tk.focus)}
+          aria-label={copy.states.close}
+        >
+          <X className="size-4" />
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>
     </SheetPrimitive.Portal>
@@ -30,11 +38,11 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
 }
 
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("border-b border-rule-soft px-6 py-5 pr-14", className)} {...props} />;
+  return <div className={cn("border-b px-6 py-5 pr-14", tk.line, className)} {...props} />;
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
-  return <SheetPrimitive.Title className={cn("text-title font-medium", className)} {...props} />;
+  return <SheetPrimitive.Title className={cn("text-lead font-semibold tracking-tight", className)} {...props} />;
 }
 
 function SheetDescription({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Description>) {

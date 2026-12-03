@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/states/EmptyState";
 import { formatDate } from "@/components/competitors/format";
-import { Initials, Kbd } from "@/components/competitors/meta";
+import { Kbd } from "@/components/competitors/meta";
+import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 import { copy } from "@/lib/copy";
 import { ProspectDrawer } from "./ProspectDrawer";
 import { ScoreBar } from "./ScoreBar";
@@ -257,7 +258,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                           className={cn("absolute inset-y-0 left-0 w-0.5 transition-colors", active ? "bg-accent" : "bg-transparent")}
                         />
                         <div className={cn("flex max-w-[240px] items-center gap-3", dim && "opacity-55")}>
-                          <Initials name={p.company} size="sm" />
+                          <CompanyLogo domain={p.domain} name={p.company} size="sm" />
                           <div className="min-w-0">
                             <div className="truncate text-small font-semibold">{p.company}</div>
                             <div className="truncate font-mono text-label text-ink-3">{p.domain}</div>

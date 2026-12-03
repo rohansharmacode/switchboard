@@ -4,22 +4,19 @@ import { Inbox, type LucideIcon } from "lucide-react";
 type EmptyStateProps = {
   title: string;
   body?: string;
+  /** One action, usually a single primary Button. */
   action?: ReactNode;
   icon?: LucideIcon;
 };
 
+/** Dashed area on the one radius: 20px line icon, one-line headline, one-line help, one action. */
 export function EmptyState({ title, body, action, icon: Icon = Inbox }: EmptyStateProps) {
   return (
-    <div className="relative overflow-hidden rounded-card border border-dashed border-rule bg-paper">
-      <div aria-hidden className="bg-dot-grid mask-fade-b absolute inset-0 opacity-60" />
-      <div className="relative flex flex-col items-start gap-3 px-8 py-10">
-        <span aria-hidden className="icon-box size-10 text-ink-3">
-          <Icon className="size-5" />
-        </span>
-        <p className="text-lead font-semibold">{title}</p>
-        {body && <p className="max-w-[60ch] text-body text-ink-2">{body}</p>}
-        {action && <div className="pt-2">{action}</div>}
-      </div>
+    <div className="flex flex-col items-center justify-center gap-2 rounded-box border border-dashed border-line-strong px-6 py-10 text-center">
+      <Icon aria-hidden className="size-5 text-ink-3" strokeWidth={1.75} />
+      <p className="mt-1 text-body font-semibold text-ink">{title}</p>
+      {body && <p className="max-w-[52ch] text-small text-ink-2">{body}</p>}
+      {action && <div className="pt-2">{action}</div>}
     </div>
   );
 }
