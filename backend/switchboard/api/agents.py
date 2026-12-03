@@ -39,6 +39,12 @@ async def start(body: CampaignInput, agent: str = Depends(agent_id)):
     return await campaigns.start(str(body.product_url), body.region, body.icp, agent)
 
 
+@router.post('/campaigns/{campaign_id}/rerun', status_code=201, responses=errors(401, 402, 404, 409, 503), summary="Run one of this key's campaigns again")
+async def rerun(campaign_id: str, agent: str = Depends(agent_id)):
+    agents.require_test_mode()
+    return await campaigns.rerun(campaign_id, agent)
+
+
 @router.get('/campaigns/{campaign_id}', responses={402: {'description': 'Run paused for credits; body includes payment_required.checkout_url'}, **errors(401, 404)})
 async def report(campaign_id: str, agent: str = Depends(agent_id)):
     body, paused = await agents.campaign_report(agent, campaign_id)

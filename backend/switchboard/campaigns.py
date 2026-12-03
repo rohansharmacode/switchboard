@@ -85,6 +85,22 @@ async def start(product_url, region=None, icp=None, account_id=ledger.DEMO_ACCOU
     return summary(campaign_id)
 
 
+async def rerun(campaign_id, account_id=ledger.DEMO_ACCOUNT):
+    """Start a new campaign with the same product, region and ICP, billed to the same wallet.
+
+    The old campaign and its results stay as they were. Cached provider answers make the new
+    run fast and cheap; only its own run and lead charges are billed.
+    """
+    with db.connect() as c:
+        row = get(c, campaign_id)
+        # Another wallet's campaign is reported as missing, not forbidden.
+        if ledger.account_for(c, campaign_id) != account_id:
+            raise NotFound(f'Campaign {campaign_id} not found')
+    if row['status'] not in TERMINAL:
+        raise ApiError(409, 'campaign_running', f'Campaign {campaign_id} is still running')
+    return await start(row['product_url'], row['region'], row['icp'], account_id)
+
+
 def competitors(c, campaign_id):
     return [json.loads(r[0]) for r in c.execute('SELECT data FROM competitors WHERE campaign_id=?', (campaign_id,))]
 
