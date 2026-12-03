@@ -35,6 +35,20 @@ export class StreamDisconnectedError extends Error {
   }
 }
 
+// Reconnect attempts in a row without a valid event before the stream gives up.
+export const STREAM_MAX_ATTEMPTS = 6;
+
+// The stream ended for good. "done": the final event arrived but failed the schema.
+// "gave_up": STREAM_MAX_ATTEMPTS reconnects failed in a row (network or HTTP errors).
+export class StreamClosedError extends Error {
+  readonly reason: "done" | "gave_up";
+  constructor(reason: "done" | "gave_up") {
+    super(`stream_closed_${reason}`);
+    this.name = "StreamClosedError";
+    this.reason = reason;
+  }
+}
+
 // The subset of EventSource that the client uses. Tests pass a fake.
 export interface StreamSource {
   onopen: (() => void) | null;
@@ -69,7 +83,15 @@ const enc = encodeURIComponent;
 
 export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
   const baseUrl = options.baseUrl ?? (() => process.env.NEXT_PUBLIC_API_BASE_URL ?? "");
-  const url = (path: string) => `${baseUrl().replace(/\/+$/, "")}${path}`;
+  const url = (path: string) => {
+    const base = baseUrl().trim();
+    if (!base) {
+      throw new Error(
+        "NEXT_PUBLIC_API_BASE_URL is empty. Set it to the backend URL, or set NEXT_PUBLIC_API_MODE=mock.",
+      );
+    }
+    return `${base.replace(/\/+$/, "")}${path}`;
+  };
 
   async function request<T>(
     method: "GET" | "POST" | "PATCH",
@@ -80,9 +102,10 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
     body?: unknown,
   ): Promise<T> {
     const fetchImpl = options.fetch ?? fetch;
+    const target = url(path);
     let res: Response;
     try {
-      res = await fetchImpl(url(path), {
+      res = await fetchImpl(target, {
         method,
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -133,15 +156,20 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
     let source: StreamSource | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    const streamUrl = (query: string) => url(`/api/campaigns/${enc(campaignId)}/events${query}`);
+    // Fail fast on a missing base URL, before any connection.
+    streamUrl("");
+
     const connect = () => {
       if (closed) return;
       // EventSource cannot set Last-Event-ID on a new connection, so it goes in the query.
       const query = lastId ? `?last_event_id=${enc(lastId)}` : "";
-      const current = new Source(url(`/api/campaigns/${enc(campaignId)}/events${query}`));
+      const current = new Source(streamUrl(query));
       source = current;
 
+      // attempt resets on the first valid event, not on open: a server that accepts and then
+      // drops at once still counts towards STREAM_MAX_ATTEMPTS.
       current.onopen = () => {
-        attempt = 0;
         handlers.onOpen?.();
       };
 
@@ -158,9 +186,18 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
         try {
           event = parseResponse(endpoint, RunEvent, adapt.adaptRunEvent(raw));
         } catch (error) {
+          // Skip the bad event but move past it, so a resume does not replay it.
+          const loose = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+          if (typeof loose.id === "string") lastId = loose.id;
           handlers.onError?.(error);
+          if (loose.stage === "done") {
+            closed = true;
+            current.close();
+            handlers.onError?.(new StreamClosedError("done"));
+          }
           return;
         }
+        attempt = 0;
         if (seen.has(event.id)) return;
         seen.add(event.id);
         lastId = event.id;
@@ -174,6 +211,11 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
       current.onerror = () => {
         current.close();
         if (closed || source !== current) return;
+        if (attempt >= STREAM_MAX_ATTEMPTS) {
+          closed = true;
+          handlers.onError?.(new StreamClosedError("gave_up"));
+          return;
+        }
         const delay = STREAM_BACKOFF_MS[Math.min(attempt, STREAM_BACKOFF_MS.length - 1)];
         attempt += 1;
         handlers.onError?.(new StreamDisconnectedError(attempt, delay));

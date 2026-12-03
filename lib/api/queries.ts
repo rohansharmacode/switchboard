@@ -8,21 +8,25 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ProspectFilters } from "./api";
-import { StreamDisconnectedError } from "./client";
+import { StreamClosedError, StreamDisconnectedError } from "./client";
 import { PaymentRequiredError } from "./errors";
 import { api } from "./index";
 import { payment } from "./payment";
 import type {
   Counters,
   CreateCampaignInput,
+  Draft,
   DraftPatch,
   PaymentRequired,
   RunEvent,
 } from "./types";
 
 export const WALLET_INVALIDATE_THROTTLE_MS = 2000;
+// A payment_required event opens the dialog only if no later event follows within this window.
+// On reload the replayed history arrives in one burst, so a resolved pause never opens it.
+export const STREAM_PAYMENT_SETTLE_MS = 300;
 
 export const queryKeys = {
   all: ["switchboard"] as const,
@@ -43,7 +47,11 @@ function withPayment<T>(client: QueryClient, key: QueryKey, fn: () => Promise<T>
       return await fn();
     } catch (error) {
       if (error instanceof PaymentRequiredError) {
-        payment.open(error.payment, () => client.refetchQueries({ queryKey: key, exact: true }));
+        payment.open(
+          error.payment,
+          () => client.refetchQueries({ queryKey: key, exact: true }),
+          `query:${JSON.stringify(key)}`,
+        );
       }
       throw error;
     }
@@ -108,25 +116,32 @@ interface PaidMutationOptions<TData, TVars> {
 }
 
 // A mutation that opens the payment dialog on 402 and re-runs itself once after top-up.
-// It invalidates the wallet after every settle.
+// It invalidates the wallet after every settle. update runs on success to patch cached data.
 function usePaidMutation<TData, TVars>(
   fn: (vars: TVars) => Promise<TData>,
-  invalidate: (client: QueryClient, data: TData | undefined, vars: TVars) => void,
+  update: (client: QueryClient, data: TData, vars: TVars) => void,
   options?: PaidMutationOptions<TData, TVars>,
 ) {
   const client = useQueryClient();
+  const mutationId = useId();
   const retryRef = useRef<((vars: TVars) => Promise<TData>) | null>(null);
   const mutation = useMutation<TData, Error, TVars>({
     mutationFn: fn,
-    onSuccess: (data, vars) => options?.onSuccess?.(data, vars),
+    onSuccess: (data, vars) => {
+      update(client, data, vars);
+      options?.onSuccess?.(data, vars);
+    },
     onError: (error, vars) => {
       if (error instanceof PaymentRequiredError) {
-        payment.open(error.payment, () => retryRef.current?.(vars));
+        payment.open(
+          error.payment,
+          () => retryRef.current?.(vars),
+          `mutation:${mutationId}:${JSON.stringify(vars)}`,
+        );
       }
     },
-    onSettled: (data, _error, vars) => {
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.wallet() });
-      invalidate(client, data, vars);
     },
   });
   const { mutateAsync } = mutation;
@@ -136,35 +151,36 @@ function usePaidMutation<TData, TVars>(
   return mutation;
 }
 
-const noInvalidate = () => {};
+const noUpdate = () => {};
 
 export function useCreateCampaign(options?: PaidMutationOptions<Awaited<ReturnType<typeof api.createCampaign>>, CreateCampaignInput>) {
-  return usePaidMutation((input: CreateCampaignInput) => api.createCampaign(input), noInvalidate, options);
+  return usePaidMutation((input: CreateCampaignInput) => api.createCampaign(input), noUpdate, options);
 }
 
-type DraftResult = Awaited<ReturnType<typeof api.approveDraft>>;
-
-const invalidateOutreach = (client: QueryClient, data: DraftResult | undefined) => {
-  void client.invalidateQueries({
-    predicate: (query) => query.queryKey.includes("outreach"),
-  });
-  if (data) void client.invalidateQueries({ queryKey: ["switchboard", "campaign"] });
-};
-
-export function useApproveDraft(options?: PaidMutationOptions<DraftResult, string>) {
-  return usePaidMutation((draftId: string) => api.approveDraft(draftId), invalidateOutreach, options);
+// Puts the returned draft into that campaign's cached outreach list. No refetch needed.
+function updateDraftIn(campaignId: string) {
+  return (client: QueryClient, draft: Draft) => {
+    client.setQueryData<Draft[]>(queryKeys.outreach(campaignId), (list) =>
+      list?.map((existing) => (existing.id === draft.id ? draft : existing)),
+    );
+  };
 }
 
-export function useRejectDraft(options?: PaidMutationOptions<DraftResult, string>) {
-  return usePaidMutation((draftId: string) => api.rejectDraft(draftId), invalidateOutreach, options);
+export function useApproveDraft(campaignId: string, options?: PaidMutationOptions<Draft, string>) {
+  return usePaidMutation((draftId: string) => api.approveDraft(draftId), updateDraftIn(campaignId), options);
+}
+
+export function useRejectDraft(campaignId: string, options?: PaidMutationOptions<Draft, string>) {
+  return usePaidMutation((draftId: string) => api.rejectDraft(draftId), updateDraftIn(campaignId), options);
 }
 
 export function usePatchDraft(
-  options?: PaidMutationOptions<DraftResult, { draftId: string; patch: DraftPatch }>,
+  campaignId: string,
+  options?: PaidMutationOptions<Draft, { draftId: string; patch: DraftPatch }>,
 ) {
   return usePaidMutation(
     ({ draftId, patch }: { draftId: string; patch: DraftPatch }) => api.patchDraft(draftId, patch),
-    invalidateOutreach,
+    updateDraftIn(campaignId),
     options,
   );
 }
@@ -172,7 +188,7 @@ export function usePatchDraft(
 export function useTopup(
   options?: PaidMutationOptions<Awaited<ReturnType<typeof api.topup>>, string>,
 ) {
-  return usePaidMutation((packId: string) => api.topup(packId), noInvalidate, options);
+  return usePaidMutation((packId: string) => api.topup(packId), noUpdate, options);
 }
 
 // Run stream
@@ -221,6 +237,11 @@ export function useRunStream(campaignId: string | undefined): RunStreamState {
     let done = false;
     let lastInvalidate = 0;
     let trailing: ReturnType<typeof setTimeout> | null = null;
+    let paymentTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearPaymentTimer = () => {
+      if (paymentTimer) clearTimeout(paymentTimer);
+      paymentTimer = null;
+    };
 
     const update = (fn: (state: RunStreamState) => RunStreamState) =>
       setStream((prev) => ({
@@ -250,7 +271,15 @@ export function useRunStream(campaignId: string | undefined): RunStreamState {
         onOpen: () => update((state) => ({ ...state, status: done ? "done" : "open" })),
         onEvent: (event) => {
           if (event.credits_delta !== 0) throttledWallet();
-          if (isPaymentEvent(event)) payment.open(event.payment);
+          // Any later event means an earlier pause was resolved: do not open for it.
+          clearPaymentTimer();
+          if (isPaymentEvent(event)) {
+            const body = event.payment;
+            paymentTimer = setTimeout(() => {
+              paymentTimer = null;
+              payment.open(body);
+            }, STREAM_PAYMENT_SETTLE_MS);
+          }
           if (event.stage === "done") {
             done = true;
             void client.invalidateQueries({ queryKey: queryKeys.campaign(campaignId) });
@@ -261,6 +290,9 @@ export function useRunStream(campaignId: string | undefined): RunStreamState {
           // Schema mismatches are logged by the client and skipped; the stream continues.
           if (error instanceof StreamDisconnectedError && !done) {
             update((state) => ({ ...state, status: "reconnecting" }));
+          } else if (error instanceof StreamClosedError) {
+            if (error.reason === "done") done = true;
+            update((state) => ({ ...state, status: error.reason === "done" ? "done" : "error" }));
           }
         },
       });
@@ -272,6 +304,7 @@ export function useRunStream(campaignId: string | undefined): RunStreamState {
     return () => {
       unsubscribe?.();
       if (trailing) clearTimeout(trailing);
+      clearPaymentTimer();
     };
   }, [campaignId, client]);
 
