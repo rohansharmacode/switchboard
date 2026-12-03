@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "demo:reset": "echo demo:reset is built in wave 4",
+    "demo:reset": "node scripts/demo-reset.ts",
+    "e2e": "playwright test --trace off",
     "test": "vitest run"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
