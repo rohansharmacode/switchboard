@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TestModeBadge } from "@/components/shell/TestModeBadge";
+import { money } from "@/components/wallet/money";
+import { useKnownPacks } from "@/components/wallet/packs";
 import { mockControls } from "@/lib/api/index";
 import { copy } from "@/lib/copy";
 
@@ -14,6 +16,8 @@ function MockCheckout() {
   const pack = useSearchParams().get("pack");
   const [phase, setPhase] = useState<Phase>("ready");
   const text = copy.wallet.mockCheckout;
+  const o = copy.wallet.checkout;
+  const known = useKnownPacks().find((p) => p.id === pack);
 
   async function pay() {
     if (!mockControls || !pack) return;
@@ -27,20 +31,35 @@ function MockCheckout() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col overflow-hidden rounded-card border border-rule-soft bg-paper">
-      <div className="flex items-center justify-between gap-4 border-b border-rule-soft bg-paper-3 px-6 py-3">
-        <span className="inline-flex items-center gap-2 text-small font-semibold text-creem">
+    <div className="mx-auto flex w-full max-w-xl flex-col rounded-card border border-rule-soft bg-paper">
+      <div className="flex items-center justify-between gap-4 border-b border-rule-soft px-4 py-3">
+        <span className="inline-flex items-center gap-2 font-mono text-micro font-medium tracking-wide text-creem uppercase">
           <CreditCard aria-hidden className="size-4" />
           CREEM
         </span>
         <TestModeBadge />
       </div>
-      <div className="flex flex-col items-start gap-4 p-6">
+      <div className="flex flex-col gap-1 border-b border-rule-soft px-4 py-4">
         <h1 className="text-title font-semibold tracking-tight">{text.title}</h1>
-        <p className="text-body text-ink-2">{text.body}</p>
-        {pack && (
-          <p className="rounded-box border border-rule-soft bg-paper-3 px-3 py-1.5 font-mono text-small text-ink-2">{pack}</p>
-        )}
+        <p className="text-small text-ink-2">{text.body}</p>
+      </div>
+      {pack && (
+        <dl className="grid grid-cols-[auto_1fr] border-b border-rule-soft text-small">
+          <dt className="mono-label border-b border-rule-faint px-4 py-2">{o.pack}</dt>
+          <dd className="border-b border-rule-faint px-4 py-2 text-right font-mono text-ink">{pack}</dd>
+          {known ? (
+            <>
+              <dt className="mono-label border-b border-rule-faint px-4 py-2">{o.credits}</dt>
+              <dd className="num border-b border-rule-faint px-4 py-2 text-right font-mono font-semibold text-ink">{known.credits}</dd>
+              <dt className="mono-label border-b border-rule-faint px-4 py-2">{o.price}</dt>
+              <dd className="num border-b border-rule-faint px-4 py-2 text-right font-mono font-semibold text-ink">{money(known.price)}</dd>
+            </>
+          ) : null}
+          <dt className="mono-label px-4 py-2">{o.provider}</dt>
+          <dd className="px-4 py-2 text-right text-ink-2">{o.providerValue}</dd>
+        </dl>
+      )}
+      <div className="flex flex-col items-stretch gap-3 p-4">
         {!mockControls ? (
           <p role="alert" className="text-body text-bad">
             {text.liveMode}

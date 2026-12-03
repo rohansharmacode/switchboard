@@ -127,7 +127,7 @@ export function LedgerTable({ rows, labels }: { rows: BalanceRow[]; labels: Map<
               <th scope="col" className="mono-label px-3 py-2 text-left">{d.columns.campaign}</th>
               <th scope="col" className="mono-label px-3 py-2 text-left">{d.columns.prospect}</th>
               <th scope="col" className="mono-label px-3 py-2 text-right">{d.columns.credits}</th>
-              <th scope="col" className="mono-label px-5 py-2 text-right">{d.columns.balance}</th>
+              <th scope="col" className="mono-label px-5 py-2 text-right whitespace-nowrap">{d.columns.balance}</th>
             </tr>
           </thead>
           <tbody>

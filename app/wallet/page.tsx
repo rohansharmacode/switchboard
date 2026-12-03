@@ -9,9 +9,10 @@ import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { SkeletonRows, SkeletonTiles } from "@/components/states/Skeletons";
 import { TestModeBadge } from "@/components/shell/TestModeBadge";
-import { Donut, KpiTile, Panel, Ring, StepArea } from "@/components/wallet/charts";
+import { AreaChart, ChartPanel, Donut, KpiRow, KpiTile, MiniRing, foldOther, seriesColor } from "@/components/charts";
+import { Panel } from "@/components/wallet/Panel";
 import { KindPill, LedgerTable } from "@/components/wallet/LedgerTable";
-import { ledgerTotals, runningBalance, spendByStep, stepColor } from "@/components/wallet/ledgerMath";
+import { ledgerTotals, runningBalance, spendByStep } from "@/components/wallet/ledgerMath";
 import { money } from "@/components/wallet/money";
 import { useKnownPacks } from "@/components/wallet/packs";
 import { useCheckout } from "@/components/wallet/useCheckout";
@@ -26,7 +27,7 @@ const d = copy.wallet.dash;
 const nf = new Intl.NumberFormat("en-US");
 const signed = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero" });
 const pct = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
-const time = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 function QueryError({ error, onRetry, retrying }: { error: unknown; onRetry: () => void; retrying: boolean }) {
   const text = error instanceof SchemaMismatchError ? copy.states.schemaMismatch : copy.states.error;
@@ -70,7 +71,9 @@ function BalanceHero({ wallet }: { wallet: ReturnType<typeof useWallet> }) {
             <span className="mono-label" id="packs-title">
               {w.packsTitle}
             </span>
-            <div role="radiogroup" aria-labelledby="packs-title" className="grid grid-cols-3 border border-rule-soft">
+            <div role="radiogroup" aria-labelledby="packs-title" className="grid border border-rule-soft"
+              style={{ gridTemplateColumns: `repeat(${Math.min(packs.length, 3)}, minmax(0, 1fr))` }}
+            >
               {packs.slice(0, 3).map((p) => {
                 const on = p.id === pack?.id;
                 return (
@@ -112,134 +115,71 @@ function BalanceHero({ wallet }: { wallet: ReturnType<typeof useWallet> }) {
 function Dashboard({ data, labels, order }: { data: Wallet; labels: Map<string, string>; order: string[] }) {
   const totals = useMemo(() => ledgerTotals(data.ledger), [data.ledger]);
   const series = useMemo(() => runningBalance(data.ledger, data.balance), [data.ledger, data.balance]);
-  const spend = useMemo(() => spendByStep(data.ledger, order), [data.ledger, order]);
-  const [active, setActive] = useState<string | null>(null);
-  const name = (a: string) => labels.get(a) ?? a;
+  const spend = useMemo(
+    () =>
+      foldOther(spendByStep(data.ledger, order).map((s) => ({ key: s.action, label: labels.get(s.action) ?? s.action, value: s.credits }))).map(
+        (s, i) => ({ ...s, color: s.color ?? seriesColor(i) }),
+      ),
+    [data.ledger, order, labels],
+  );
+  const points = useMemo(
+    () =>
+      series.rows.length === 0
+        ? []
+        : [
+            { x: series.rows[0].t, y: series.start, label: d.startLabel },
+            ...series.rows.map((r) => ({
+              x: r.t,
+              y: r.after,
+              label: `${labels.get(r.entry.action) ?? r.entry.action} ${signed.format(r.entry.credits)}`,
+            })),
+          ],
+    [series, labels],
+  );
+  const refundShare = totals.debits > 0 ? totals.refunds / totals.debits : 0;
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:col-span-7">
-        <KpiTile
-          label={d.kpi.debits}
-          value={nf.format(totals.debits)}
-          sub={d.kpi.debitsSub(totals.counts.debit)}
-          tone="var(--ink-2)"
-          tip={d.kpi.sumTip}
-        />
+      <KpiRow label={d.kpiRowLabel} className="xl:col-span-7 md:grid-cols-2">
+        <KpiTile label={d.kpi.debits} value={nf.format(totals.debits)} unit={w.credits} sub={d.kpi.debitsSub(totals.counts.debit)} />
         <KpiTile
           label={d.kpi.refunds}
           value={nf.format(totals.refunds)}
-          sub={
-            totals.debits > 0
-              ? `${d.kpi.refundsSub(totals.counts.refund)}, ${d.share(pct.format(totals.refunds / totals.debits))}`
-              : d.kpi.refundsSub(totals.counts.refund)
-          }
-          tone="var(--good)"
-          tip={d.kpi.refundShare}
-          visual={totals.debits > 0 ? <Ring value={totals.refunds / totals.debits} color="var(--good)" /> : undefined}
+          unit={w.credits}
+          sub={totals.debits > 0 ? `${d.kpi.refundsSub(totals.counts.refund)}, ${d.share(pct.format(refundShare))}` : d.kpi.refundsSub(totals.counts.refund)}
+          visual={totals.debits > 0 ? <MiniRing value={refundShare} color="var(--good)" label={d.kpi.refundShare} /> : undefined}
         />
-        <KpiTile
-          label={d.kpi.topups}
-          value={nf.format(totals.topups)}
-          sub={d.kpi.topupsSub(totals.counts.topup)}
-          tone="var(--src-creem)"
-          tip={d.kpi.sumTip}
-        />
-        <KpiTile
-          label={d.kpi.rows}
-          value={nf.format(data.ledger.length)}
-          sub={d.kpi.rowsSub(totals.campaigns)}
-          tone="var(--accent)"
-          tip={d.kpi.rowsTip}
-        />
-      </div>
+        <KpiTile label={d.kpi.topups} value={nf.format(totals.topups)} unit={w.credits} sub={d.kpi.topupsSub(totals.counts.topup)} />
+        <KpiTile label={d.kpi.rows} value={nf.format(data.ledger.length)} sub={d.kpi.rowsSub(totals.campaigns)} />
+      </KpiRow>
 
-      <Panel
-        id="balance-chart"
-        title={d.balanceChart}
-        sub={d.balanceChartSub}
-        className="xl:col-span-8"
-        bodyClassName="px-3 pt-4 pb-3"
-        aside={
-          <span className="flex items-center gap-2 text-label text-ink-3">
-            <span aria-hidden className="size-2 bg-creem" />
-            {w.ledgerKinds.topup}
-          </span>
-        }
-      >
-        {series.rows.length === 0 ? (
-          <p className="px-2 py-10 text-body text-ink-2">{d.chartEmpty}</p>
+      <ChartPanel title={d.balanceChart} hint={d.balanceChartSub} className="xl:col-span-8">
+        {points.length === 0 ? (
+          <p className="py-10 text-body text-ink-2">{d.chartEmpty}</p>
         ) : (
-          <StepArea
-            label={d.balanceChart}
-            start={series.start}
-            points={series.rows.map((r) => ({ y: r.after, marker: r.entry.kind === "topup" }))}
-            axisStart={time.format(new Date(series.rows[0].t))}
-            axisEnd={time.format(new Date(series.rows[series.rows.length - 1].t))}
-            tooltip={(i) => {
-              const r = series.rows[i];
-              return (
-                <div className="flex flex-col gap-1">
-                  <span className="font-mono text-micro opacity-75">{time.format(new Date(r.t))}</span>
-                  <span className="flex items-center justify-between gap-3">
-                    <span className="truncate">{name(r.entry.action)}</span>
-                    <span className="num font-mono font-semibold">{signed.format(r.entry.credits)}</span>
-                  </span>
-                  <span className="flex items-center justify-between gap-3">
-                    <span className="opacity-75">{d.balanceAfter}</span>
-                    <span className="num font-mono font-semibold">{nf.format(r.after)}</span>
-                  </span>
-                </div>
-              );
-            }}
+          <AreaChart
+            title={d.balanceChart}
+            points={points}
+            step
+            height={240}
+            seriesLabel={d.balanceAfter}
+            formatX={(ms) => clock.format(new Date(ms))}
           />
         )}
-      </Panel>
+      </ChartPanel>
 
-      <Panel id="spend-title" title={d.spendTitle} sub={d.spendSub} className="xl:col-span-4" bodyClassName="flex flex-col gap-4 p-5">
+      <ChartPanel title={d.spendTitle} hint={d.spendSub} className="xl:col-span-4">
         {spend.length === 0 ? (
-          <p className="text-body text-ink-2">{d.spendEmpty}</p>
+          <p className="py-10 text-body text-ink-2">{d.spendEmpty}</p>
         ) : (
-          <>
-            <div className="flex justify-center">
-              <Donut
-                label={d.spendTitle}
-                active={active}
-                onActive={setActive}
-                slices={spend.map((s) => ({ key: s.action, value: s.credits, color: stepColor(s.action, order) }))}
-                center={
-                  <span className="flex flex-col items-center">
-                    <span className="num font-mono text-title leading-none font-medium">{nf.format(totals.debits)}</span>
-                    <span className="text-label text-ink-3">{d.spendTotal}</span>
-                  </span>
-                }
-              />
-            </div>
-            <ul className="flex flex-col">
-              {spend.map((s) => (
-                <li
-                  key={s.action}
-                  onPointerEnter={() => setActive(s.action)}
-                  onPointerLeave={() => setActive(null)}
-                  className={cn(
-                    "grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 border-b border-rule-faint py-1.5 text-small last:border-b-0",
-                    active === s.action && "bg-paper-2",
-                  )}
-                >
-                  <span aria-hidden className="size-2.5" style={{ background: stepColor(s.action, order) }} />
-                  <span className="truncate text-ink-2">{name(s.action)}</span>
-                  <span className="num font-mono text-label text-ink-3">{pct.format(s.credits / Math.max(1, totals.debits))}</span>
-                  <span className="num w-12 text-right font-mono font-semibold">{nf.format(s.credits)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <Donut title={d.spendTitle} data={spend} centerLabel={d.spendTotal} />
         )}
-      </Panel>
+      </ChartPanel>
 
       <Panel
         id="ledger-title"
         title={w.ledgerTitle}
+        hint={d.ledgerHint}
         className="xl:col-span-12"
         aside={
           <span className="flex items-center gap-2">

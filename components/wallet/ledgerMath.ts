@@ -68,20 +68,3 @@ export function spendByStep(ledger: LedgerEntry[], order: string[]): StepSpend[]
   };
   return [...m.values()].sort((a, b) => rank(a.action) - rank(b.action) || a.action.localeCompare(b.action));
 }
-
-// Categorical slots. Theme tokens --chart-N win when present; source tokens are the fallback.
-const SLOTS = [
-  "var(--chart-1, var(--src-keenable))",
-  "var(--chart-2, var(--src-builtwith))",
-  "var(--chart-3, var(--src-creem))",
-  "var(--chart-4, var(--src-llm))",
-  "var(--chart-5, var(--warn))",
-  "var(--chart-6, var(--src-system))",
-];
-export const OTHER_COLOR = "var(--chart-other, var(--ink-3))";
-
-/** Colour follows the action's place in the price list, never its rank by spend. */
-export function stepColor(action: string, order: string[]): string {
-  const i = order.indexOf(action);
-  return i >= 0 && i < SLOTS.length ? SLOTS[i] : OTHER_COLOR;
-}
