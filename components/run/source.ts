@@ -18,38 +18,38 @@ export const SOURCE_ICON: Record<Source, LucideIcon> = {
   system: Activity,
 };
 
-/** Static class names so Tailwind picks them up. */
+/** Static class names so Tailwind picks them up. One neutral scheme: the icon tells sources apart, not colour. */
 export const SOURCE_TEXT: Record<Source, string> = {
-  keenable: "text-keenable",
-  builtwith: "text-builtwith",
-  creem: "text-creem",
-  llm: "text-llm",
-  system: "text-system",
+  keenable: "text-ink-2",
+  builtwith: "text-ink-2",
+  creem: "text-ink-2",
+  llm: "text-ink-2",
+  system: "text-ink-2",
 };
 
 export const SOURCE_BG: Record<Source, string> = {
-  keenable: "bg-keenable",
-  builtwith: "bg-builtwith",
-  creem: "bg-creem",
-  llm: "bg-llm",
-  system: "bg-system",
+  keenable: "bg-ink-3",
+  builtwith: "bg-ink-3",
+  creem: "bg-ink-3",
+  llm: "bg-ink-3",
+  system: "bg-ink-3",
 };
 
 /** Pale tint behind a source pill or icon tile. */
 export const SOURCE_TINT: Record<Source, string> = {
-  keenable: "bg-keenable-bg",
-  builtwith: "bg-builtwith-bg",
-  creem: "bg-creem-bg",
-  llm: "bg-llm-bg",
-  system: "bg-system-bg",
+  keenable: "bg-paper-2",
+  builtwith: "bg-paper-2",
+  creem: "bg-paper-2",
+  llm: "bg-paper-2",
+  system: "bg-paper-2",
 };
 
 export const SOURCE_BORDER: Record<Source, string> = {
-  keenable: "border-keenable",
-  builtwith: "border-builtwith",
-  creem: "border-creem",
-  llm: "border-llm",
-  system: "border-system",
+  keenable: "border-rule-soft",
+  builtwith: "border-rule-soft",
+  creem: "border-rule-soft",
+  llm: "border-rule-soft",
+  system: "border-rule-soft",
 };
 
 export const STAGE_ORDER: Stage[] = [

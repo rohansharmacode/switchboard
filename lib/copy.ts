@@ -237,6 +237,8 @@ export const copy = {
     perStageHint: (n: number): string => (n > 0 ? `Spends only. ${n} credits came back as refunds.` : "Spends only. No refunds."),
     bySourceHint: "Steps reported by each source",
     creditsSparkLabel: "Credits used over the run",
+    progressTitle: "Run progress",
+    stagesOf: (n: number, total: number): string => `${n} of ${total} stages`,
   },
   competitors: {
     triggerTypes: {
