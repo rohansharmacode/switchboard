@@ -126,6 +126,20 @@ class ApiTests(unittest.TestCase):
         with store.db() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_restart'").fetchone()[0], 1)
 
+    def test_test_mode_wallet_reconciles_paid_checkout_without_webhook(self):
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_poll', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
+            c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_poll', 'topup', 'cmp_poll', None, 'demo', 500, 'https://creem.io/test/checkout/ch_poll'))
+        async def paid_checkout(checkout_id):
+            return {'id': checkout_id, 'status': 'completed', 'mode': 'test', 'order': {'id': 'ord_poll'}}
+        with patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': ''}), patch('backend.providers.creem_get_checkout', paid_checkout) as lookup:
+            self.assertEqual(self.client.get('/api/wallet').json()['balance'], 500)
+            self.assertEqual(self.client.get('/api/wallet').json()['balance'], 500)
+        with store.db() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='topup:ord_poll'").fetchone()[0], 1)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_poll' AND event='paid'").fetchone()[0], 1)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM settled_checkouts").fetchone()[0], 1)
+
     def test_mid_run_payment_webhook_resumes_paused_campaign(self):
         from unittest.mock import AsyncMock
         with store.db() as c:

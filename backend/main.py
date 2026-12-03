@@ -67,8 +67,8 @@ async def unexpected_error(request, exc):
 
 async def checkout(credits, campaign_id=None):
     product_id = os.getenv('CREEM_TOPUP_PRODUCT_ID')
-    if not product_id or not os.getenv('CREEM_WEBHOOK_SECRET'):
-        raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Creem top-up product and webhook secret are required'})
+    if not product_id:
+        raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Creem top-up product is required'})
     request_id = store.uid('req')
     try:
         result = await providers.creem_checkout(product_id, request_id, {'kind': 'topup', 'campaign_id': campaign_id or ''})
@@ -349,8 +349,38 @@ async def outreach(campaign_id: str):
         require_campaign(c, campaign_id)
     return []  # Outreach is deferred.
 
+def settle_topup(c, link, purchase_id):
+    if c.execute('SELECT 1 FROM settled_checkouts WHERE checkout_id=?', (link['id'],)).fetchone():
+        return []
+    inserted = c.execute('INSERT OR IGNORE INTO purchases VALUES(?,?)', (purchase_id, store.now())).rowcount
+    c.execute('INSERT OR IGNORE INTO settled_checkouts VALUES(?,?,?)', (link['id'], purchase_id, store.now()))
+    if not inserted:
+        return []
+    store.ledger(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id)
+    return [link['campaign_id']] if link['campaign_id'] else [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")]
+
+async def reconcile_test_checkouts():
+    if os.getenv('CREEM_TEST_MODE') != 'true':
+        return
+    with store.db() as c:
+        pending = [dict(r) for r in c.execute("SELECT cl.* FROM checkout_links cl LEFT JOIN settled_checkouts sc ON sc.checkout_id=cl.id WHERE cl.kind='topup' AND sc.checkout_id IS NULL ORDER BY cl.rowid DESC LIMIT 10")]
+    for link in pending:
+        try:
+            checkout_data = await providers.creem_get_checkout(link['id'])
+        except providers.ProviderError as exc:
+            raise HTTPException(502, detail={'error': 'provider_error', 'message': str(exc)}) from exc
+        if checkout_data.get('status') != 'completed' or checkout_data.get('mode') != 'test':
+            continue
+        order = checkout_data.get('order') or {}
+        purchase_id = order.get('id') if isinstance(order, dict) else order
+        with store.db() as c:
+            targets = settle_topup(c, link, purchase_id or link['id'])
+        for campaign_id in targets:
+            emit(campaign_id, 'prospects', 'paid', 'Top-up paid', 'creem', event_type='paid')
+
 @app.get('/api/wallet')
 async def wallet():
+    await reconcile_test_checkouts()
     with store.db() as c:
         entries = [dict(r) for r in c.execute('SELECT * FROM ledger ORDER BY created_at DESC')]
         current = store.balance(c)
@@ -392,10 +422,7 @@ async def creem_webhook(request: Request):
             order = obj.get('order') or {}
             purchase_id = order.get('id') if isinstance(order, dict) else order
             purchase_id = purchase_id or checkout_id
-            if not c.execute('SELECT 1 FROM purchases WHERE purchase_id=?', (purchase_id,)).fetchone():
-                c.execute('INSERT INTO purchases VALUES(?,?)', (purchase_id, store.now()))
-                store.ledger(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id)
-                emit_paid_after = [link['campaign_id']] if link['campaign_id'] else [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")]
+            emit_paid_after = settle_topup(c, link, purchase_id)
         c.execute('INSERT INTO processed_webhooks VALUES(?,?)', (event_id, store.now()))
     for campaign_id in emit_paid_after:
         emit(campaign_id, 'prospects', 'paid', 'Top-up paid', 'creem', event_type='paid')

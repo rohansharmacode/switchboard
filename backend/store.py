@@ -31,6 +31,7 @@ def init():
         CREATE TABLE IF NOT EXISTS checkout_links(id TEXT PRIMARY KEY, kind TEXT NOT NULL, campaign_id TEXT, prospect_id TEXT, account_id TEXT NOT NULL, credits INTEGER NOT NULL DEFAULT 0, url TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS processed_webhooks(event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS purchases(purchase_id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS settled_checkouts(checkout_id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL, settled_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS stream_events(campaign_id TEXT NOT NULL, seq INTEGER NOT NULL, event TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(campaign_id, seq));
         CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END;
         CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END;

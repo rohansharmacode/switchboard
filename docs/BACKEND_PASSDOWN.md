@@ -1,6 +1,6 @@
 # Switchboard — Backend Passdown
 
-> Scope update: Discount offers, per-prospect Creem checkouts, simulated offer payments, and outreach generation are deferred. Creem is used for prepaid run and lead credits only.
+> Scope update: Discount offers, per-prospect Creem checkouts, simulated offer payments, and outreach generation are deferred. Creem is used for prepaid run and lead credits only. In test mode, wallet polling verifies completed checkouts through Creem’s authenticated API, so a webhook secret and public backend URL are optional for the demo.
 
 > Source of truth for the API shape: `docs/API_CONTRACT.md` (frontend repo).
 > This document covers how the backend fulfils it. Where this doc proposes

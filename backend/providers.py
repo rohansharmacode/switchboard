@@ -54,3 +54,13 @@ async def builtwith_changes(domain):
     if not key:
         raise ProviderError('BUILTWITH_API_KEY is missing')
     return await request('GET', 'https://api.builtwith.com/change1/api.json', params={'KEY': key, 'LOOKUP': domain})
+
+async def creem_get_checkout(checkout_id):
+    key = os.getenv('CREEM_API_KEY')
+    if not key:
+        raise ProviderError('CREEM_API_KEY is missing')
+    base = 'https://test-api.creem.io' if os.getenv('CREEM_TEST_MODE') == 'true' else 'https://api.creem.io'
+    result = await request('GET', base + '/v1/checkouts', headers={'x-api-key': key}, params={'checkout_id': checkout_id})
+    if not isinstance(result, dict) or result.get('id') != checkout_id:
+        raise ProviderError('Creem checkout lookup returned an unexpected id')
+    return result
