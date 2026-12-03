@@ -18,6 +18,7 @@ const TYPE_COLOR: Record<TriggerType, string> = {
 };
 
 const MAX_MONTHS = 12;
+const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 
 function monthKey(d: Date) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -41,13 +42,13 @@ export function CompetitorsOverview({ competitors, items }: { competitors: Compe
   }));
 
   // Months from the first to the last trigger, capped to the most recent twelve.
-  const months: { key: string; label: string }[] = [];
+  const months: { key: string; label: string; title: string }[] = [];
   if (items.length > 0) {
     const first = items[0].date;
     const last = latest.date;
     const cur = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1));
     while (cur <= last) {
-      months.push({ key: monthKey(cur), label: formatMonth(cur) });
+      months.push({ key: monthKey(cur), label: shortMonth.format(cur), title: formatMonth(cur) });
       cur.setUTCMonth(cur.getUTCMonth() + 1);
     }
   }

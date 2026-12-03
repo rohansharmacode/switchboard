@@ -74,7 +74,7 @@ export function ProspectsOverview({ prospects }: { prospects: Prospect[] }) {
             data={bins}
             orientation="vertical"
             color="var(--src-creem)"
-            height={150}
+            height={230}
             xLabel={t.histogramX}
             format={(n) => nf.format(n)}
           />
