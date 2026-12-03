@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check } from "lucide-react";
 import type { Pack, PaymentRequired } from "@/lib/api/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -27,7 +28,40 @@ export type PaymentPanelProps = PaymentRequired & {
   failed?: boolean;
   /** Render the title as a Radix dialog title. */
   asDialog?: boolean;
+  /** Payment arrived and the run is resuming. */
+  resumed?: boolean;
 };
+
+function Steps({ current }: { current: 1 | 2 | 3 }) {
+  const labels = [copy.payment.steps.choose, copy.payment.steps.pay, copy.payment.steps.resumed];
+  return (
+    <ol aria-label={copy.payment.stepsLabel} className="flex items-center gap-2 px-6 pt-5">
+      {labels.map((label, i) => {
+        const n = i + 1;
+        const done = n < current;
+        const on = n === current;
+        return (
+          <li key={label} aria-current={on ? "step" : undefined} className="flex flex-1 items-center gap-2">
+            <span
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-full border font-mono text-label font-semibold transition-colors",
+                done && "border-good bg-good text-white",
+                on && "border-accent bg-accent text-white",
+                !done && !on && "border-rule bg-paper text-ink-3",
+              )}
+            >
+              {done ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : n}
+            </span>
+            <span className={cn("text-small whitespace-nowrap", on ? "font-semibold text-ink" : "text-ink-2")}>{label}</span>
+            {n < labels.length && (
+              <span aria-hidden className={cn("h-px flex-1 transition-colors", done ? "bg-good" : "bg-rule-soft")} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 /** The 402 top-up content. Presentational: no fetching. */
 export function PaymentPanel({
@@ -41,6 +75,7 @@ export function PaymentPanel({
   testMode = true,
   failed = false,
   asDialog = false,
+  resumed = false,
 }: PaymentPanelProps) {
   const [packId, setPackId] = useState(packs[0]?.id);
   const pack = packs.find((p) => p.id === packId);
@@ -55,6 +90,8 @@ export function PaymentPanel({
         {testMode && <TestModeBadge />}
       </div>
 
+      <Steps current={resumed ? 3 : waiting ? 2 : 1} />
+
       <div className="flex flex-col gap-2 px-6 pt-6">
         <Title className="text-title font-medium">{copy.payment.heading}</Title>
         <Desc className="text-body text-ink-2">
@@ -65,15 +102,15 @@ export function PaymentPanel({
       <dl className="mx-6 mt-6 grid grid-cols-3 gap-3">
         <div className="glass-inner flex flex-col gap-2 p-4">
           <dt className="label">{copy.payment.balanceLabel}</dt>
-          <dd className="num text-stat font-medium">{nf.format(balance)}</dd>
+          <dd className="num font-mono text-stat font-medium">{nf.format(balance)}</dd>
         </div>
         <div className="glass-inner flex flex-col gap-2 p-4">
           <dt className="label">{copy.payment.requiredLabel}</dt>
-          <dd className="num text-stat font-medium">{nf.format(required)}</dd>
+          <dd className="num font-mono text-stat font-medium">{nf.format(required)}</dd>
         </div>
         <div className="glass-inner flex flex-col gap-2 p-4">
           <dt className="label text-bad">{copy.payment.shortByLabel}</dt>
-          <dd className="num text-stat font-medium text-bad">{nf.format(short)}</dd>
+          <dd className="num font-mono text-stat font-medium text-bad">{nf.format(short)}</dd>
         </div>
       </dl>
 
@@ -99,8 +136,8 @@ export function PaymentPanel({
                     on ? "border-accent bg-[#eff6ff] outline-1 -outline-offset-2 outline-accent outline-solid" : "hover:border-rule hover:bg-paper-3",
                   )}
                 >
-                  <span className="num text-lead font-semibold">{copy.payment.packCredits(nf.format(p.credits))}</span>
-                  <span className="num text-small text-ink-2">{money(p.price)}</span>
+                  <span className="num font-mono text-lead font-semibold">{copy.payment.packCredits(nf.format(p.credits))}</span>
+                  <span className="num font-mono text-small text-ink-2">{money(p.price)}</span>
                 </button>
               );
             })}
@@ -119,7 +156,7 @@ export function PaymentPanel({
           <div role="status" className="flex flex-col gap-0.5">
             <p className="flex items-center gap-3 text-lead font-semibold whitespace-nowrap">
               <span aria-hidden className="sb-blink size-2.5 rounded-full bg-creem" />
-              {copy.payment.waiting}
+              {resumed ? copy.payment.paid : copy.payment.waiting}
             </p>
             <p className="text-small text-ink-2">{copy.payment.waitingHelp}</p>
           </div>

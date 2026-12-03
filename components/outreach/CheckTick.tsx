@@ -1,18 +1,55 @@
 import { Check, X } from "lucide-react";
+import type { Draft } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
 import { copy } from "@/lib/copy";
 
-export function CheckTick({ label, ok }: { label: string; ok: boolean }) {
+type CheckKey = keyof Draft["checks"];
+export const CHECK_KEYS: CheckKey[] = ["opt_out_link", "evidence_linked", "not_on_dnc_list"];
+
+/** One row per compliance check, with what it means. Values come from the draft. */
+export function ComplianceChecklist({ checks }: { checks: Draft["checks"] }) {
+  const c = copy.outreach;
   return (
-    <li
-      className={cn(
-        "flex items-center gap-2 border px-3 py-2 text-small font-medium",
-        ok ? "border-good text-good" : "border-bad text-bad",
-      )}
-    >
-      {ok ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4" />}
-      <span>{label}</span>
-      <span className="sr-only">{ok ? copy.outreach.tickPass : copy.outreach.tickFail}</span>
-    </li>
+    <ul aria-label={c.checks.title} className="flex flex-col divide-y divide-rule-soft rounded-card border border-rule-soft bg-paper">
+      {CHECK_KEYS.map((k) => {
+        const ok = checks[k];
+        return (
+          <li key={k} className="flex items-start gap-3 px-4 py-3">
+            <span
+              aria-hidden
+              className={cn(
+                "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full",
+                ok ? "bg-[#dcfce7] text-good" : "bg-[#fee2e2] text-[#b91c1c]",
+              )}
+            >
+              {ok ? <Check className="size-3.5" strokeWidth={3} /> : <X className="size-3.5" strokeWidth={3} />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-small font-semibold">{c.tickLabels[k]}</p>
+              <p className="text-small text-ink-2">{c.checkHelp[k]}</p>
+            </div>
+            <span className={cn("font-mono text-label font-medium", ok ? "text-good" : "text-[#b91c1c]")}>
+              {ok ? c.tickPass : c.tickFail}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Three dots and a count, for the queue list. */
+export function CheckSummary({ checks }: { checks: Draft["checks"] }) {
+  const passed = CHECK_KEYS.filter((k) => checks[k]).length;
+  const all = passed === CHECK_KEYS.length;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {CHECK_KEYS.map((k) => (
+        <span key={k} aria-hidden className={cn("size-1.5 rounded-full", checks[k] ? "bg-good" : "bg-bad")} />
+      ))}
+      <span className={cn("num font-mono text-label", all ? "text-ink-3" : "text-[#b91c1c]")}>
+        {copy.outreach.checksPassed(passed, CHECK_KEYS.length)}
+      </span>
+    </span>
   );
 }
