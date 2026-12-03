@@ -143,6 +143,20 @@ async def ensure_balance(campaign_id, required):
                 if store.balance(c) >= required:
                     break
 
+async def charge_with(campaign_id, required, key, apply):
+    """Check funds and write a charge in the same wallet-locked transaction."""
+    while True:
+        with store.db() as c:
+            store.lock_wallet(c)
+            if c.execute('SELECT 1 FROM ledger WHERE idempotency_key=?', (key,)).fetchone():
+                c.execute("UPDATE campaigns SET status='running' WHERE id=? AND status='paused_payment'", (campaign_id,))
+                return False
+            if store.balance(c) >= required:
+                apply(c)
+                c.execute("UPDATE campaigns SET status='running' WHERE id=? AND status='paused_payment'", (campaign_id,))
+                return True
+        await ensure_balance(campaign_id, required)
+
 def first_result(payload):
     if isinstance(payload, list):
         return payload[0] if payload else None
@@ -178,10 +192,9 @@ async def run(campaign_id):
         with store.db() as c:
             run_charged = c.execute("SELECT 1 FROM ledger WHERE idempotency_key=?", (f'charge:run:{campaign_id}',)).fetchone() is not None
         if not run_charged:
-            await ensure_balance(campaign_id, RUN_CREDITS)
-            with store.db() as c:
-                store.ledger(c, 'charge', RUN_CREDITS, f'charge:run:{campaign_id}', campaign_id, action='run')
-            emit(campaign_id, 'competitors', 'counters', 'Run credits charged', 'system', -RUN_CREDITS)
+            charged = await charge_with(campaign_id, RUN_CREDITS, f'charge:run:{campaign_id}', lambda c: store.ledger(c, 'charge', RUN_CREDITS, f'charge:run:{campaign_id}', campaign_id, action='run'))
+            if charged:
+                emit(campaign_id, 'competitors', 'counters', 'Run credits charged', 'system', -RUN_CREDITS)
         domain = urlparse(product_url).hostname or ''
         search = await providers.keenable_search(f'{domain} competitors pricing')
         emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
@@ -314,12 +327,12 @@ async def run(campaign_id):
                 else:
                     evidence_items = [evidence]
                 prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else LEAD_CREDITS}
-                await ensure_balance(campaign_id, LEAD_CREDITS)
-                with store.db() as c:
+                def record_lead(c):
                     store.ledger(c, 'charge', LEAD_CREDITS, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
                     if not recent:
                         store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
                     c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
+                await charge_with(campaign_id, LEAD_CREDITS, f'charge:{prospect_id}', record_lead)
                 emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -LEAD_CREDITS, event_type='prospect')
                 emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
         with store.db() as c:

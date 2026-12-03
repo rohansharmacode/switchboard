@@ -106,6 +106,10 @@ def init():
 def balance(c):
     return c.execute("SELECT COALESCE(SUM(CASE WHEN kind='charge' THEN -amount ELSE amount END),0) FROM ledger WHERE account_id='demo'").fetchone()[0]
 
+def lock_wallet(c):
+    if is_postgres():
+        c.execute('SELECT pg_advisory_xact_lock(84712032)')
+
 def counters(c, campaign_id):
     charges = c.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE campaign_id=? AND kind='charge'", (campaign_id,)).fetchone()[0]
     refunds = c.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE campaign_id=? AND kind='refund'", (campaign_id,)).fetchone()[0]
