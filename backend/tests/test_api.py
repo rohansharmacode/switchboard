@@ -21,7 +21,7 @@ class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         store.DB_PATH = self.temp.name + '/test.sqlite3'
-        self.env = patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
+        self.env = patch.dict(os.environ, {'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'ANTHROPIC_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
