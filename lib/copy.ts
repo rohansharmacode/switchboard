@@ -229,6 +229,13 @@ export const copy = {
     running: "Running",
     waiting: "Waiting",
     live: "Live",
+    kpiRefunds: "Refunds",
+    notReported: "Not reported",
+    refundedNote: (n: number): string => `+${n} back`,
+    feedTitle: "Live activity",
+    feedNewest: "Newest first",
+    progressTitle: "Run progress",
+    stagesOf: (n: number, total: number): string => `${n} of ${total} stages`,
   },
   competitors: {
     triggerTypes: {
@@ -415,6 +422,13 @@ export const copy = {
     editHint: "Edit the subject and message before you approve.",
     moveHint: "Move",
     noneInFilter: "No drafts in this view.",
+    reviewTitle: "Review progress",
+    reviewed: "Reviewed",
+    readyToApprove: "Pass all checks",
+    keysLabel: "Keyboard shortcuts",
+    unknownCompetitor: "No competitor named",
+    openOf: (open: number, total: number): string => `${open} of ${total} open`,
+    usesLabel: "Uses",
   },
   wallet: {
     balance: "Balance",
@@ -539,6 +553,10 @@ export const copy = {
       offers: "From the campaign ROI report: offers sent to prospects.",
       pipelineValue: "From the campaign ROI report: value of open offers. Marked estimate when the backend says so.",
     },
+    qualifiedLeads: "Qualified leads",
+    qualifiedLeadsTooltip: "From the campaign ROI report: prospects that passed qualification.",
+    liveSub: "Live from the run",
+    reportSub: "From the ROI report",
   },
   campaign: {
     tabs: { run: "Run", competitors: "Competitors", prospects: "Prospects", outreach: "Outreach" },
@@ -564,6 +582,7 @@ export const copy = {
     urlLabel: "Product website",
     startedLabel: "Started",
     roiFallbackNote: "Live total from the run. Final figures arrive when the run ends.",
+    statusLabel: "Status",
   },
   states: {
     empty: {

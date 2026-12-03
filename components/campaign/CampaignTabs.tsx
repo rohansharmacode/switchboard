@@ -34,8 +34,8 @@ export function CampaignTabs({ id }: { id: string }) {
               <motion.span
                 layoutId="campaign-tab"
                 aria-hidden
-                className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent"
-                transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                className="absolute inset-x-3 bottom-0 h-0.5 bg-accent"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
               />
             )}
           </Link>
