@@ -2,22 +2,27 @@ import * as React from "react";
 import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/components/ui/cn";
+import { tk } from "@/components/ui/tokens";
 
 const buttonVariants = cva(
   [
-    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-box border font-medium select-none",
-    "transition-[background-color,border-color,color,box-shadow] duration-150",
-    "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent-line",
+    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap border font-medium select-none",
+    tk.radius,
+    tk.focus,
+    "transition-[background-color,border-color,color,filter] duration-150",
     "active:translate-y-px disabled:pointer-events-none disabled:opacity-45",
     "[&_svg]:size-[1.05em] [&_svg]:shrink-0",
   ].join(" "),
   {
     variants: {
       variant: {
-        primary: "border-accent-fill bg-accent-fill text-accent-ink hover:border-accent-fill-hover hover:bg-accent-fill-hover",
-        secondary: "border-rule-soft bg-paper text-ink hover:border-rule hover:bg-paper-2",
-        ghost: "border-transparent bg-transparent text-ink-2 hover:bg-paper-2 hover:text-ink",
-        danger: "border-bad/35 bg-paper text-bad hover:border-bad/60 hover:bg-bad-bg",
+        primary: cn(
+          "border-transparent text-[var(--accent-ink,var(--canvas,var(--page)))] hover:brightness-110",
+          tk.accentFill,
+        ),
+        secondary: cn("text-ink", tk.panel, tk.line, tk.hover),
+        ghost: cn("border-transparent bg-transparent text-ink-2 hover:text-ink", tk.hover),
+        danger: cn(tk.panel, tk.danger, tk.dangerLine, "hover:bg-[color-mix(in_oklab,var(--danger,var(--bad))_10%,var(--panel,var(--paper)))]"),
       },
       size: {
         sm: "h-8 px-3 text-small",
