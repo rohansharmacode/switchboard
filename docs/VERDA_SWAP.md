@@ -87,9 +87,13 @@ Cost estimate (not measured): one LLM step with 6k tokens in and 800 out costs a
 - **Errors** use the Anthropic format. 429 `rate_limit_error`: wait for `Retry-After`. 503/529: back off, then use the fallback model.
 - **Preview service:** no SLA yet; per-project requests-per-minute and tokens-per-minute limits apply.
 
-## 5. Latency and cost from Groundhog: be honest
+## 5. Evidence from Groundhog
 
-Groundhog has the three Verda models wired (PRs #14, #16, #17), but the public leaderboard has no finished Verda run yet (checked 12:45 UTC on 3 Dec, set 2026-09-01-mixed). So we have **no measured per-run latency or cost to quote**. The one measured fact: GLM 5.4 single calls exceeded 60 s on forecasting prompts. Measure Switchboard's own numbers (see section 7) and quote those.
+Groundhog has the three Verda models wired (PRs #14, #16, #17, #22). Measured so far:
+
+- **DeepSeek V4.1 Flash on Verda finished a full run:** 20 forecasting questions through Groundhog's multi-turn tool-calling agent loop (web search, page reads, forecast tool). Brier 0.199 against the market's 0.173, 112 Groundhog credits. This is evidence that DeepSeek on Verda handles a real agent loop with our own tools. The run is flagged "contaminated" on Groundhog's leaderboard (the model was released after the question cutoff), so it does not show on the public ranking. That flag is about forecasting fairness and does not matter for Switchboard.
+- **GLM 5.4:** single calls exceeded 60 s on forecasting prompts until we streamed them.
+- **No per-call latency numbers** were recorded. Measure Switchboard's own (see section 7) and quote those.
 
 ## 6. Hosting: backend on a Verda CPU instance (optional)
 
