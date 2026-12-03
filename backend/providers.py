@@ -27,7 +27,7 @@ async def keenable_fetch(url):
     key = os.getenv('KEENABLE_API_KEY')
     if not key:
         raise ProviderError('KEENABLE_API_KEY is missing')
-    return await request('POST', 'https://api.keenable.ai/v1/fetch', headers={'X-API-Key': key}, payload={'urls': [url]})
+    return await request('POST', 'https://api.keenable.ai/v1/fetch', headers={'X-API-Key': key}, payload={'urls': [url], 'retrieval': {'max_age_hours': 0}})
 
 async def builtwith_list(technology):
     key = os.getenv('BUILTWITH_API_KEY')

@@ -66,7 +66,7 @@ export function CounterTile({ label, value, source, from, className }: CounterTi
 
 export function RunCounters({ counters, from }: { counters: Counters; from?: Counters }) {
   return (
-    <div className="grid grid-cols-1 border border-rule sm:grid-cols-3 sm:divide-x sm:divide-rule-soft">
+    <div className="grid grid-cols-1 border border-rule sm:grid-cols-4 sm:divide-x sm:divide-rule-soft">
       <CounterTile label="Searches" source="keenable" value={counters.keenable_calls} from={from?.keenable_calls} />
       <CounterTile
         label="Tech lookups"
@@ -75,6 +75,7 @@ export function RunCounters({ counters, from }: { counters: Counters; from?: Cou
         from={from?.builtwith_lookups}
       />
       <CounterTile label="Credits spent" source="creem" value={counters.credits_spent} from={from?.credits_spent} />
+      <CounterTile label="Credits refunded" source="creem" value={counters.credits_refunded} from={from?.credits_refunded} />
     </div>
   );
 }

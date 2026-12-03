@@ -150,7 +150,8 @@ async def run(campaign_id):
         search = await providers.keenable_search(f'{domain} competitors pricing')
         emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
         emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
-        result = first_result(search)
+        search_results = search.get('results', []) if isinstance(search, dict) else []
+        result = next((r for r in search_results if isinstance(r, dict) and urlparse(r.get('url', '')).hostname not in (None, domain) and 'pricing' in r.get('url', '').lower()), None)
         if not result or not isinstance(result, dict):
             raise providers.ProviderError('Keenable returned no competitor result')
         pricing_url = result.get('url') or result.get('link')
@@ -168,7 +169,7 @@ async def run(campaign_id):
         emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
         emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
         historical = first_result(prior)
-        if isinstance(historical, dict) and historical.get('url') != pricing_url:
+        if isinstance(historical, dict) and historical.get('url', '').rstrip('/') != pricing_url.rstrip('/'):
             historical = None
         before_at = capture(historical)
         after_at = capture(current) or store.now()  # live fetch time is a real acquisition time
@@ -217,7 +218,7 @@ async def run(campaign_id):
                     continue
             first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
             last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
-            evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': store.now()}
+            evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).isoformat().replace('+00:00', 'Z')}
             recent = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
             evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
             emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
