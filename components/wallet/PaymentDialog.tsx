@@ -1,0 +1,139 @@
+"use client";
+
+import { useState } from "react";
+import type { Pack, PaymentRequired } from "@/lib/api/types";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { TestModeBadge } from "@/components/shell/TestModeBadge";
+import { cn } from "@/components/ui/cn";
+
+const nf = new Intl.NumberFormat("en-US");
+
+function money(p: Pack["price"]) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: p.currency }).format(p.amount / 100);
+}
+
+export type PaymentPanelProps = PaymentRequired & {
+  /** True after checkout opened, until the wallet shows the top-up. */
+  waiting?: boolean;
+  /** Called when the user opens CREEM checkout. */
+  onTopUp?: (pack: Pack | undefined) => void;
+  /** Mock mode only: pretend the payment arrived. */
+  onSimulatePay?: () => void;
+  /** Render the title as a Radix dialog title. */
+  asDialog?: boolean;
+};
+
+/** The 402 top-up content. Presentational: no fetching. */
+export function PaymentPanel({
+  balance,
+  required,
+  checkout_url,
+  packs,
+  waiting = false,
+  onTopUp,
+  onSimulatePay,
+  asDialog = false,
+}: PaymentPanelProps) {
+  const [packId, setPackId] = useState(packs[0]?.id);
+  const pack = packs.find((p) => p.id === packId);
+  const short = Math.max(0, required - balance);
+  const Title = asDialog ? DialogTitle : "h2";
+  const Desc = asDialog ? DialogDescription : "p";
+
+  return (
+    <div className="flex flex-col bg-paper">
+      <div className="flex items-center justify-between gap-4 border-b border-rule px-6 py-3 pr-14">
+        <span className="label text-creem">Payment needed</span>
+        <TestModeBadge />
+      </div>
+
+      <div className="flex flex-col gap-2 px-6 pt-6">
+        <Title className="text-title font-semibold">Top up to keep the run going</Title>
+        <Desc className="text-body text-ink-2">
+          The next step needs {nf.format(required)} credits. The run is paused and resumes after payment.
+        </Desc>
+      </div>
+
+      <dl className="mx-6 mt-6 grid grid-cols-3 border border-rule">
+        <div className="flex flex-col gap-2 p-4">
+          <dt className="label">Balance</dt>
+          <dd className="num text-stat font-semibold">{nf.format(balance)}</dd>
+        </div>
+        <div className="flex flex-col gap-2 border-l border-rule-soft p-4">
+          <dt className="label">Required</dt>
+          <dd className="num text-stat font-semibold">{nf.format(required)}</dd>
+        </div>
+        <div className="flex flex-col gap-2 border-l border-rule-soft p-4">
+          <dt className="label text-bad">Short by</dt>
+          <dd className="num text-stat font-semibold text-bad">{nf.format(short)}</dd>
+        </div>
+      </dl>
+
+      {packs.length > 0 && (
+        <fieldset className="mx-6 mt-6" disabled={waiting}>
+          <legend className="label mb-2">Credit pack</legend>
+          <div className="grid gap-0 border border-rule" style={{ gridTemplateColumns: `repeat(${packs.length}, 1fr)` }}>
+            {packs.map((p, i) => {
+              const on = p.id === packId;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setPackId(p.id)}
+                  className={cn(
+                    "flex flex-col items-start gap-1 p-4 text-left outline-offset-[-2px] disabled:opacity-50",
+                    i > 0 && "border-l border-rule-soft",
+                    on ? "bg-paper-2 outline-2 -outline-offset-2 outline-accent outline-solid" : "hover:bg-paper-2",
+                  )}
+                >
+                  <span className="num text-lead font-semibold">{nf.format(p.credits)} credits</span>
+                  <span className="num text-small text-ink-2">{money(p.price)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+
+      <div className="mt-6 flex items-center gap-4 border-t border-rule px-6 py-4">
+        {waiting ? (
+          <div role="status" className="flex flex-col gap-0.5">
+            <p className="flex items-center gap-3 text-lead font-semibold whitespace-nowrap">
+              <span aria-hidden className="sb-blink size-2.5 bg-creem" />
+              Waiting for payment
+            </p>
+            <p className="text-small text-ink-2">Finish checkout in the CREEM tab. This updates on its own.</p>
+          </div>
+        ) : (
+          <Button asChild variant="primary" size="lg">
+            <a href={checkout_url} target="_blank" rel="noopener noreferrer" onClick={() => onTopUp?.(pack)}>
+              Top up with CREEM
+            </a>
+          </Button>
+        )}
+        {onSimulatePay && (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={onSimulatePay}>
+            Simulate payment
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type PaymentDialogProps = PaymentPanelProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+export function PaymentDialog({ open, onOpenChange, ...panel }: PaymentDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <PaymentPanel {...panel} asDialog />
+      </DialogContent>
+    </Dialog>
+  );
+}

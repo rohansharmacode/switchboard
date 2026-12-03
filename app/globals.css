@@ -1,26 +1,138 @@
 @import "tailwindcss";
 
+/*
+  Switchboard design tokens.
+  Projector first: base 18px, hairline rules, square corners,
+  no shadows, glows or gradients. One accent: signal blue.
+*/
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surface and ink */
+  --paper: #ffffff;
+  --paper-2: #f2f3f1;
+  --ink: #15171a;
+  --ink-2: #41464d;
+  --ink-3: #62676f;
+  --rule: #15171a;
+  --rule-soft: #c6c9ce;
+
+  /* One accent: primary actions, selection and focus */
+  --accent: #1f3dff;
+  --accent-ink: #ffffff;
+
+  /* One colour per source */
+  --src-keenable: #0b6fb4;
+  --src-builtwith: #7339d0;
+  --src-creem: #c0245a;
+  --src-llm: #0a7672;
+  --src-system: #5b6470;
+
+  /* Semantic */
+  --good: #17744b;
+  --bad: #c2231b;
+  --warn: #965800;
+  --warn-bg: #fff3d1;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-rule-soft: var(--rule-soft);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-keenable: var(--src-keenable);
+  --color-builtwith: var(--src-builtwith);
+  --color-creem: var(--src-creem);
+  --color-llm: var(--src-llm);
+  --color-system: var(--src-system);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+
+  /* shadcn aliases, so primitives read the same tokens */
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-border: var(--rule-soft);
+  --color-ring: var(--accent);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+  --font-serif: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
+
+  /* Type scale on an 18px root, readable from 3 m */
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.2;
+  --text-small: 0.9rem;
+  --text-small--line-height: 1.45;
+  --text-body: 1rem;
+  --text-body--line-height: 1.55;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 1.4;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.15;
+  --text-stat: 2.75rem;
+  --text-stat--line-height: 1;
+  --text-hero: 4rem;
+  --text-hero--line-height: 0.95;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  font-size: 18px;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+}
+
+*,
+::before,
+::after {
+  border-color: var(--rule-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Mono uppercase label: the only uppercase text in the system */
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--ink-2);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes sb-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.sb-blink {
+  animation: sb-blink 1.2s steps(2, jump-none) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
