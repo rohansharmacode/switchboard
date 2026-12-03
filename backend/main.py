@@ -172,10 +172,15 @@ async def run(campaign_id):
                 continue
             seen_domains.add(host)
             candidates.append(candidate)
-            if len(candidates) == 3:
+            if len(candidates) == 10:
                 break
         if not candidates:
             raise providers.ProviderError('Keenable returned no competitor pricing result')
+        selected = await providers.select_competitors(product_url, candidates)
+        emit(campaign_id, 'competitors', 'llm_step', 'Selected direct competitors from pricing results', 'llm')
+        candidates = [candidates[i] for i in selected]
+        if not candidates:
+            raise providers.ProviderError('No direct competitor pricing page was verified')
         for result in candidates:
             pricing_url = result.get('url') or result.get('link')
             if not pricing_url or not urlparse(pricing_url).hostname:

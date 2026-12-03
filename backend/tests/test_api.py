@@ -13,6 +13,9 @@ from fastapi.testclient import TestClient
 from backend import store
 from backend.main import app, run, ensure_balance
 
+async def select_all(product_url, candidates):
+    return list(range(min(3, len(candidates))))
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -75,7 +78,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
@@ -91,9 +94,23 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
+
+    def test_agent_competitor_selection_is_validated_and_cached(self):
+        from backend import providers
+        calls = []
+        async def fake_request(*args, **kwargs):
+            calls.append(1)
+            return {'content': [{'type': 'text', 'text': '{"indices":[1,0,1,99]}'}]}
+        candidates = [{'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]
+        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
+            first = asyncio.run(providers.select_competitors('https://demo.com', candidates))
+            second = asyncio.run(providers.select_competitors('https://demo.com', candidates))
+        self.assertEqual(first, [1, 0])
+        self.assertEqual(second, first)
+        self.assertEqual(len(calls), 1)
 
     def test_builtwith_responses_are_cached_without_extra_provider_calls(self):
         from backend import providers
@@ -141,7 +158,7 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': url, 'content': 'Current price'}]}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes') as changes:
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes') as changes:
             asyncio.run(run('cmp_no_changes'))
         changes.assert_not_called()
         self.assertEqual(self.client.get('/api/campaigns/cmp_no_changes').json()['status'], 'done')
@@ -162,7 +179,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
             asyncio.run(run('cmp_multi'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
         self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
@@ -201,7 +218,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'lead.com', 'FD': current_epoch, 'LD': current_epoch}]}}
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
             asyncio.run(run('cmp_restart'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_restart/prospects').json()[0]['trigger_id'], 'trg_saved')
         with store.db() as c:

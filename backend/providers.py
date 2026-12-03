@@ -120,3 +120,36 @@ async def analyze_price_change(before_text, after_text):
     if not analysis['before_quote'] or not analysis['after_quote'] or analysis['before_quote'] not in before_text or analysis['after_quote'] not in after_text:
         raise ProviderError('Anthropic price analysis was not grounded in both captures')
     return analysis
+
+async def select_competitors(product_url, candidates):
+    """Choose source-backed pricing pages before spending BuiltWith credits."""
+    import hashlib
+    import json
+    key = os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')
+    if not key:
+        raise ProviderError('ANTHROPIC_API_KEY is missing')
+    condensed = [{'url': c.get('url', ''), 'title': c.get('title', ''), 'snippet': str(c.get('snippet', ''))[:350]} for c in candidates[:10]]
+    cache_key = 'anthropic:competitors:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
+    cached = store.cache_get(cache_key)
+    if cached is not None:
+        return cached['indices']
+    schema = {'type': 'object', 'properties': {'indices': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['indices'], 'additionalProperties': False}
+    result = await request(
+        'POST', 'https://api.anthropic.com/v1/messages',
+        headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
+        payload={
+            'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+            'max_tokens': 150,
+            'system': 'Choose at most three direct competitors of the product that have their own pricing page. Return only indices from the provided candidates. Exclude directories, reviews, and the product itself. If none are clear, return an empty array.',
+            'messages': [{'role': 'user', 'content': 'Product: ' + product_url + '\nCandidates: ' + json.dumps(condensed)}],
+            'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
+        },
+    )
+    try:
+        text = next(block['text'] for block in result['content'] if block['type'] == 'text')
+        indices = json.loads(text)['indices']
+    except (KeyError, StopIteration, ValueError, TypeError) as exc:
+        raise ProviderError('Anthropic returned invalid competitor selection') from exc
+    indices = list(dict.fromkeys(i for i in indices if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(condensed)))[:3]
+    store.cache_put(cache_key, {'indices': indices}, 168)
+    return indices
