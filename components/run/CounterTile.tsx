@@ -20,10 +20,11 @@ const SOURCE_ICON: Record<Source, LucideIcon> = {
 /** Tweens the shown number up to the target. Respects reduced motion. */
 function useTickUp(target: number, initial = target, duration = 700) {
   const [shown, setShown] = useState(initial);
-  const fromRef = useRef(initial);
+  // Always holds the number on screen, so a restarted effect tweens from there.
+  const shownRef = useRef(initial);
 
   useEffect(() => {
-    const from = fromRef.current;
+    const from = shownRef.current;
     if (from === target) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
@@ -31,15 +32,13 @@ function useTickUp(target: number, initial = target, duration = 700) {
     const step = (now: number) => {
       const t = reduce ? 1 : Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setShown(Math.round(from + (target - from) * eased));
+      const next = Math.round(from + (target - from) * eased);
+      shownRef.current = next;
+      setShown(next);
       if (t < 1) raf = requestAnimationFrame(step);
-      else fromRef.current = target;
     };
     raf = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(raf);
-      fromRef.current = target;
-    };
+    return () => cancelAnimationFrame(raf);
   }, [target, duration]);
 
   return shown;

@@ -12,7 +12,7 @@ function formatMoney(m: Money): string {
 
 function Cell({ label, value, estimate = false }: { label: string; value: string; estimate?: boolean }) {
   return (
-    <div className="flex flex-col gap-2 p-5">
+    <div className="glass flex flex-col gap-2 p-5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="label">{label}</span>
         {estimate && <Badge variant="warn">{copy.roi.estimate}</Badge>}
@@ -32,12 +32,12 @@ export function RoiPanel({ roi, counters }: RoiPanelProps) {
   const pending = copy.campaign.roiNotReady;
   const creditsSpent = roi ? roi.credits_spent : counters?.credits_spent;
   return (
-    <section aria-label={copy.roi.title} className="border border-rule">
-      <div className="flex items-baseline justify-between border-b border-rule bg-paper-2 px-5 py-2">
+    <section aria-label={copy.roi.title} className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between px-1">
         <h2 className="label">{copy.roi.title}</h2>
         {!roi && counters && <span className="text-small text-ink-3">{copy.campaign.roiFallbackNote}</span>}
       </div>
-      <div className="grid grid-cols-2 divide-rule-soft sm:grid-cols-4 sm:divide-x">
+      <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
         <Cell
           label={copy.roi.creditsSpent}
           value={creditsSpent === undefined ? pending : nf.format(creditsSpent)}
