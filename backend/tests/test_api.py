@@ -69,11 +69,13 @@ class ApiTests(unittest.TestCase):
             return searches.pop(0)
         async def fetch(*args, **kwargs):
             return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Plan $20'}]}
+        async def analyze(*args, **kwargs):
+            return {'changed': True, 'before_quote': '$10', 'after_quote': '$20', 'summary': '$10 to $20'}
         async def changes(*args, **kwargs):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
@@ -89,9 +91,18 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
+
+    def test_anthropic_analysis_rejects_ungrounded_price_claim(self):
+        from backend import providers
+        async def fake_request(*args, **kwargs):
+            value = {'changed': True, 'before_quote': '$5', 'after_quote': '$20', 'summary': 'Price rose'}
+            return {'content': [{'type': 'text', 'text': json.dumps(value)}]}
+        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
+            with self.assertRaises(providers.ProviderError):
+                asyncio.run(providers.analyze_price_change('Plan $10', 'Plan $20'))
 
     def test_creem_checkout_returns_to_frontend_wallet(self):
         from backend import providers

@@ -64,3 +64,42 @@ async def creem_get_checkout(checkout_id):
     if not isinstance(result, dict) or result.get('id') != checkout_id:
         raise ProviderError('Creem checkout lookup returned an unexpected id')
     return result
+
+async def analyze_price_change(before_text, after_text):
+    """Use Claude to identify a grounded price change from two captured pages."""
+    import json
+    key = os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')
+    if not key:
+        raise ProviderError('ANTHROPIC_API_KEY is missing')
+    schema = {
+        'type': 'object',
+        'properties': {
+            'changed': {'type': 'boolean'},
+            'before_quote': {'type': 'string'},
+            'after_quote': {'type': 'string'},
+            'summary': {'type': 'string'},
+        },
+        'required': ['changed', 'before_quote', 'after_quote', 'summary'],
+        'additionalProperties': False,
+    }
+    result = await request(
+        'POST', 'https://api.anthropic.com/v1/messages',
+        headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
+        payload={
+            'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+            'max_tokens': 350,
+            'system': 'Compare two captures of the same pricing page. Report a price change only when both prices are explicitly present. Quotes must be exact substrings of the supplied captures. If uncertain, changed is false and all text fields are empty. Do not invent dates or prices.',
+            'messages': [{'role': 'user', 'content': 'BEFORE CAPTURE:\n' + str(before_text)[:12000] + '\n\nAFTER CAPTURE:\n' + str(after_text)[:12000]}],
+            'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
+        },
+    )
+    try:
+        text = next(block['text'] for block in result['content'] if block['type'] == 'text')
+        analysis = json.loads(text)
+    except (KeyError, StopIteration, ValueError, TypeError) as exc:
+        raise ProviderError('Anthropic returned an invalid price analysis') from exc
+    if not analysis['changed']:
+        return None
+    if not analysis['before_quote'] or not analysis['after_quote'] or analysis['before_quote'] not in before_text or analysis['after_quote'] not in after_text:
+        raise ProviderError('Anthropic price analysis was not grounded in both captures')
+    return analysis

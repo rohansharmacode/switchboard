@@ -185,13 +185,12 @@ async def run(campaign_id):
         after_text = current.get('content') or current.get('text') if isinstance(current, dict) else None
         triggers = []
         if before_text and after_text and before_at and before_text != after_text:
-            import re
-            old_prices = re.findall(r'[$€£]\s*\d+(?:[.,]\d+)?', str(before_text))
-            new_prices = re.findall(r'[$€£]\s*\d+(?:[.,]\d+)?', str(after_text))
-            if old_prices and new_prices and old_prices != new_prices:
-                trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': f'{old_prices[0]} → {new_prices[0]}', 'effective_date': None, 'before_quote': old_prices[0], 'after_quote': new_prices[0], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('url'), 'after_snapshot_url': pricing_url}
+            analysis = await providers.analyze_price_change(before_text, after_text)
+            emit(campaign_id, 'triggers', 'llm_step', 'Compared historical and current prices', 'llm')
+            if analysis:
+                trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': analysis['summary'][:160], 'effective_date': None, 'before_quote': analysis['before_quote'], 'after_quote': analysis['after_quote'], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('url'), 'after_snapshot_url': pricing_url}
                 triggers.append(trigger)
-                emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'keenable', event_type='trigger')
+                emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'llm', event_type='trigger')
         changes = await providers.builtwith_changes(competitor_domain)
         emit(campaign_id, 'triggers', 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith')
         emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
@@ -270,6 +269,8 @@ async def estimate(body: CampaignInput):
 @app.post('/api/campaigns', status_code=201)
 async def create_campaign(body: CampaignInput):
     missing = [key for key in ('KEENABLE_API_KEY', 'BUILTWITH_API_KEY') if not os.getenv(key)]
+    if not (os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')):
+        missing.append('ANTHROPIC_API_KEY')
     if missing:
         raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Missing provider configuration: ' + ', '.join(missing)})
     with store.db() as c:
