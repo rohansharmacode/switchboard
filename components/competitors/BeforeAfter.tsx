@@ -1,6 +1,7 @@
 import { ArrowRight, ExternalLink } from "lucide-react";
 import type { Trigger } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
+import { copy } from "@/lib/copy";
 import { formatDate, TRIGGER_LABEL } from "./format";
 
 function Side({
@@ -22,7 +23,7 @@ function Side({
       <blockquote className="flex-1 text-lead leading-snug">&ldquo;{quote}&rdquo;</blockquote>
       <figcaption className="flex flex-wrap items-baseline justify-between gap-3 border-t border-rule-soft pt-3">
         <span className="flex items-baseline gap-2">
-          <span className="label">Captured</span>
+          <span className="label">{copy.competitors.captured}</span>
           <time dateTime={acquiredAt} className="font-serif text-lead">
             {formatDate(acquiredAt)}
           </time>
@@ -33,7 +34,7 @@ function Side({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-small text-accent underline-offset-4 hover:underline"
         >
-          View snapshot
+          {copy.competitors.viewSnapshot}
           <ExternalLink className="size-4" />
         </a>
       </figcaption>
@@ -53,19 +54,19 @@ export function BeforeAfter({ trigger }: { trigger: Trigger }) {
           rel="noopener noreferrer"
           className="ml-auto inline-flex items-center gap-1.5 text-small text-accent underline-offset-4 hover:underline"
         >
-          Source page
+          {copy.competitors.sourcePage}
           <ExternalLink className="size-4" />
         </a>
       </div>
       <div className="relative grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-rule-soft">
         <Side
-          label="Before"
+          label={copy.competitors.before}
           quote={trigger.before_quote}
           acquiredAt={trigger.before_acquired_at}
           href={trigger.before_snapshot_url ?? trigger.source_url}
         />
         <Side
-          label="After"
+          label={copy.competitors.after}
           quote={trigger.after_quote}
           acquiredAt={trigger.after_acquired_at}
           href={trigger.after_snapshot_url ?? trigger.source_url}

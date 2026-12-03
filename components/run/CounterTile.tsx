@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Activity, Bot, CreditCard, Layers, Search, type LucideIcon } from "lucide-react";
 import type { Counters, Source } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
+import { copy } from "@/lib/copy";
 import { SOURCE_BG, SOURCE_LABEL, SOURCE_TEXT } from "./source";
 
 const nf = new Intl.NumberFormat("en-US");
@@ -81,14 +82,14 @@ export function CounterTile({ label, value, source, from, className }: CounterTi
 export function RunCounters({ counters, from }: { counters: Counters; from?: Counters }) {
   return (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-      <CounterTile label="Searches" source="keenable" value={counters.keenable_calls} from={from?.keenable_calls} />
+      <CounterTile label={copy.run.tiles.searches} source="keenable" value={counters.keenable_calls} from={from?.keenable_calls} />
       <CounterTile
-        label="Tech lookups"
+        label={copy.run.tiles.techLookups}
         source="builtwith"
         value={counters.builtwith_lookups}
         from={from?.builtwith_lookups}
       />
-      <CounterTile label="Credits spent" source="creem" value={counters.credits_spent} from={from?.credits_spent} />
+      <CounterTile label={copy.run.tiles.creditsSpent} source="creem" value={counters.credits_spent} from={from?.credits_spent} />
     </div>
   );
 }

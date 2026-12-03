@@ -16,15 +16,7 @@ import { ErrorState } from "@/components/states/ErrorState";
 import { SkeletonTimeline } from "@/components/states/Skeletons";
 import { ReplayBadge } from "@/components/shell/ReplayBadge";
 
-// TODO(lead): move into lib/copy.ts under competitors at merge.
-const text = {
-  title: "What your competitors changed",
-  subtitle: "Each trigger shows the saved page before and after the change, with the dates we captured them.",
-  cta: "Find their unhappy customers",
-  emptyTitle: "No competitors found yet",
-  emptyBody: "Start a run and Switchboard will look for competitors and their recent changes.",
-  emptyAction: "Start a run",
-} as const;
+const text = copy.competitors.page;
 
 /** Put the most recent price increase first so CompetitorCard pre-selects it. Falls back to the newest trigger. */
 function preselect(c: Competitor): Competitor {
@@ -55,7 +47,7 @@ function Competitors({ params }: { params: Promise<{ id: string }> }) {
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-4">
-          <h1 className="font-serif text-hero leading-none">{text.title}</h1>
+          <h1 className="text-hero font-semibold tracking-tight">{text.title}</h1>
           {campaign.data?.replay && <ReplayBadge />}
         </div>
         <p className="max-w-[64ch] text-lead text-ink-2">{text.subtitle}</p>

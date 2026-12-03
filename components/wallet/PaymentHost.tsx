@@ -18,7 +18,7 @@ export function PaymentHost() {
 type PaymentState = ReturnType<typeof usePayment>;
 
 function HostDialog({ state, payment }: { state: PaymentState; payment: PaymentRequired }) {
-  const { start } = useCheckout();
+  const { start, failed } = useCheckout();
   const [opened, setOpened] = useState(false);
   const lastPack = useRef<string | undefined>(undefined);
   const { open, cancel } = state;
@@ -45,6 +45,7 @@ function HostDialog({ state, payment }: { state: PaymentState; payment: PaymentR
           if (!next) cancel();
         }}
         waiting={waiting}
+        failed={failed}
         onTopUp={(pack) => {
           lastPack.current = pack?.id;
           setOpened(true);

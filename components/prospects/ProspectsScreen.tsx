@@ -41,7 +41,7 @@ export function ProspectsScreen({ params }: { params: Promise<{ id: string }> })
           body={copy.prospects.empty.body}
           action={
             <Button asChild variant="primary">
-              <Link href={`/c/${id}/run`}>{copy.prospects.empty.action}</Link>
+              <Link href={`/c/${id}`}>{copy.prospects.empty.action}</Link>
             </Button>
           }
         />

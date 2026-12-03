@@ -2,6 +2,7 @@ import type { RunEvent, Stage } from "@/lib/api/types";
 import { EmptyState } from "@/components/states/EmptyState";
 import { StageGroup } from "./StageGroup";
 import { STAGE_ORDER } from "./source";
+import { copy } from "@/lib/copy";
 
 type RunLogProps = {
   events: RunEvent[];
@@ -11,7 +12,7 @@ type RunLogProps = {
 
 export function RunLog({ events, running = false }: RunLogProps) {
   if (events.length === 0) {
-    return <EmptyState title="Waiting for the first step" body="Steps appear here as the run reports them." />;
+    return <EmptyState title={copy.run.logEmptyTitle} body={copy.run.logEmptyBody} />;
   }
 
   const byStage = new Map<Stage, RunEvent[]>();
