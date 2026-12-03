@@ -8,12 +8,14 @@ function Side({
   quote,
   acquiredAt,
   href,
+  snapshotAvailable,
   changed,
 }: {
   label: string;
   quote: string | null;
   acquiredAt: string | null;
   href: string;
+  snapshotAvailable: boolean;
   changed?: boolean;
 }) {
   return (
@@ -33,7 +35,7 @@ function Side({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-small text-accent underline-offset-4 hover:underline"
         >
-          View snapshot
+          {snapshotAvailable ? "View snapshot" : "Source page"}
           <ExternalLink className="size-4" />
         </a>
       </figcaption>
@@ -63,12 +65,14 @@ export function BeforeAfter({ trigger }: { trigger: Trigger }) {
           quote={trigger.before_quote}
           acquiredAt={trigger.before_acquired_at}
           href={trigger.before_snapshot_url ?? trigger.source_url}
+          snapshotAvailable={Boolean(trigger.before_snapshot_url)}
         />
         <Side
           label="After"
           quote={trigger.after_quote}
           acquiredAt={trigger.after_acquired_at}
           href={trigger.after_snapshot_url ?? trigger.source_url}
+          snapshotAvailable={Boolean(trigger.after_snapshot_url)}
           changed
         />
         <span

@@ -89,6 +89,7 @@ class ApiTests(unittest.TestCase):
         competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
         self.assertEqual({t['type'] for t in competitor['triggers']}, {'price_change', 'tech_removed'})
         self.assertIsNone(competitor['triggers'][1]['before_quote'])
+        self.assertIsNone(competitor['triggers'][0]['before_snapshot_url'])
         with store.db() as c:
             self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
             self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
