@@ -18,7 +18,11 @@ Locally, the FastAPI process runs campaigns and stores stream events in SQLite. 
 
 On Vercel, campaign runs use the `switchboard-campaigns` queue and the subscriber in `worker.py`. The subscriber claims a database lease before processing a campaign; retries cannot run the same campaign concurrently. Stream events live in PostgreSQL, and SSE polls that store across function instances. A paused run returns control to the queue and is rescheduled after a credit top-up. Supabase's Vercel Marketplace integration supplies `POSTGRES_URL`; use its transaction pooler connection string. The backend disables prepared statements for that mode.
 
-## Public backend deployment
+## Vercel deployment
+
+Use the [Vercel deployment guide](../docs/VERCEL_DEPLOY.md) for the combined Next.js and FastAPI project, Supabase database, and main-branch deployment workflow. The current public Vercel page remains in mock mode until that configuration is deployed.
+
+## Alternative container deployment
 
 A container build is available at the repository root:
 
@@ -27,4 +31,4 @@ docker build -f Dockerfile.backend -t switchboard-backend .
 docker run -p 8000:8000 -v switchboard-data:/data --env-file backend/.env -e SWITCHBOARD_DB=/data/switchboard.sqlite3 -e FRONTEND_SUCCESS_URL=https://switchboard-five-iota.vercel.app/wallet switchboard-backend
 ```
 
-Use a host with a persistent `/data` volume and one process. Set `FRONTEND_ORIGINS` to the exact Vercel origin. After deployment, set `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=https://<public-backend-host>` in the Vercel frontend project and redeploy it. The current public Vercel page still renders “Mock API”; CORS alone does not connect it to the local backend.
+Use a host with a persistent `/data` volume and one process. Set `FRONTEND_ORIGINS` to the exact Vercel origin. For a separate backend host, set `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=https://<public-backend-host>` in the Vercel frontend project and redeploy it.

@@ -220,6 +220,7 @@ Creating checkouts: pass `metadata` and `request_id` too, but rely on the `Check
 - [x] SSE replay after `Last-Event-ID` verified on a completed live run
 - [ ] SSE survives 5+ minutes on the production host (no cut-off)
 - [x] Local backend accepts the Vercel production origin for JSON, preflight, and SSE
+- [x] Vercel Services routes the frontend and backend on one local origin; Supabase-compatible PostgreSQL storage and queue worker are implemented
 - [ ] Deployed frontend uses live API mode and reaches a public backend (current Vercel page shows “Mock API”)
 - [ ] CORS works from preview URLs
 

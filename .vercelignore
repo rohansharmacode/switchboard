@@ -1,0 +1,12 @@
+backend/.env
+backend/*.sqlite3*
+.env
+.env.*
+.venv
+.next
+node_modules
+backend/__pycache__
+backend/tests
+backend/build
+backend/*.egg-info
+**/*.pyc

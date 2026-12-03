@@ -47,3 +47,5 @@ next-env.d.ts
 __pycache__/
 *.pyc
 backend/*.sqlite3*
+backend/build/
+*.egg-info/
