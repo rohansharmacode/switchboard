@@ -37,7 +37,7 @@ export function CampaignHeader({ campaign }: { campaign: Campaign }) {
         <h1 className="truncate text-title font-semibold">{campaign.product_name}</h1>
         <span
           className={cn(
-            "inline-flex h-7 items-center gap-2 rounded-full border bg-paper px-2.5 text-label font-medium",
+            "inline-flex h-7 items-center gap-2 rounded-box border bg-panel px-2.5 text-label font-medium",
             PILL[campaign.status],
           )}
         >

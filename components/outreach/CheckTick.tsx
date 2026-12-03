@@ -18,7 +18,7 @@ export function ComplianceChecklist({ checks }: { checks: Draft["checks"] }) {
             <span
               aria-hidden
               className={cn(
-                "grid size-6 shrink-0 place-items-center rounded-full",
+                "grid size-6 shrink-0 place-items-center rounded-box",
                 ok ? "bg-good-bg text-good" : "bg-bad-bg text-bad",
               )}
             >
@@ -44,7 +44,7 @@ export function CheckSummary({ checks }: { checks: Draft["checks"] }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       {CHECK_KEYS.map((k) => (
-        <span key={k} aria-hidden className={cn("size-1.5 rounded-full", checks[k] ? "bg-good" : "bg-bad")} />
+        <span key={k} aria-hidden className={cn("size-1.5 rounded-box", checks[k] ? "bg-good" : "bg-bad")} />
       ))}
       <span className={cn("num font-mono text-label", all ? "text-ink-3" : "text-bad")}>
         {copy.outreach.checksPassed(passed, CHECK_KEYS.length)}

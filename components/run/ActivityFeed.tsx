@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { RunEvent } from "@/lib/api/types";
 import { ChartPanel, nf } from "@/components/charts";
 
@@ -10,6 +11,9 @@ import { isPaymentEvent } from "@/lib/api/queries";
 import { copy } from "@/lib/copy";
 import { SourceTag } from "./SourceTag";
 import { STAGE_LABEL } from "./source";
+
+/** The feed keeps the newest rows only, so it stays fast on long runs. */
+const CAP = 50;
 
 const timeFmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" });
 
@@ -28,7 +32,7 @@ function Delta({ value }: { value: number }) {
 export function ActivityFeed({ events, running }: { events: RunEvent[]; running: boolean }) {
   const r = copy.run;
   const c = r.columns;
-  const rows = [...events].reverse();
+  const rows = events.slice(-CAP).reverse();
   return (
     <ChartPanel
       title={r.feedTitle}
@@ -49,13 +53,19 @@ export function ActivityFeed({ events, running }: { events: RunEvent[]; running:
             <span className="mono-label">{c.step}</span>
             <span className="mono-label text-right">{c.credits}</span>
           </div>
+          <MotionConfig reducedMotion="user">
           <ol className="max-h-[520px] overflow-y-auto" aria-label={r.feedTitle}>
+            <AnimatePresence initial={false}>
             {rows.map((e) => {
               const refund = e.credits_delta > 0;
               const pay = isPaymentEvent(e);
               return (
-                <li
+                <motion.li
                   key={e.id}
+                  layout="position"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                   className={cn(
                     GRID,
                     "relative h-10 border-b border-rule-faint px-5 last:border-b-0 hover:bg-paper-2",
@@ -74,10 +84,12 @@ export function ActivityFeed({ events, running }: { events: RunEvent[]; running:
                   <span className="text-right text-small">
                     <Delta value={e.credits_delta} />
                   </span>
-                </li>
+                </motion.li>
               );
             })}
+            </AnimatePresence>
           </ol>
+          </MotionConfig>
         </div>
       </div>
     </ChartPanel>
