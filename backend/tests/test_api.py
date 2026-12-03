@@ -413,6 +413,14 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='refund:run:cmp_fail'").fetchone()[0], 1)
             self.assertEqual(store.counters(c, 'cmp_fail')['credits_spent'], 20)
             self.assertEqual(store.counters(c, 'cmp_fail')['credits_refunded'], 20)
+            final = [json.loads(r[0]) for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_fail' ORDER BY seq")]
+        # The frontend closes the stream on the first stage=done event, so it must be the error itself.
+        terminal = [e for e in final if e['stage'] == 'done']
+        self.assertEqual([e['step'] for e in terminal], ['error'])
+        self.assertEqual(terminal[0]['credits_delta'], 20)
+        self.assertEqual(terminal[0]['counters']['credits_refunded'], 20)
+        with self.client.stream('GET', '/api/campaigns/cmp_fail/events') as response:
+            self.assertIn('event: error', ''.join(response.iter_text()))
 
     def test_resume_reuses_persisted_trigger_ids(self):
         from datetime import datetime, timezone

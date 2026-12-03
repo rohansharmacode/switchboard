@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import uuid
@@ -32,6 +33,7 @@ def max_leads():
     return max(1, int(os.getenv('MAX_LEADS', '10')))
 PRICES = [{'action': 'run', 'label': 'Campaign run', 'credits': RUN_CREDITS}, {'action': 'lead', 'label': 'Lead qualification', 'credits': LEAD_CREDITS}]
 RUNS = {}
+log = logging.getLogger('switchboard')
 SUBSCRIBERS: dict[str, set[asyncio.Event]] = {}
 
 class RunPaused(Exception):
@@ -109,9 +111,14 @@ async def payment(required, campaign_id=None):
     url = await checkout(PACKS[0]['credits'], campaign_id=campaign_id)
     return {'error': 'payment_required', 'balance': current, 'required': required, 'checkout_url': url, 'packs': PACKS}
 
-def emit(campaign_id, stage, step, message, source='system', delta=0, payment_data=None, event_type=None):
+def emit(campaign_id, stage, step, message, source='system', delta=0, payment_data=None, event_type=None, status=None, apply=None):
+    """Persist one run event; `apply` and the status change commit in the same transaction."""
     event = event_type or ('counters' if step == 'counters' else 'step')
     with store.db() as c:
+        if apply:
+            apply(c)
+        if status:
+            c.execute('UPDATE campaigns SET status=? WHERE id=?', (status, campaign_id))
         counts = store.counters(c, campaign_id)
         if step in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search'):
             counts['keenable_calls'] += 1
@@ -233,7 +240,7 @@ async def run(campaign_id):
     try:
         with store.db() as c:
             campaign = require_campaign(c, campaign_id)
-            if c.execute("SELECT 1 FROM stream_events WHERE campaign_id=? AND event='done'", (campaign_id,)).fetchone():
+            if campaign['status'] in ('done', 'failed'):
                 return
             product_url = campaign['product_url']
         with store.db() as c:
@@ -427,22 +434,20 @@ async def run(campaign_id):
                 await charge_with(campaign_id, LEAD_CREDITS, f'charge:{prospect_id}', record_lead)
                 emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if qualified else f'Refunded {domain}', 'builtwith', 0 if not qualified else -LEAD_CREDITS, event_type='prospect')
                 emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
-        with store.db() as c:
-            c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))
-        emit(campaign_id, 'done', 'done', 'Campaign complete', event_type='done')
+        emit(campaign_id, 'done', 'done', 'Campaign complete', event_type='done', status='done')
     except RunPaused:
         return
     except asyncio.CancelledError:
         raise
     except Exception as exc:
+        log.exception('Campaign %s failed', campaign_id)
         with store.db() as c:
-            charged = c.execute('SELECT 1 FROM ledger WHERE idempotency_key=?', (f'charge:run:{campaign_id}',)).fetchone()
+            charged = c.execute('SELECT 1 FROM ledger WHERE idempotency_key=?', (f'charge:run:{campaign_id}',)).fetchone() is not None
+        def refund(c):
             if charged:
                 store.ledger(c, 'refund', RUN_CREDITS, f'refund:run:{campaign_id}', campaign_id, action='run_refund')
-            c.execute("UPDATE campaigns SET status='failed' WHERE id=?", (campaign_id,))
-        if charged:
-            emit(campaign_id, 'done', 'counters', 'Failed run credits refunded', 'system', RUN_CREDITS)
-        emit(campaign_id, 'done', 'error', str(exc), event_type='error')
+        message = str(exc) if isinstance(exc, providers.ProviderError) else 'Campaign failed unexpectedly'
+        emit(campaign_id, 'done', 'error', message + ('; run credits refunded' if charged else ''), delta=RUN_CREDITS if charged else 0, event_type='error', status='failed', apply=refund)
 
 @app.post('/api/campaigns/estimate')
 async def estimate(body: CampaignInput):
@@ -503,8 +508,9 @@ async def events(campaign_id: str, request: Request, last_event_id: str | None =
                     return
                 wake.clear()
                 with store.db() as c:
-                    rows = c.execute('SELECT seq,event,data FROM stream_events WHERE campaign_id=? AND seq>? ORDER BY seq', (campaign_id, seq)).fetchall()
+                    # Status first: terminal events commit with the status, so they are in the rows read next.
                     status = require_campaign(c, campaign_id)['status']
+                    rows = c.execute('SELECT seq,event,data FROM stream_events WHERE campaign_id=? AND seq>? ORDER BY seq', (campaign_id, seq)).fetchall()
                 for row in rows:
                     seq = row['seq']
                     yield f"id: {seq}\nevent: {row['event']}\ndata: {row['data']}\n\n"
