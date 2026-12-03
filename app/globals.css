@@ -1,52 +1,80 @@
 @import "tailwindcss";
 
 /*
-  Switchboard design tokens. The style follows the Dub design system
-  reference on Refero: a near-white canvas, 1px #e5e5e5 hairline borders
-  instead of elevation, one electric blue accent, a deep sapphire primary
-  button, 12px cards, 8px buttons, 6px inputs and 9999px pills.
-  Projector first: base 18px, numbers 48px or more, WCAG AA on white.
-  Token names stay the same so existing screens follow the new values.
+  Switchboard design tokens, v2.
+  Base: the Dub system (docs/STYLE_REFERENCE_DUB.md). Near-white canvas,
+  1px hairlines instead of elevation, one electric blue accent.
+  v2 pushes it toward a developer-tool feel: Geist and Geist Mono, mono
+  labels for structure, tabular numbers everywhere, a 4/8 px grid, dot and
+  line grids behind hero areas, live status dots and shimmer skeletons.
+  Projector first: 18px root, AA contrast on white and on the canvas.
+  Token names from v1 are kept so every screen follows the new values.
 */
 
 :root {
-  /* Surfaces. paper is the card and panel white; paper-2 is Paper Mist. */
-  --paper: #ffffff;
-  --paper-2: #f5f5f5;
-  --paper-3: #fafafa;
-  --page: #f5f5f5;
+  /* Surfaces */
+  --page: #fafafa; /* canvas behind panels */
+  --paper: #ffffff; /* panels and cards */
+  --paper-2: #f5f5f5; /* hover fill, inset wells */
+  --paper-3: #fafafa; /* table heads, nested cards */
 
-  /* Ink on white. ink-2 is Steel (7.8:1), ink-3 is Fog (4.7:1). */
+  /* Ink. ink-2 7.8:1, ink-3 4.7:1 on white (4.5:1 on the canvas). */
   --ink: #171717;
   --ink-2: #525252;
   --ink-3: #737373;
-  --rule: #d4d4d4;
-  --rule-soft: #e5e5e5;
+  --rule: #d4d4d4; /* inputs, strong dividers */
+  --rule-soft: #e5e5e5; /* every panel edge */
+  --rule-faint: #f0f0f0; /* row dividers inside a panel */
 
-  /* One accent. accent is Electric Blue for text, lines and focus (5.2:1).
-     accent-fill is Deep Sapphire, the one primary action per surface. */
+  /* One accent. accent for text, lines and focus (5.2:1).
+     accent-fill is the one primary action per surface. */
   --accent: #2563eb;
   --accent-fill: #1e40af;
   --accent-fill-hover: #1e3a8a;
   --accent-ink: #ffffff;
+  --accent-soft: #eff6ff; /* active row, selected chip */
+  --accent-line: #bfdbfe; /* active borders, rail track fill edge */
 
-  /* One colour per source, mapped to the accent pills: blue, violet,
-     orange, green and grey. Orange and green use the darker step so text
-     stays above 4.5:1 on white. */
+  /* One colour per source. Text colours pass 4.5:1 on white; bg is the pill tint. */
   --src-keenable: #2563eb;
+  --src-keenable-bg: #eff6ff;
   --src-builtwith: #7c3aed;
+  --src-builtwith-bg: #f5f3ff;
   --src-creem: #c2410c;
+  --src-creem-bg: #fff7ed;
   --src-llm: #15803d;
+  --src-llm-bg: #f0fdf4;
   --src-system: #525252;
+  --src-system-bg: #f5f5f5;
 
   /* Semantic, AA on white */
   --good: #15803d;
+  --good-bg: #f0fdf4;
   --bad: #dc2626;
+  --bad-bg: #fef2f2;
   --warn: #b45309;
   --warn-bg: #fef3c7;
+
+  /* Backgrounds for hero areas */
+  --grid-dot: #d4d4d4;
+  --grid-line: rgb(0 0 0 / 0.045);
+
+  /* Only floating layers (palette, tooltip, toast, menus) get a shadow. */
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.18);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+
+  /* Layout */
+  --sidenav-w: 248px;
+  --header-h: 64px;
+  --content-max: 1360px;
 }
 
 @theme inline {
+  --color-page: var(--page);
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
   --color-paper-3: var(--paper-3);
@@ -55,17 +83,27 @@
   --color-ink-3: var(--ink-3);
   --color-rule: var(--rule);
   --color-rule-soft: var(--rule-soft);
+  --color-rule-faint: var(--rule-faint);
   --color-accent: var(--accent);
   --color-accent-fill: var(--accent-fill);
   --color-accent-fill-hover: var(--accent-fill-hover);
   --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
   --color-keenable: var(--src-keenable);
+  --color-keenable-bg: var(--src-keenable-bg);
   --color-builtwith: var(--src-builtwith);
+  --color-builtwith-bg: var(--src-builtwith-bg);
   --color-creem: var(--src-creem);
+  --color-creem-bg: var(--src-creem-bg);
   --color-llm: var(--src-llm);
+  --color-llm-bg: var(--src-llm-bg);
   --color-system: var(--src-system);
+  --color-system-bg: var(--src-system-bg);
   --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
   --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
 
@@ -75,43 +113,52 @@
   --color-border: var(--rule-soft);
   --color-ring: var(--accent);
 
-  /* Satoshi is the reference display face. It could not be fetched at build
-     time, so display uses the documented substitute: Inter 500 at -0.02em. */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Geist: drawn for developer tools, tight and technical, with a matching
+     mono so ids, credits and timestamps sit on the same metrics. */
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
-  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Kept for older call sites: trigger dates now use the mono face. */
+  --font-serif: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 
-  /* Radii from the reference vocabulary only: 16, 12, 8, 6, 9999 */
+  /* Radii from the reference vocabulary: 16, 12, 8, 6, 9999 */
   --radius-large: 16px;
   --radius-card: 12px;
   --radius-panel: 12px;
   --radius-box: 8px;
-  --radius-input: 6px;
+  --radius-input: 8px;
+  --radius-chip: 6px;
 
-  /* Type scale on an 18px root, readable from 3 m */
-  --text-label: 0.8125rem;
+  /* Type scale on an 18px root. Projector readable from 3 m. */
+  --text-micro: 0.6875rem; /* 12.4px, mono labels only */
+  --text-micro--line-height: 1.3;
+  --text-micro--letter-spacing: 0.06em;
+  --text-label: 0.75rem; /* 13.5px */
   --text-label--line-height: 1.35;
-  --text-small: 0.875rem;
-  --text-small--line-height: 1.43;
-  --text-body: 1rem;
+  --text-small: 0.8333rem; /* 15px */
+  --text-small--line-height: 1.45;
+  --text-body: 1rem; /* 18px */
   --text-body--line-height: 1.5;
-  --text-lead: 1.125rem;
+  --text-lead: 1.1111rem; /* 20px */
   --text-lead--line-height: 1.4;
-  --text-title: 1.75rem;
+  --text-title: 1.6667rem; /* 30px */
   --text-title--line-height: 1.15;
-  --text-title--letter-spacing: -0.02em;
-  --text-stat: 2.75rem;
+  --text-title--letter-spacing: -0.025em;
+  --text-stat: 2.6667rem; /* 48px */
   --text-stat--line-height: 1;
-  --text-stat--letter-spacing: -0.02em;
-  --text-hero: 3rem;
-  --text-hero--line-height: 1.04;
-  --text-hero--letter-spacing: -0.02em;
+  --text-stat--letter-spacing: -0.035em;
+  --text-hero: 3.5556rem; /* 64px */
+  --text-hero--line-height: 1.02;
+  --text-hero--letter-spacing: -0.045em;
+
+  --animate-shimmer: sb-shimmer 1.6s linear infinite;
+  --animate-ping-soft: sb-ping 1.8s var(--ease-out) infinite;
 }
 
 html {
   font-size: 18px;
   background: var(--page);
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
@@ -119,6 +166,9 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   line-height: 1.5;
+  /* Tabular numbers everywhere, so columns of credits line up. */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "ss01" 1;
 }
 
 @layer base {
@@ -127,41 +177,47 @@ body {
   ::after {
     border-color: var(--rule-soft);
   }
+  ::selection {
+    background: var(--accent-line);
+    color: var(--ink);
+  }
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* In the base layer so utilities such as focus-visible:outline-none can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
-/* Dashboard card: white, 1px hairline, 12px radius, no shadow. */
+/* Panel: white, 1px hairline, 12px radius, no shadow. */
 @utility glass {
   background: var(--paper);
   border: 1px solid var(--rule-soft);
   border-radius: var(--radius-card);
 }
 
-/* Same card for dialogs and drawers that sit over content. */
+/* Floating layer over content: dialogs, drawers, palette. */
 @utility glass-solid {
   background: var(--paper);
   border: 1px solid var(--rule-soft);
   border-radius: var(--radius-large);
+  box-shadow: var(--shadow-pop);
 }
 
-/* Muted alt card nested inside a white card. */
+/* Muted card nested inside a panel. */
 @utility glass-inner {
   background: var(--paper-3);
   border: 1px solid var(--rule-soft);
   border-radius: var(--radius-card);
 }
 
-/* Plain hairline divider. */
 @utility divider-fade {
   height: 1px;
   background: var(--rule-soft);
 }
 
-/* Outlined icon tile, 8px radius. */
 @utility icon-box {
   display: grid;
   place-items: center;
@@ -171,8 +227,28 @@ body {
   background: var(--paper);
 }
 
+/* Dot grid for hero areas. 24px pitch on the 8px grid. */
+@utility bg-dot-grid {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -12px -12px;
+}
+
+/* Line grid for hero areas. 32px pitch. */
+@utility bg-line-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Fades a grid out toward the bottom edge. */
+@utility mask-fade-b {
+  mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+}
+
 @layer components {
-  /* Small label in Steel, Inter 500, sentence case */
+  /* Small label in Steel, sentence case */
   .label {
     font-family: var(--font-sans);
     font-size: var(--text-label);
@@ -181,10 +257,68 @@ body {
     line-height: 1.35;
     color: var(--ink-2);
   }
+
+  /* Structural label: section heads, column heads, rail steps.
+     Sans and sentence case. Mono is kept for machine data: ids, credits, times, URLs. */
+  .mono-label {
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.3;
+    color: var(--ink-3);
+  }
+
+  /* Keyboard hint chip */
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.3rem;
+    border: 1px solid var(--rule-soft);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--paper);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    font-weight: 500;
+    line-height: 1;
+    color: var(--ink-2);
+  }
+
+  /* Shimmer fill for skeletons */
+  .shimmer {
+    background: linear-gradient(90deg, var(--paper-2) 0%, #ececec 40%, var(--paper-2) 80%);
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
 }
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes sb-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes sb-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
 }
 
 @keyframes sb-blink {
@@ -204,5 +338,13 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .shimmer {
+    animation: none;
+    background: var(--paper-2);
+  }
+  .animate-ping-soft {
+    animation: none;
+    opacity: 0;
   }
 }

@@ -1,5 +1,11 @@
+"use client";
+
+import { motion } from "motion/react";
 import type { RunEvent, Stage } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
+import { StatusDot } from "@/components/ui/status-dot";
+import { isPaymentEvent } from "@/lib/api/queries";
+import { copy } from "@/lib/copy";
 import { SourceTag } from "./SourceTag";
 import { STAGE_LABEL, STAGE_ORDER } from "./source";
 
@@ -10,10 +16,13 @@ const timeFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+/** Shared grid so the head, stage rows and step rows line up. */
+export const LOG_GRID = "grid grid-cols-[5.5rem_7.5rem_1fr_4rem] items-center gap-4";
+
 function Delta({ value }: { value: number }) {
-  if (value === 0) return <span className="num text-ink-3">0</span>;
+  if (value === 0) return <span className="num font-mono text-ink-3">0</span>;
   return (
-    <span className={cn("num font-semibold", value < 0 ? "text-ink" : "text-good")}>
+    <span className={cn("num font-mono font-semibold", value < 0 ? "text-ink" : "text-good")}>
       {value > 0 ? `+${value}` : `${value}`}
     </span>
   );
@@ -31,38 +40,53 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
 
   return (
     <section className="border-b border-rule-soft last:border-b-0">
-      <header className="flex items-center gap-4 px-5 pt-5 pb-3">
-        <span className="icon-box num size-9 text-small font-medium text-ink-2">{String(index).padStart(2, "0")}</span>
-        <h3 className="text-lead font-semibold">{STAGE_LABEL[stage]}</h3>
+      <header className="flex h-10 items-center gap-3 border-b border-rule-faint bg-paper-3/60 px-5">
+        <span className="num font-mono text-micro text-ink-3">{String(index).padStart(2, "0")}</span>
+        <h3 className="text-small font-semibold">{STAGE_LABEL[stage]}</h3>
         {active && (
-          <span className="label inline-flex items-center gap-2 rounded-full bg-[#dbeafe] px-2.5 py-0.5 text-accent">
-            <span aria-hidden className="sb-blink size-2 rounded-full bg-accent" />
-            Running
+          <span className="inline-flex h-6 items-center gap-2 rounded-chip bg-accent-soft px-2 font-mono text-micro tracking-[0.06em] text-accent uppercase">
+            <StatusDot tone="live" pulse />
+            {copy.run.running}
           </span>
         )}
-        <span className="label ml-auto">
-          {events.length} {events.length === 1 ? "step" : "steps"}
-        </span>
-        <span className="label w-28 text-right">
-          <Delta value={credits} /> cr
+        <span className="mono-label ml-auto">{copy.run.stepCount(events.length)}</span>
+        <span className="w-16 text-right text-small">
+          <Delta value={credits} />
         </span>
       </header>
-      <ol className="pb-2">
-        {events.map((e) => (
-          <li
-            key={e.id}
-            className="grid grid-cols-[6rem_8.5rem_1fr_5rem] items-baseline gap-4 border-b border-rule-soft px-5 py-2.5 last:border-b-0"
-          >
-            <time dateTime={e.ts} className="num font-mono text-small text-ink-3">
-              {timeFmt.format(new Date(e.ts))}
-            </time>
-            <SourceTag source={e.source} />
-            <p className="text-body">{e.message}</p>
-            <span className="text-right text-body">
-              <Delta value={e.credits_delta} />
-            </span>
-          </li>
-        ))}
+      <ol>
+        {events.map((e) => {
+          const refund = e.credits_delta > 0;
+          const pay = isPaymentEvent(e);
+          return (
+            <motion.li
+              key={e.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              className={cn(
+                LOG_GRID,
+                "relative min-h-10 border-t border-rule-faint px-5 py-1.5 transition-colors first:border-t-0 hover:bg-paper-3",
+                refund && "bg-good-bg/60",
+                pay && "bg-warn-bg/60",
+              )}
+            >
+              {(refund || pay) && (
+                <span aria-hidden className={cn("absolute inset-y-0 left-0 w-0.5", refund ? "bg-good" : "bg-warn")} />
+              )}
+              <time dateTime={e.ts} className="num font-mono text-label text-ink-3">
+                {timeFmt.format(new Date(e.ts))}
+              </time>
+              <SourceTag source={e.source} />
+              <p className="min-w-0 truncate text-small text-ink" title={e.message}>
+                {e.message}
+              </p>
+              <span className="text-right text-small">
+                <Delta value={e.credits_delta} />
+              </span>
+            </motion.li>
+          );
+        })}
       </ol>
     </section>
   );
