@@ -230,12 +230,14 @@ function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: s
       <button
         type="button"
         onClick={openPalette}
-        className="mt-4 flex h-9 items-center gap-2 rounded-box border border-rule-soft bg-paper px-3 text-left text-small text-ink-3 transition-colors hover:border-rule hover:text-ink-2"
+        className="mt-4 flex h-9 items-center gap-4 rounded-box border border-rule-soft bg-paper pr-3 pl-[calc(--spacing(2.5)-1px)] text-left text-small text-ink-3 transition-colors hover:border-rule hover:text-ink-2"
       >
         <Search aria-hidden className="size-4" />
         <span className="flex-1">{copy.shell.search}</span>
-        <Kbd>⌘</Kbd>
-        <Kbd>K</Kbd>
+        <span className="flex gap-1">
+          <Kbd>⌘</Kbd>
+          <Kbd>K</Kbd>
+        </span>
       </button>
 
       <nav aria-label={n.main} className="mt-6 flex flex-col gap-6">
