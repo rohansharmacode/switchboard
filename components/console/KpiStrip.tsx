@@ -52,14 +52,14 @@ export function KpiTile({ icon: Icon, label, value, sub, viz, tone, tooltip }: T
         )}
       </div>
       <div className="flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="num font-mono text-[2rem] leading-none font-semibold tracking-[-0.03em] text-ink">
-            {value === undefined ? <Skeleton className="h-8 w-16" /> : <Num value={value} />}
-          </span>
-          <span className="truncate text-label text-ink-3">{sub}</span>
-        </div>
+        <span className="num font-mono text-[2rem] leading-none font-semibold tracking-[-0.03em] text-ink">
+          {value === undefined ? <Skeleton className="h-8 w-16" /> : <Num value={value} />}
+        </span>
         <div className="shrink-0">{viz}</div>
       </div>
+      <span className="truncate text-label text-ink-3" title={sub}>
+        {sub}
+      </span>
     </div>
   );
 }

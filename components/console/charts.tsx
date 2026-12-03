@@ -383,7 +383,7 @@ export function Heatmap({
     <div role="table" aria-label={ariaLabel} className="grid gap-1" style={{ gridTemplateColumns: `minmax(5.5rem,auto) repeat(${cols.length}, minmax(0,1fr))` }}>
       <span role="columnheader" />
       {cols.map((c) => (
-        <span key={c.key} role="columnheader" className="truncate pb-1 text-center text-micro text-ink-3">
+        <span key={c.key} role="columnheader" title={c.label} className="truncate pb-1 text-center text-micro text-ink-3">
           {c.label}
         </span>
       ))}

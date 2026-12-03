@@ -70,6 +70,7 @@ export function BalancePanel({
       <Widget title={d.balance.title} tooltip={d.balance.tooltip} count={ledger.length} href="/wallet" className={className}>
         <div className="px-4 pt-3 pb-2">
           <AreaChart
+            height={300}
             ariaLabel={d.balance.aria(ledger.length)}
             xLabels={[d.balance.start, d.balance.now]}
             points={pts.map((p) => ({
@@ -98,6 +99,7 @@ export function BalancePanel({
           <WidgetEmpty text={d.runSpend.empty} />
         ) : (
           <AreaChart
+            height={300}
             ariaLabel={d.runSpend.aria(pts.length)}
             xLabels={[d.runSpend.first, d.runSpend.last]}
             color="var(--viz-2)"
