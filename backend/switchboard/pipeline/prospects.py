@@ -158,5 +158,9 @@ async def _research(campaign, competitor, account, search_task=None):
         campaigns.add_prospect(c, campaign_id, prospect)
 
     await billing.charge(campaign_id, config.lead_credits, f'charge:{prospect_id}', record)
-    events.emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if qualified else f'Refunded {domain}', 'builtwith', -config.lead_credits if qualified else 0, event='prospect')
+    # The ledger writes charge and refund together; the stream shows them as two events,
+    # because the UI counts refunds (and toasts them) from events with a positive credits_delta.
+    events.emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if qualified else f'Not qualified: {domain}', 'builtwith', -config.lead_credits, event='prospect')
+    if not qualified:
+        events.emit(campaign_id, 'prospects', 'refund_unqualified', f'Refunded {config.lead_credits} credits, {account.company} is unqualified', 'system', config.lead_credits)
     events.emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')

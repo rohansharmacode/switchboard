@@ -208,6 +208,10 @@ The backend serves its OpenAPI schema at `GET /api/openapi.json` and interactive
   "pipeline_value_is_estimate": true
 }
 ```
+`credits_spent` in `roi` is net of refunds, and `cost_per_qualified_lead` divides that net figure. Stream `counters.credits_spent` stays gross, with refunds in `counters.credits_refunded`. `llm_calls` and `llm_cost_usd` repeat the run's LLM totals.
+
+An unqualified lead is charged and refunded in one ledger transaction, but the stream shows two events: the `prospect` event with the negative charge, then a `refund_unqualified` step with the positive refund. The UI counts refunds from events with a positive `credits_delta`.
+
 If the backend does not send `roi`, the frontend computes only `credits_spent / qualified` from backend numbers and labels pipeline value "estimate".
 
 ## Open questions for the backend teammate

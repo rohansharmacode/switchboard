@@ -62,6 +62,8 @@ class Roi(BaseModel):
     offers_sent: int
     pipeline_value: Money | None
     pipeline_value_is_estimate: bool
+    llm_calls: int | None = None
+    llm_cost_usd: float | None = None
 
 
 class Campaign(BaseModel):

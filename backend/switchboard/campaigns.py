@@ -3,7 +3,7 @@ import json
 import uuid
 from urllib.parse import urlparse
 
-from . import db, ledger, payments, scheduler
+from . import db, events, ledger, payments, scheduler
 from .config import settings
 from .errors import ApiError, ConfigurationError, NotFound, PaymentRequired
 
@@ -42,11 +42,16 @@ def recent(limit):
 
 
 def _summary(c, row):
-    spent, refunded = ledger.campaign_totals(c, row['id'])
+    counts = events.counters(c, row['id'])
+    # ROI is net of refunds; the stream counters keep credits_spent gross and credits_refunded apart.
+    net = counts['credits_spent'] - counts['credits_refunded']
     qualified = sum(bool(p.get('qualified')) for p in prospects(c, row['id']))
     return {
         'id': row['id'], 'product_name': row['product_name'], 'product_url': row['product_url'], 'status': row['status'], 'created_at': row['created_at'],
-        'roi': {'credits_spent': spent, 'qualified_leads': qualified, 'cost_per_qualified_lead': round((spent - refunded) / qualified, 2) if qualified else None, 'offers_sent': 0, 'pipeline_value': None, 'pipeline_value_is_estimate': True},
+        'roi': {
+            'credits_spent': net, 'qualified_leads': qualified, 'cost_per_qualified_lead': round(net / qualified, 2) if qualified else None,
+            'offers_sent': 0, 'pipeline_value': None, 'pipeline_value_is_estimate': True, 'llm_calls': counts['llm_calls'], 'llm_cost_usd': counts['llm_cost_usd'],
+        },
     }
 
 

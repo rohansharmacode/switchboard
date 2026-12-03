@@ -131,6 +131,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/campaigns/cmp_run/outreach').json(), [])
         self.assertEqual({p['status'] for p in prospects}, {'qualified', 'unqualified'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
+        # The UI counts refunds from events with a positive credits_delta: the stale lead's
+        # charge and refund arrive as two events, and the stage totals add up to the ledger.
+        with db.connect() as c:
+            stream = [json.loads(r[0]) for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_run' ORDER BY seq")]
+        refunds = [e for e in stream if e['credits_delta'] > 0]
+        self.assertEqual([(e['step'], e['credits_delta']) for e in refunds], [('refund_unqualified', 40)])
+        self.assertEqual(sum(-e['credits_delta'] for e in stream if e['credits_delta'] < 0), 100)
+        # ROI is net of refunds (the frontend labels it so); the stream counters stay gross.
+        roi = self.client.get('/api/campaigns/cmp_run').json()['roi']
+        self.assertEqual((roi['credits_spent'], roi['qualified_leads'], roi['cost_per_qualified_lead']), (60, 1, 60.0))
+        self.assertEqual(stream[-1]['counters']['credits_spent'], 100)
+        self.assertEqual(roi['llm_calls'], stream[-1]['counters']['llm_calls'])
         competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
         self.assertEqual({t['type'] for t in competitor['triggers']}, {'price_change', 'tech_removed'})
         self.assertIsNone(competitor['triggers'][1]['before_quote'])
