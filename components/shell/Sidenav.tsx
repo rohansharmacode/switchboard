@@ -95,6 +95,16 @@ function SidenavWithPath() {
   return <SidenavView pathname={pathname} campaignId={routeId ?? lastOpen} />;
 }
 
+/** One look for every row in the sidebar: same height, indent, type and states. */
+const ROW = "group relative flex h-10 w-full min-w-0 items-center gap-3 rounded-box px-2.5 text-body font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+const ROW_IDLE = "text-ink-2 hover:bg-panel-2 hover:text-ink";
+const ROW_ACTIVE = "bg-panel-2 text-ink";
+const ICON = "size-5 shrink-0";
+
+function ActiveBar() {
+  return <span aria-hidden className="absolute top-2 bottom-2 -left-3 w-0.5 rounded-full bg-accent" />;
+}
+
 /** Dropdown under Competitors: every competitor in the open campaign, with its logo. */
 function CompetitorList({ campaignId, pathname }: { campaignId: string; pathname: string }) {
   const { data, isLoading } = useCompetitors(campaignId);
@@ -102,10 +112,10 @@ function CompetitorList({ campaignId, pathname }: { campaignId: string; pathname
   const base = `/c/${campaignId}/competitors`;
   const onTabs = pathname === base;
   const list = data ?? [];
-  if (isLoading) return <p className="py-1 pl-10 text-label text-ink-3">{n.competitorsLoading}</p>;
-  if (list.length === 0) return <p className="py-1 pl-10 text-label text-ink-3">{n.competitorsEmpty}</p>;
+  if (isLoading) return <p className="flex h-10 items-center pl-[42px] text-small text-ink-3">{n.competitorsLoading}</p>;
+  if (list.length === 0) return <p className="flex h-10 items-center pl-[42px] text-small text-ink-3">{n.competitorsEmpty}</p>;
   return (
-    <ul className="ml-5 flex flex-col gap-0.5 border-l border-line py-0.5 pl-2">
+    <ul className="flex flex-col gap-0.5 pl-8">
       {list.map((c, i) => {
         const active = onTabs && (selected ? selected === c.domain : i === 0);
         return (
@@ -113,12 +123,9 @@ function CompetitorList({ campaignId, pathname }: { campaignId: string; pathname
             <Link
               href={`${base}?c=${encodeURIComponent(c.domain)}`}
               aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex h-7 items-center gap-2 rounded-box px-2 text-small transition-colors duration-150",
-                active ? "bg-panel-2 font-semibold text-ink" : "text-ink-2 hover:bg-ink/[0.04] hover:text-ink",
-              )}
+              className={cn(ROW, active ? ROW_ACTIVE : ROW_IDLE)}
             >
-              <CompanyLogo domain={c.domain} name={c.name} size="sm" />
+              <CompanyLogo domain={c.domain} name={c.name} size={24} />
               <span className="truncate">{c.name}</span>
             </Link>
           </li>
@@ -131,19 +138,18 @@ function CompetitorList({ campaignId, pathname }: { campaignId: string; pathname
 function NavRow({ item, pathname, campaignId }: { item: Item; pathname: string; campaignId?: string }) {
   const { label, icon: Icon, href, prefix } = item;
   const to = href(campaignId);
+  // With the dropdown open, the competitor row underneath carries the highlight.
+  const parent = !!item.expand && !!campaignId;
   const active = to !== undefined && (pathname === to || (!!prefix && pathname.startsWith(`${to}/`)));
   const body = (
     <>
-      <Icon aria-hidden className={cn("size-4 shrink-0", active ? "text-accent" : "text-ink-3 group-hover:text-ink-2")} />
-      <span className={cn("truncate text-small", active ? "font-semibold text-ink" : "font-medium text-ink-2 group-hover:text-ink")}>
-        {label}
-      </span>
+      <Icon aria-hidden className={cn(ICON, active ? "text-accent" : "text-ink-3 group-hover:text-ink-2")} />
+      <span className="truncate">{label}</span>
     </>
   );
-  const row = "group relative flex h-8 items-center gap-3 rounded-box px-3 transition-colors duration-150";
   if (!to) {
     return (
-      <span aria-disabled title={n.noCampaign} className={cn(row, "cursor-not-allowed opacity-40")}>
+      <span aria-disabled title={n.noCampaign} className={cn(ROW, "cursor-not-allowed text-ink-2 opacity-40")}>
         {body}
       </span>
     );
@@ -152,9 +158,9 @@ function NavRow({ item, pathname, campaignId }: { item: Item; pathname: string; 
     <Link
       href={to}
       aria-current={active ? "page" : undefined}
-      className={cn(row, "flex-1", active ? "bg-paper shadow-[0_0_0_1px_var(--rule-soft)]" : "hover:bg-ink/[0.04]")}
+      className={cn(ROW, active && !parent ? ROW_ACTIVE : active ? "text-ink hover:bg-panel-2" : ROW_IDLE)}
     >
-      {active && <span aria-hidden className="absolute top-1.5 bottom-1.5 -left-3 w-0.5 rounded-full bg-accent" />}
+      {active && !parent && <ActiveBar />}
       {body}
     </Link>
   );
@@ -178,14 +184,14 @@ function ExpandRow({
   const open = !folded;
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="flex items-center gap-1">
-        {link}
+      <div className="flex items-center gap-0.5">
+        <div className="min-w-0 flex-1">{link}</div>
         <button
           type="button"
           onClick={() => setFolded(open)}
           aria-expanded={open}
           aria-label={open ? n.hideCompetitors(label) : n.showCompetitors(label)}
-          className="flex size-8 shrink-0 items-center justify-center rounded-box text-ink-3 hover:bg-ink/[0.04] hover:text-ink"
+          className="flex size-10 shrink-0 items-center justify-center rounded-box text-ink-3 transition-colors hover:bg-panel-2 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           <ChevronRight aria-hidden className={cn("size-4 transition-transform duration-150", open && "rotate-90")} />
         </button>
@@ -199,21 +205,14 @@ function Recent({ pathname }: { pathname: string }) {
   const recent = useRecent().filter((e) => e.href !== pathname).slice(0, 4);
   return (
     <div className="flex flex-col gap-0.5">
-      <p className="mono-label flex items-center gap-2 px-3 pb-1.5">
-        <History aria-hidden className="size-3" />
-        {n.recent}
-      </p>
+      <p className="mono-label px-2.5 pb-1.5">{n.recent}</p>
       {recent.length === 0 ? (
-        <p className="px-3 text-label text-ink-3">{n.recentEmpty}</p>
+        <p className="px-2.5 text-label text-ink-3">{n.recentEmpty}</p>
       ) : (
         recent.map((e) => (
-          <Link
-            key={e.href}
-            href={e.href}
-            className="flex h-8 items-center gap-2 rounded-box px-3 text-small text-ink-2 hover:bg-ink/[0.04] hover:text-ink"
-          >
+          <Link key={e.href} href={e.href} title={e.campaignId} className={cn(ROW, ROW_IDLE)}>
+            <History aria-hidden className={cn(ICON, "text-ink-3 group-hover:text-ink-2")} />
             <span className="truncate">{e.label}</span>
-            {e.campaignId && <span className="ml-auto truncate font-mono text-micro text-ink-3">{e.campaignId}</span>}
           </Link>
         ))
       )}
@@ -224,7 +223,7 @@ function Recent({ pathname }: { pathname: string }) {
 function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: string | undefined }) {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[var(--sidenav-w)] flex-col overflow-y-auto px-3 pt-4 pb-4 lg:flex">
-      <Link href="/" className="flex h-10 items-center rounded-box px-3">
+      <Link href="/" className="flex h-10 items-center rounded-box px-2.5">
         <Logo />
       </Link>
 
@@ -239,14 +238,11 @@ function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: s
         <Kbd>K</Kbd>
       </button>
 
-      <nav aria-label={n.main} className="mt-5 flex flex-col gap-5">
+      <nav aria-label={n.main} className="mt-6 flex flex-col gap-6">
         {GROUPS.map((g) => (
           <div key={g.label} className="flex flex-col gap-0.5">
-            <p className="mono-label flex items-center justify-between gap-2 px-3 pb-1.5">
+            <p className="mono-label px-2.5 pb-1.5" title={g.campaign ? campaignId : undefined}>
               {g.label}
-              {g.campaign && campaignId && (
-                <span className="truncate font-mono text-micro tracking-normal normal-case text-ink-3">{campaignId}</span>
-              )}
             </p>
             {g.items.map((item) => (
               <NavRow key={item.label} item={item} pathname={pathname} campaignId={campaignId} />
@@ -256,7 +252,7 @@ function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: s
         <Recent pathname={pathname} />
       </nav>
 
-      <div className="mt-auto px-3 pt-4">
+      <div className="mt-auto px-2.5 pt-4">
         <Tip content={copy.shell.apiModeTooltip} side="right">
           <span className="inline-flex items-center gap-2 font-mono text-micro text-ink-2">
             <StatusDot tone={API_MODE === "live" ? "good" : "warn"} />
