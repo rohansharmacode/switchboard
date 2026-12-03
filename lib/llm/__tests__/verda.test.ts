@@ -130,18 +130,19 @@ describe("callTool", () => {
       message([toolUse("echo", { value: "a" })], {
         input_tokens: 5890,
         output_tokens: 742,
-        cache_read_input_tokens: 0,
+        cache_read_input_tokens: 4100,
       }),
     ]);
     const { meta } = await run(fake.client);
+    // 5890 * 0.075 + 4100 * 0.003 + 742 * 0.30 = 441.75 + 12.3 + 222.6 = 676.65
     expect(meta).toMatchObject({
       provider: "verda",
       model: "deepseek-4-1-flash-1017",
       region: "DE",
       input_tokens: 5890,
       output_tokens: 742,
-      cache_read_tokens: 0,
-      cost_usd: "0.000664",
+      cache_read_tokens: 4100,
+      cost_usd: "0.000677",
     });
     expect(meta.latency_ms).toBeGreaterThanOrEqual(0);
   });
@@ -161,8 +162,18 @@ describe("cost math", () => {
     expect(costMicroUsd("deepseek-4-1-flash-1017", u(7, 0))).toBe(1); // 0.525
   });
 
-  it("charges cache reads at the input price", () => {
-    expect(costMicroUsd("glm-5-4", u(0, 0, 1000))).toBe(980);
+  it("charges cache reads at the cache-read price", () => {
+    // 1M cache reads: 0.003 USD on DeepSeek Flash, 0.182 USD on GLM 5.4.
+    expect(costMicroUsd("deepseek-4-1-flash-1017", u(0, 0, 1_000_000))).toBe(3_000);
+    expect(costMicroUsd("glm-5-4", u(0, 0, 1_000_000))).toBe(182_000);
+  });
+
+  it("does not count cache reads twice", () => {
+    // input_tokens excludes cache reads, so each count is priced once:
+    // 1890 * 0.075 + 4000 * 0.003 + 742 * 0.30 = 141.75 + 12 + 222.6 = 376.35
+    expect(costMicroUsd("deepseek-4-1-flash-1017", u(1890, 742, 4000))).toBe(376);
+    // GLM: 1890 * 0.98 + 4000 * 0.182 + 742 * 3.08 = 1852.2 + 728 + 2285.36 = 4865.56
+    expect(costMicroUsd("glm-5-4", u(1890, 742, 4000))).toBe(4866);
   });
 
   it("returns null for a model without a price", () => {

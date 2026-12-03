@@ -11,9 +11,9 @@ export const MAX_TOKENS = 8192;
 const TIMEOUT_MS = 150_000;
 
 // Price in micro-USD per 1M tokens (Verda list price, 3 Dec 2026).
-const PRICES: Record<string, { input: number; output: number }> = {
-  "deepseek-4-1-flash-1017": { input: 75_000, output: 300_000 },
-  "glm-5-4": { input: 980_000, output: 3_080_000 },
+const PRICES: Record<string, { input: number; output: number; cacheRead: number }> = {
+  "deepseek-4-1-flash-1017": { input: 75_000, output: 300_000, cacheRead: 3_000 },
+  "glm-5-4": { input: 980_000, output: 3_080_000, cacheRead: 182_000 },
 };
 
 export type LlmMeta = {
@@ -96,10 +96,13 @@ export function createVerdaClient(
 export function costMicroUsd(model: string, usage: Usage): number | null {
   const price = PRICES[model];
   if (!price) return null;
-  // Verda does not publish a cache-read price, so cache reads are charged at
-  // the full input price. This is an upper bound.
-  const inputTokens = usage.input_tokens + usage.cache_read_tokens;
-  const scaled = inputTokens * price.input + usage.output_tokens * price.output;
+  // Anthropic usage semantics: input_tokens excludes cache reads, which arrive
+  // separately in cache_read_input_tokens. So each count gets its own price
+  // and nothing is counted twice.
+  const scaled =
+    usage.input_tokens * price.input +
+    usage.cache_read_tokens * price.cacheRead +
+    usage.output_tokens * price.output;
   const rem = scaled % 1_000_000;
   return (scaled - rem) / 1_000_000 + (rem >= 500_000 ? 1 : 0);
 }
