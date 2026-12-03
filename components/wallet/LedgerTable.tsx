@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { motion } from "motion/react";
 import { ArrowDownRight, Plus, Search, Undo2, type LucideIcon } from "lucide-react";
 import type { LedgerEntry } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
@@ -138,7 +139,7 @@ export function LedgerTable({ rows, labels }: { rows: BalanceRow[]; labels: Map<
                 </td>
               </tr>
             ) : (
-              filtered.map(({ entry, after }, i) => <Row key={entry.id ?? `${entry.ts}-${i}`} entry={entry} after={after} labels={labels} />)
+              filtered.map(({ entry, after }, i) => <Row key={entry.id ?? `${entry.ts}-${i}`} entry={entry} after={after} labels={labels} index={i} />)
             )}
           </tbody>
         </table>
@@ -147,11 +148,17 @@ export function LedgerTable({ rows, labels }: { rows: BalanceRow[]; labels: Map<
   );
 }
 
-function Row({ entry, after, labels }: { entry: LedgerEntry; after: number; labels: Map<string, string> }) {
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+function Row({ entry, after, labels, index }: { entry: LedgerEntry; after: number; labels: Map<string, string>; index: number }) {
   const refund = entry.kind === "refund";
   const s = KIND_STYLE[entry.kind];
   return (
-    <tr className={cn("border-b border-rule-faint last:border-b-0", refund ? "bg-accent-soft" : "hover:bg-paper-2")}>
+    <motion.tr
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: EASE_OUT, delay: Math.min(index, 10) * 0.03 }}
+      className={cn("border-b border-rule-faint last:border-b-0", refund ? "bg-accent-soft" : "hover:bg-paper-2")}>
       <td className="num px-5 py-1.5 font-mono text-label whitespace-nowrap text-ink-3">
         <time dateTime={entry.ts}>{time.format(new Date(entry.ts))}</time>
       </td>
@@ -181,6 +188,6 @@ function Row({ entry, after, labels }: { entry: LedgerEntry; after: number; labe
       <td className="px-3 py-1.5 font-mono text-micro text-ink-3">{entry.prospect_id ?? "-"}</td>
       <td className={cn("num px-3 py-1.5 text-right font-mono text-small font-semibold", s.amount)}>{signed.format(entry.credits)}</td>
       <td className="num px-5 py-1.5 text-right font-mono text-small text-ink-2">{nf.format(after)}</td>
-    </tr>
+    </motion.tr>
   );
 }

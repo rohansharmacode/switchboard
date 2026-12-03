@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTickUp } from "@/components/ui/use-tick-up";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
@@ -39,6 +40,8 @@ function BalanceHero({ wallet }: { wallet: ReturnType<typeof useWallet> }) {
   const checkout = useCheckout();
   const [packId, setPackId] = useState<string | undefined>();
   const pack = packs.find((p) => p.id === packId) ?? packs[0];
+  const target = wallet.data?.balance ?? 0;
+  const shown = useTickUp(target, 0);
 
   return (
     <section aria-labelledby="balance-title" className="flex flex-col rounded-[var(--radius,8px)] border border-rule-soft bg-paper xl:col-span-5">
@@ -57,7 +60,15 @@ function BalanceHero({ wallet }: { wallet: ReturnType<typeof useWallet> }) {
           <div className="flex flex-col gap-1">
             <span className="mono-label">{w.balance}</span>
             <p className="flex items-baseline gap-3">
-              <span className="num font-mono text-hero leading-none font-medium">{nf.format(wallet.data.balance)}</span>
+              <span
+                aria-live="polite"
+                className={cn(
+                  "num font-mono text-hero leading-none font-medium transition-colors duration-[600ms]",
+                  shown !== target ? "text-accent" : "text-ink",
+                )}
+              >
+                {nf.format(shown)}
+              </span>
               <span className="text-lead text-ink-2">{w.credits}</span>
             </p>
             <span className="text-label text-ink-3">{d.balanceSub}</span>
@@ -139,7 +150,7 @@ function Dashboard({ data, labels, prices }: { data: Wallet; labels: Map<string,
             title={d.balanceChart}
             points={points}
             step
-            height={168}
+            height={244}
             seriesLabel={d.balanceAfter}
             formatX={(ms) => clock.format(new Date(ms))}
           />
