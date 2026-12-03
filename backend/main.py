@@ -159,99 +159,115 @@ async def run(campaign_id):
         emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
         emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
         search_results = search.get('results', []) if isinstance(search, dict) else []
-        result = next((r for r in search_results if isinstance(r, dict) and urlparse(r.get('url', '')).hostname not in (None, domain) and 'pricing' in r.get('url', '').lower()), None)
-        if not result or not isinstance(result, dict):
-            raise providers.ProviderError('Keenable returned no competitor result')
-        pricing_url = result.get('url') or result.get('link')
-        if not pricing_url or not urlparse(pricing_url).hostname:
-            raise providers.ProviderError('Keenable result has no pricing URL')
-        competitor_domain = urlparse(pricing_url).hostname
-        name = competitor_domain.split('.')[0].title()
-        current_response = await providers.keenable_fetch(pricing_url)
-        current = first_result(current_response)
-        if not current or current.get('error'):
-            raise providers.ProviderError('Keenable could not fetch the pricing page')
-        emit(campaign_id, 'triggers', 'fetch', f'Fetched {pricing_url}', 'keenable')
-        emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-        prior = await providers.keenable_search(pricing_url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01'))
-        emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
-        emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-        historical = first_result(prior)
-        if isinstance(historical, dict) and historical.get('url', '').rstrip('/') != pricing_url.rstrip('/'):
-            historical = None
-        before_at = capture(historical)
-        after_at = capture(current) or store.now()  # live fetch time is a real acquisition time
-        before_text = (historical.get('content') or historical.get('snippet')) if isinstance(historical, dict) else None
-        after_text = current.get('content') or current.get('text') if isinstance(current, dict) else None
-        triggers = []
-        if before_text and after_text and before_at and before_text != after_text:
-            analysis = await providers.analyze_price_change(before_text, after_text)
-            emit(campaign_id, 'triggers', 'llm_step', 'Compared historical and current prices', 'llm')
-            if analysis:
-                trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': analysis['summary'][:160], 'effective_date': None, 'before_quote': analysis['before_quote'], 'after_quote': analysis['after_quote'], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('url'), 'after_snapshot_url': pricing_url}
-                triggers.append(trigger)
-                emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'llm', event_type='trigger')
-        changes = await providers.builtwith_changes(competitor_domain)
-        emit(campaign_id, 'triggers', 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith')
-        emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-        for result in changes.get('Results', []):
-            if not isinstance(result, dict) or result.get('Lookup') != competitor_domain:
+        candidates = []
+        seen_domains = set()
+        for candidate in search_results:
+            if not isinstance(candidate, dict):
                 continue
-            for change in (result.get('Changes') or {}).get('events', []):
-                change_type = {'technology_added': 'tech_installed', 'technology_removed': 'tech_removed'}.get(change.get('type'))
-                observed = change.get('first_seen_utc') if change_type == 'tech_installed' else change.get('last_seen_utc')
-                if not change_type or not change.get('technology') or not observed:
+            candidate_url = candidate.get('url', '')
+            host = urlparse(candidate_url).hostname
+            if not host or host == domain or 'pricing' not in candidate_url.lower() or host in seen_domains:
+                continue
+            seen_domains.add(host)
+            candidates.append(candidate)
+            if len(candidates) == 3:
+                break
+        if not candidates:
+            raise providers.ProviderError('Keenable returned no competitor pricing result')
+        for result in candidates:
+            pricing_url = result.get('url') or result.get('link')
+            if not pricing_url or not urlparse(pricing_url).hostname:
+                raise providers.ProviderError('Keenable result has no pricing URL')
+            competitor_domain = urlparse(pricing_url).hostname
+            name = competitor_domain.split('.')[0].title()
+            current_response = await providers.keenable_fetch(pricing_url)
+            current = first_result(current_response)
+            if not current or current.get('error'):
+                raise providers.ProviderError('Keenable could not fetch the pricing page')
+            emit(campaign_id, 'triggers', 'fetch', f'Fetched {pricing_url}', 'keenable')
+            emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+            prior = await providers.keenable_search(pricing_url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01'))
+            emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
+            emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+            historical = first_result(prior)
+            if isinstance(historical, dict) and historical.get('url', '').rstrip('/') != pricing_url.rstrip('/'):
+                historical = None
+            before_at = capture(historical)
+            after_at = capture(current) or store.now()  # live fetch time is a real acquisition time
+            before_text = (historical.get('content') or historical.get('snippet')) if isinstance(historical, dict) else None
+            after_text = current.get('content') or current.get('text') if isinstance(current, dict) else None
+            triggers = []
+            if before_text and after_text and before_at and before_text != after_text:
+                analysis = await providers.analyze_price_change(before_text, after_text)
+                emit(campaign_id, 'triggers', 'llm_step', 'Compared historical and current prices', 'llm')
+                if analysis:
+                    trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': analysis['summary'][:160], 'effective_date': None, 'before_quote': analysis['before_quote'], 'after_quote': analysis['after_quote'], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('url'), 'after_snapshot_url': pricing_url}
+                    triggers.append(trigger)
+                    emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'llm', event_type='trigger')
+            changes = await providers.builtwith_changes(competitor_domain)
+            emit(campaign_id, 'triggers', 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith')
+            emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+            for result in changes.get('Results', []):
+                if not isinstance(result, dict) or result.get('Lookup') != competitor_domain:
                     continue
-                trigger = {'id': store.uid('trg'), 'type': change_type, 'magnitude_text': f"{change['technology']} {change_type.replace('tech_', '')}", 'effective_date': observed[:10], 'before_quote': None, 'after_quote': None, 'before_acquired_at': None, 'after_acquired_at': None, 'source_url': f'https://builtwith.com/{competitor_domain}', 'before_snapshot_url': None, 'after_snapshot_url': None}
-                triggers.append(trigger)
-                emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
-        competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
-        with store.db() as c:
-            existing = c.execute("SELECT data FROM competitors WHERE campaign_id=? AND json_extract(data, '$.domain')=?", (campaign_id, competitor_domain)).fetchone()
-            if existing:
-                competitor = json.loads(existing['data'])
-                triggers = competitor['triggers']
-            else:
-                c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
-        listing = await providers.builtwith_list(name)
-        emit(campaign_id, 'prospects', 'builtwith_lookup', f'Looked up {name} installations', 'builtwith')
-        emit(campaign_id, 'prospects', 'counters', 'Integration counters updated')
-        records = listing.get('Results') or []
-        if isinstance(records, dict):
-            records = records.get('R11') or records.get('R9') or []
-        for item in records[:10]:
-            if not isinstance(item, dict) or not item.get('D'):
-                continue
-            domain = item['D']
-            if not item.get('FD') or not item.get('LD'):
-                continue
-            prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
+                for change in (result.get('Changes') or {}).get('events', []):
+                    change_type = {'technology_added': 'tech_installed', 'technology_removed': 'tech_removed'}.get(change.get('type'))
+                    observed = change.get('first_seen_utc') if change_type == 'tech_installed' else change.get('last_seen_utc')
+                    if not change_type or not change.get('technology') or not observed:
+                        continue
+                    trigger = {'id': store.uid('trg'), 'type': change_type, 'magnitude_text': f"{change['technology']} {change_type.replace('tech_', '')}", 'effective_date': observed[:10], 'before_quote': None, 'after_quote': None, 'before_acquired_at': None, 'after_acquired_at': None, 'source_url': f'https://builtwith.com/{competitor_domain}', 'before_snapshot_url': None, 'after_snapshot_url': None}
+                    triggers.append(trigger)
+                    emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
+            competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
             with store.db() as c:
-                if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
+                existing = c.execute("SELECT data FROM competitors WHERE campaign_id=? AND json_extract(data, '$.domain')=?", (campaign_id, competitor_domain)).fetchone()
+                if existing:
+                    competitor = json.loads(existing['data'])
+                    triggers = competitor['triggers']
+                else:
+                    c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
+            listing = await providers.builtwith_list(name)
+            emit(campaign_id, 'prospects', 'builtwith_lookup', f'Looked up {name} installations', 'builtwith')
+            emit(campaign_id, 'prospects', 'counters', 'Integration counters updated')
+            records = listing.get('Results') or []
+            if isinstance(records, dict):
+                records = records.get('R11') or records.get('R9') or []
+            for item in records[:10]:
+                with store.db() as c:
+                    if c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0] >= 10:
+                        break
+                if not isinstance(item, dict) or not item.get('D'):
                     continue
-            first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
-            last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
-            evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).isoformat().replace('+00:00', 'Z')}
-            age_days = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days
-            recent = 0 <= age_days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
-            evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
-            emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
-            emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')
-            found = first_result(evidence_search)
-            if isinstance(found, dict) and found.get('url') and found.get('snippet') and capture(found):
-                evidence2 = {'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)}
-                evidence_items = [evidence, evidence2]
-            else:
-                evidence_items = [evidence]
-            prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else LEAD_CREDITS}
-            await ensure_balance(campaign_id, LEAD_CREDITS)
-            with store.db() as c:
-                store.ledger(c, 'charge', LEAD_CREDITS, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
-                if not recent:
-                    store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
-                c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
-            emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -LEAD_CREDITS, event_type='prospect')
-            emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
+                domain = item['D']
+                if not item.get('FD') or not item.get('LD'):
+                    continue
+                prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
+                with store.db() as c:
+                    if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
+                        continue
+                first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
+                last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
+                evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).isoformat().replace('+00:00', 'Z')}
+                age_days = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days
+                recent = 0 <= age_days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
+                evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
+                emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
+                emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')
+                found = first_result(evidence_search)
+                if isinstance(found, dict) and found.get('url') and found.get('snippet') and capture(found):
+                    evidence2 = {'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)}
+                    evidence_items = [evidence, evidence2]
+                else:
+                    evidence_items = [evidence]
+                prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else LEAD_CREDITS}
+                await ensure_balance(campaign_id, LEAD_CREDITS)
+                with store.db() as c:
+                    store.ledger(c, 'charge', LEAD_CREDITS, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
+                    if not recent:
+                        store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
+                    c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
+                emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -LEAD_CREDITS, event_type='prospect')
+                emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
         with store.db() as c:
             c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))
         emit(campaign_id, 'done', 'done', 'Campaign complete', event_type='done')

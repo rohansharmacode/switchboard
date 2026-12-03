@@ -114,6 +114,26 @@ class ApiTests(unittest.TestCase):
             asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
 
+    def test_runner_processes_multiple_competitors(self):
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_multi', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+            store.ledger(c, 'topup', 100, 'topup:multi')
+        async def search(query, query_time=None):
+            if 'competitors' in query:
+                return {'results': [{'url': 'https://demo.com/pricing'}, {'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]}
+            return {'results': []}
+        async def fetch(url):
+            return {'results': [{'url': url, 'content': 'Current price'}]}
+        async def changes(domain):
+            return {'Results': []}
+        async def builtwith(name):
+            return {'Results': {'R11': []}}
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+            asyncio.run(run('cmp_multi'))
+        self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
+        self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 80)
+
     def test_provider_failure_refunds_run_once(self):
         from backend import providers
         with store.db() as c:
