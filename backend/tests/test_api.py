@@ -57,17 +57,17 @@ class ApiTests(unittest.TestCase):
             paid = c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_paused' AND event='paid'").fetchone()[0]
         self.assertEqual(paid, 1)
 
-    def test_vercel_campaign_enqueues_instead_of_running_in_request(self):
+    def test_vercel_campaign_starts_run_by_direct_call_not_in_request(self):
         sent = []
-        async def fake_send(topic, payload, **options):
-            sent.append((topic, payload, options))
+        async def fake_schedule(campaign_id, reason='start'):
+            sent.append((campaign_id, reason))
         with store.db() as c:
             store.ledger(c, 'topup', 100, 'topup:vercel')
-        with patch.dict(os.environ, {'VERCEL': '1'}), patch('vercel.queue.send', fake_send):
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('backend.main.schedule_run', fake_schedule):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
         self.assertEqual(response.status_code, 201)
         campaign_id = response.json()['id']
-        self.assertEqual(sent, [('switchboard-campaigns', {'campaign_id': campaign_id}, {'idempotency_key': f'{campaign_id}:start'})])
+        self.assertEqual(sent, [(campaign_id, 'start')])
         with store.db() as c:
             self.assertEqual(c.execute('SELECT COUNT(*) FROM stream_events WHERE campaign_id=?', (campaign_id,)).fetchone()[0], 0)
 
@@ -414,3 +414,33 @@ class LlmEventTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DirectRunTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        store.DB_PATH = self.temp.name + '/test.sqlite3'
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_internal_run_rejects_a_bad_token(self):
+        with TestClient(app) as client:
+            response = client.post('/api/internal/run/cmp_x', headers={'X-Run-Token': 'nope'})
+        self.assertEqual(response.status_code, 403)
+
+    def test_schedule_run_on_vercel_calls_the_internal_endpoint(self):
+        from backend import main
+        sent = {}
+        class FakeClient:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def post(self, url, headers=None):
+                sent['url'] = url
+                sent['token'] = headers['X-Run-Token']
+        with patch.dict(os.environ, {'VERCEL': '1', 'FRONTEND_ORIGINS': 'https://sb.example', 'RUN_SECRET': 's'}), patch('httpx.AsyncClient', FakeClient):
+            asyncio.run(main.schedule_run('cmp_abc'))
+            expected = main.run_token('cmp_abc')
+        self.assertEqual(sent['url'], 'https://sb.example/api/internal/run/cmp_abc')
+        self.assertEqual(sent['token'], expected)

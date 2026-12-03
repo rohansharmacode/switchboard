@@ -39,10 +39,30 @@ class RunPaused(Exception):
 def on_vercel():
     return os.getenv('VERCEL') == '1'
 
+def run_token(campaign_id):
+    """HMAC that lets only this backend start a run through the internal endpoint."""
+    secret = os.getenv('RUN_SECRET') or os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL') or os.getenv('CREEM_API_KEY') or ''
+    return hmac.new(secret.encode(), campaign_id.encode(), hashlib.sha256).hexdigest()
+
+def self_base_url():
+    origins = [o.strip() for o in os.getenv('FRONTEND_ORIGINS', '').split(',') if o.strip()]
+    if origins:
+        return origins[0].rstrip('/')
+    host = os.getenv('VERCEL_PROJECT_PRODUCTION_URL') or os.getenv('VERCEL_URL')
+    return f'https://{host}' if host else ''
+
 async def schedule_run(campaign_id, reason='start'):
     if on_vercel():
-        from vercel.queue import send
-        await send('switchboard-campaigns', {'campaign_id': campaign_id}, idempotency_key=f'{campaign_id}:{reason}')
+        # The deployment registers no queue consumer, so start the run with a direct call to
+        # this backend. That request runs the campaign to completion (maxDuration 300 s);
+        # we only wait long enough for it to be accepted.
+        import httpx
+        url = f'{self_base_url()}/api/internal/run/{campaign_id}'
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(3, connect=5)) as client:
+                await client.post(url, headers={'X-Run-Token': run_token(campaign_id)})
+        except httpx.TimeoutException:
+            pass  # expected: the run keeps going in its own request
     elif campaign_id not in RUNS or RUNS[campaign_id].done():
         RUNS[campaign_id] = asyncio.create_task(run(campaign_id))
 
@@ -399,9 +419,28 @@ def campaign_response(campaign_id):
         qualified = sum(bool(json.loads(r['data']).get('qualified')) for r in c.execute('SELECT data FROM prospects WHERE campaign_id=?', (campaign_id,)))
     return {'id': row['id'], 'product_name': row['product_name'], 'product_url': row['product_url'], 'status': row['status'], 'created_at': row['created_at'], 'roi': {'credits_spent': counts['credits_spent'], 'qualified_leads': qualified, 'cost_per_qualified_lead': round((counts['credits_spent']-counts['credits_refunded'])/qualified, 2) if qualified else None, 'offers_sent': 0, 'pipeline_value': None, 'pipeline_value_is_estimate': True}}
 
+@app.post('/api/internal/run/{campaign_id}')
+async def internal_run(campaign_id: str, request: Request):
+    if not hmac.compare_digest(request.headers.get('X-Run-Token', ''), run_token(campaign_id)):
+        raise HTTPException(403, detail={'error': 'forbidden', 'message': 'Invalid run token'})
+    with store.db() as c:
+        require_campaign(c, campaign_id)
+    token = store.claim_run(campaign_id)
+    if not token:
+        return {'status': 'already_running'}
+    try:
+        await run(campaign_id)
+    finally:
+        store.release_run(campaign_id, token)
+    return {'status': 'finished'}
+
 @app.get('/api/campaigns/{campaign_id}')
 async def get_campaign(campaign_id: str):
-    return campaign_response(campaign_id)
+    response = campaign_response(campaign_id)
+    # Recover a run that never started or whose function was stopped: no live lease, still running.
+    if on_vercel() and response['status'] == 'running' and not store.lease_active(campaign_id):
+        await schedule_run(campaign_id, 'recover')
+    return response
 
 @app.get('/api/campaigns/{campaign_id}/events')
 async def events(campaign_id: str, request: Request, last_event_id: str | None = None):
