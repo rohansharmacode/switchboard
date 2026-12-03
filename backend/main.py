@@ -94,6 +94,8 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
         data = {'id': store.uid('evt'), 'ts': store.now(), 'stage': stage, 'step': step, 'message': message, 'source': source, 'credits_delta': delta, 'counters': counts}
         if payment_data:
             data['payment'] = payment_data
+            data['checkout_url'] = payment_data['checkout_url']
+            data['reason'] = 'insufficient_credits'
         store.publish(c, campaign_id, event_type or step, data)
     for subscriber in SUBSCRIBERS.get(campaign_id, set()):
         subscriber.set()

@@ -116,6 +116,8 @@ export const RunEvent = z.object({
   credits_delta: Credits,
   counters: Counters,
   payment: PaymentRequired.optional(),
+  checkout_url: z.string().optional(),
+  reason: z.string().optional(),
   simulated: z.boolean().optional(),
 });
 export type RunEvent = z.infer<typeof RunEvent>;

@@ -202,6 +202,9 @@ class ApiTests(unittest.TestCase):
                             break
                 with store.db() as c:
                     self.assertEqual(c.execute("SELECT status FROM campaigns WHERE id='cmp_resume'").fetchone()[0], 'paused_payment')
+                    payment_event = json.loads(c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_resume' AND event='payment_required'").fetchone()[0])
+                    self.assertEqual(payment_event['reason'], 'insufficient_credits')
+                    self.assertEqual(payment_event['checkout_url'], 'https://checkout.creem.io/ch_resume')
                 event = {'id': 'evt_resume', 'eventType': 'checkout.completed', 'object': {'id': 'ch_resume', 'order': {'id': 'ord_resume'}}}
                 raw = json.dumps(event).encode()
                 headers = {'creem-signature': hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()}
