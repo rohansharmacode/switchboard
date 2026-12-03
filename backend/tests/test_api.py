@@ -54,6 +54,7 @@ class ApiTests(unittest.TestCase):
 
     def test_runner_uses_captured_evidence_and_refunds_stale_lead(self):
         from datetime import datetime, timezone
+        os.environ['CREEM_OFFER_PRODUCT_ID'] = 'prod_offer'
         with store.db() as c:
             c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_run', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
             store.ledger(c, 'topup', 200, 'topup:seed')
@@ -70,22 +71,28 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Plan $20'}]}
         async def changes(*args, **kwargs):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
+        async def discount(*args, **kwargs):
+            return {'code': 'SWITCH40'}
+        async def checkout(*args, **kwargs):
+            return {'id': 'ch_run', 'checkout_url': 'https://checkout.creem.io/ch_run'}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.creem_discount', discount), patch('backend.providers.creem_checkout', checkout):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
         self.assertEqual(len(prospects), 2)
         drafts = self.client.get('/api/campaigns/cmp_run/outreach').json()
         self.assertEqual(len(drafts), 1)
+        self.assertEqual(self.client.get('/api/campaigns/cmp_run/prospects').json()[0]['status'], 'offered')
+        self.assertEqual(self.client.get('/api/campaigns/cmp_run/pipeline').json()['funnel']['offered'], 1)
         self.assertFalse(drafts[0]['checks']['not_on_dnc_list'])
         draft_id = drafts[0]['id']
         edited = self.client.patch(f'/api/outreach/{draft_id}', json={'subject': 'New subject', 'body': 'Plain text'}).json()
         self.assertFalse(edited['checks']['evidence_linked'])
         self.assertEqual(self.client.post(f'/api/outreach/{draft_id}/approve').json()['status'], 'approved')
         self.assertEqual(self.client.post(f'/api/outreach/{draft_id}/reject').json()['status'], 'rejected')
-        self.assertEqual({p['status'] for p in prospects}, {'qualified', 'unqualified'})
+        self.assertEqual({p['status'] for p in prospects}, {'offered', 'unqualified'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
         competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
         self.assertEqual({t['type'] for t in competitor['triggers']}, {'price_change', 'tech_removed'})
@@ -93,7 +100,7 @@ class ApiTests(unittest.TestCase):
         with store.db() as c:
             self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.creem_discount', discount), patch('backend.providers.creem_checkout', checkout):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
 

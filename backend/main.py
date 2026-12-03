@@ -241,7 +241,7 @@ async def run(campaign_id):
                     c.execute('INSERT OR IGNORE INTO drafts VALUES(?,?,?)', (draft['id'], campaign_id, json.dumps(draft)))
             emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -40, event_type='prospect')
             emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
-            if recent and os.getenv('CREEM_OFFER_PRODUCT_ID'):
+            if recent:
                 await create_offer(prospect_id)
         with store.db() as c:
             c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))
