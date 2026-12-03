@@ -45,7 +45,8 @@ describe("console window rules", () => {
 
   it("maps days to a window", () => {
     expect(windowFor(-3)).toBe("act_now");
-    expect(windowFor(60)).toBe("act_now");
+    expect(windowFor(30)).toBe("act_now");
+    expect(windowFor(31)).toBe("open");
     expect(windowFor(61)).toBe("open");
     expect(windowFor(121)).toBe("closing");
   });
