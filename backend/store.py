@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 import uuid
 from datetime import datetime, timezone
 
@@ -13,12 +14,20 @@ def now():
 def uid(prefix):
     return f'{prefix}_{uuid.uuid4().hex[:16]}'
 
+@contextmanager
 def db():
     conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute('PRAGMA foreign_keys=ON')
     conn.execute('PRAGMA journal_mode=WAL')
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def init():
     os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
