@@ -1,6 +1,6 @@
 # STATUS (Switchboard frontend)
 
-Updated: 3 Dec, 12:56 Helsinki.
+Updated: 3 Dec, 13:30 Helsinki.
 
 ## Scope
 - CREEM is only credits and payments for now (Rohan 12:52): wallet, price list, debits, refunds, top-up, 402 resume.
@@ -11,12 +11,15 @@ Updated: 3 Dec, 12:56 Helsinki.
 - Rohan said "go" at 12:51.
 
 ## In progress
-- Wave 1: lead scaffolds Next.js, shadcn, deps.
+- Wave 3 (parallel): start, run plus ROI, competitors, prospects, outreach, wallet plus 402 host.
+- Review fixes: api-engineer (fix/api-review), mock-builder (fix/mock-review).
+
+## Done (build)
+- Wave 1 scaffold (Next.js 16, Tailwind 4, Zod 3, TanStack Query). shadcn CLI blocked by network: primitives hand-written.
+- Wave 2 merged: design system and hero components, API layer (core-reviewed), mock mode (core-reviewed), copy.
 
 ## Queue
-1. Wave 2 parallel: designer, api-engineer, mock-builder, copywriter.
-2. Wave 3: five screen-builders (start, prospects, outreach, wallet, ROI).
-3. demo-tester. 4. Live wiring by 16:30. 5. Audit 17:00. 6. Freeze 17:30.
+1. demo-tester. 4. Live wiring by 16:30. 5. Audit 17:00. 6. Freeze 17:30.
 
 ## Blocked
 - Contract questions Q1, Q2, Q4 to Q8 need backend answers.
