@@ -8,7 +8,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn backend.main:app --reload --port 8000
 ```
 
-Set the variables in `backend/.env.example` in the process environment. The database is a local SQLite file; keep it on persistent storage. The API uses a single demo account with no authentication, so do not expose it publicly beyond the controlled demo. Set `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` in the frontend.
+Set the variables in `backend/.env.example` in the process environment. `FRONTEND_ORIGINS` includes the current Vercel production origin; add each preview origin as needed. The database is a local SQLite file; keep it on persistent storage. The API uses a single demo account with no authentication, so do not expose it publicly beyond the controlled demo. Set `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` in the frontend.
 
 Create one Creem test product for credit top-ups. In test mode, `GET /api/wallet` checks pending checkout IDs with Creem's authenticated API and grants credits only after Creem reports `completed`. The frontend already polls this route after checkout, so no webhook secret or public backend URL is needed for the test demo. `POST /api/webhooks/creem` remains available for a later hosted deployment; configure `CREEM_WEBHOOK_SECRET` before enabling that route. Start with zero credits, create a top-up checkout, and pay it to fund a campaign.
 

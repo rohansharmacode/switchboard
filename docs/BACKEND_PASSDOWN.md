@@ -219,7 +219,9 @@ Creating checkouts: pass `metadata` and `request_id` too, but rely on the `Check
 - [x] 402 → top-up → resume tested locally with a signed webhook and authenticated checkout reconciliation
 - [x] SSE replay after `Last-Event-ID` verified on a completed live run
 - [ ] SSE survives 5+ minutes on the production host (no cut-off)
-- [ ] CORS works from production and preview URLs
+- [x] Local backend accepts the Vercel production origin for JSON, preflight, and SSE
+- [ ] Deployed frontend uses live API mode and reaches a public backend (current Vercel page shows “Mock API”)
+- [ ] CORS works from preview URLs
 
 ---
 
