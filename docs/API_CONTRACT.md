@@ -173,7 +173,8 @@ Response:
 ```json
 {
   "balance": 460,
-  "ledger": [{ "id": "led_1", "ts": "...", "action": "keenable_search", "credits": -1, "kind": "debit", "campaign_id": "cmp_123", "prospect_id": null }]
+  "ledger": [{ "id": "led_1", "ts": "...", "action": "keenable_search", "credits": -1, "kind": "debit", "campaign_id": "cmp_123", "prospect_id": null }],
+  "packs": [{ "id": "pack_500", "credits": 500, "price": { "amount": 900, "currency": "EUR" } }]
 }
 ```
 - `kind`: `debit` | `refund` | `topup`.
@@ -203,7 +204,7 @@ If the backend does not send `roi`, the frontend computes only `credits_spent / 
 - Q2. Confirm `POST /api/campaigns/estimate` (the frontend calls this now).
 - Q3. (deferred) Pipeline live updates: SSE on the campaign stream, a separate SSE, or polling?
 - Q4. Money format: minor units plus currency (proposed) or decimal strings?
-- Q5. Where do top-up packs come from: `/api/pricing` or only inside the 402 body?
+- Q5. Proposed: packs come in `GET /api/wallet` (`packs`) and inside every 402 body. Confirm.
 - Q6. Does the backend expose the Time Machine snapshot URLs (`before_snapshot_url`, `after_snapshot_url`)?
 - Q7. How does the backend mark replayed or stored data? Proposed: a `replay: true` field on Campaign.
 - Q8. Is `effective_date` on Trigger known, or only the two snapshot dates?

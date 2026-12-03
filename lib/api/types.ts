@@ -260,6 +260,7 @@ export type LedgerEntry = z.infer<typeof LedgerEntry>;
 export const Wallet = z.object({
   balance: Credits,
   ledger: z.array(LedgerEntry),
+  packs: z.array(Pack).optional(), // top-up packs; also sent inside every 402 body
 });
 export type Wallet = z.infer<typeof Wallet>;
 
