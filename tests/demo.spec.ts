@@ -34,14 +34,14 @@ test("90 second demo path in mock mode", async ({ page }) => {
   await expect(roi.getByText(copy.roi.creditsSpent)).toBeVisible();
 
   // Competitors: price increase with before and after dates
-  await page.getByRole("link", { name: copy.campaign.tabs.competitors, exact: true }).click();
+  await page.getByRole("navigation", { name: "Campaign" }).getByRole("link", { name: copy.campaign.tabs.competitors, exact: true }).click();
   await expect(page.getByText(copy.competitors.triggerTypes.price_increase).first()).toBeVisible();
   await expect(page.getByText("Before", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("After", { exact: true }).first()).toBeVisible();
   expect(await page.locator("time[datetime]").count()).toBeGreaterThanOrEqual(2);
 
   // Prospects: open a drawer, see evidence with a date and a link
-  await page.getByRole("link", { name: copy.campaign.tabs.prospects, exact: true }).click();
+  await page.getByRole("navigation", { name: "Campaign" }).getByRole("link", { name: copy.campaign.tabs.prospects, exact: true }).click();
   await expect(page).toHaveURL(/\/prospects$/);
   await page.locator("tbody tr[role=button]").first().click();
   const drawer = page.getByRole("dialog");
@@ -54,7 +54,7 @@ test("90 second demo path in mock mode", async ({ page }) => {
   await page.keyboard.press("Escape");
 
   // Outreach: approve one passing draft
-  await page.getByRole("link", { name: copy.campaign.tabs.outreach, exact: true }).click();
+  await page.getByRole("navigation", { name: "Campaign" }).getByRole("link", { name: copy.campaign.tabs.outreach, exact: true }).click();
   const approve = page.getByRole("button", { name: copy.outreach.approve, exact: true }).and(page.locator(":enabled")).first();
   await expect(approve).toBeVisible();
   await approve.click();
