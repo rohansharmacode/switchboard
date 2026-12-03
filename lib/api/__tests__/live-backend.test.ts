@@ -177,7 +177,15 @@ describe("live client against real backend payloads", () => {
   });
 
   it("accepts llm_step events from main and from draft PR #18 (claude/live-backend)", () => {
-    const mainStep = backend.events.find((e) => e.event === "llm_step")!.data;
+    const captured = backend.events.find((e) => e.data.step === "llm_step")!.data as Record<string, unknown> & { counters: Record<string, unknown> };
+    expect(RunEvent.parse(adaptRunEvent(captured)).llm?.model).toBe("deepseek-4-1-flash-1017");
+    // The same event as a backend without Verda usage sent it.
+    const { llm: _llm, ...withoutLlm } = captured;
+    const { llm_calls: _calls, llm_cost_usd: _cost, ...plainCounters } = captured.counters;
+    void _llm;
+    void _calls;
+    void _cost;
+    const mainStep = { ...withoutLlm, counters: plainCounters };
     // Shape from emit() and providers.py on claude/live-backend.
     const prStep = {
       ...mainStep,
