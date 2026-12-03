@@ -2,9 +2,11 @@
 // a day count from dates the API returned. Nothing is projected or invented.
 import type { Competitor, Prospect, Trigger, TriggerType } from "@/lib/api/types";
 
-/** Window rule: act within 60 days of a change, open until 120, closing after. */
-export const ACT_NOW_DAYS = 60;
-export const WINDOW_DAYS = 120;
+import { ACT_NOW_DAYS, OPEN_DAYS } from "@/components/competitors/window";
+
+/** Same window rule as the competitor tabs, so both screens agree. */
+export { ACT_NOW_DAYS };
+export const WINDOW_DAYS = OPEN_DAYS;
 
 export type WindowStatus = "act_now" | "open" | "closing" | "none";
 
