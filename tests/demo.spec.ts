@@ -15,7 +15,7 @@ test("90 second demo path in mock mode", async ({ page }) => {
   await expect(page.getByText(copy.campaign.stream.open)).toBeVisible({ timeout: 15_000 });
 
   // Counters rise
-  const tile = page.getByText(new RegExp(`^${copy.run.counters.creditsSpent}: \\d`));
+  const tile = page.getByText(new RegExp(`^${copy.run.tiles.creditsSpent}: \\d`));
   const read = async () => Number(((await tile.innerText()).match(/\d[\d,]*/g) ?? ["0"]).pop()!.replace(/,/g, ""));
   await expect.poll(read, { timeout: 30_000 }).toBeGreaterThan(0);
 
