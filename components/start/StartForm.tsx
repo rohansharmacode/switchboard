@@ -80,7 +80,7 @@ function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: bo
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-small font-semibold text-ink">{copy.start.presets[preset]}</p>
-          <p className="truncate text-label text-ink-3">{info.category}</p>
+          <p className="text-label text-ink-3">{info.category}</p>
         </div>
         <span
           aria-hidden
@@ -254,7 +254,7 @@ export function StartForm() {
               value={url}
               placeholder={copy.start.urlPlaceholder}
               aria-invalid={showInvalid || undefined}
-              aria-describedby="product-url-error"
+              aria-describedby={showInvalid ? "product-url-error" : undefined}
               onChange={(e) => {
                 setUrl(e.target.value);
                 setPreset(undefined);
@@ -262,9 +262,11 @@ export function StartForm() {
               className="h-11 pl-9 font-mono text-body"
             />
           </div>
-          <p id="product-url-error" className="min-h-5 text-label text-bad">
-            {showInvalid ? copy.start.invalidUrl : ""}
-          </p>
+          {showInvalid && (
+            <p id="product-url-error" className="text-label text-bad">
+              {copy.start.invalidUrl}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-3 border-t border-rule-soft p-5" role="group" aria-labelledby="presets-title">

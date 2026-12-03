@@ -71,25 +71,22 @@ const BARS = [38, 62, 48, 80, 56, 70, 44, 90, 64, 52, 76, 60];
  */
 export function SkeletonChart({ kind = "bar", className }: { kind?: "bar" | "area" | "donut"; className?: string }) {
   return (
-    <Busy className={cn("flex min-w-0 flex-col gap-3 rounded-card border border-rule-soft bg-paper p-4", className)}>
+    <Busy className={cn("flex min-w-0 flex-col gap-3 overflow-hidden rounded-card border border-rule-soft bg-paper p-4", className)}>
       <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1.5">
-          <Skeleton className="h-2.5 w-28" />
-          <Skeleton className="h-2.5 w-44" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Skeleton className="h-2.5 w-28 max-w-full" />
+          <Skeleton className="h-2.5 w-44 max-w-full" />
         </div>
-        <div className="flex gap-2 max-sm:hidden">
-          <Skeleton className="h-5 w-14 rounded-full" />
-          <Skeleton className="h-5 w-14 rounded-full" />
-        </div>
+        <Skeleton className="h-5 w-14 shrink-0 rounded-full max-sm:hidden" />
       </div>
       {kind === "donut" ? (
         <div className="flex h-44 items-center gap-6">
-          <div aria-hidden className="size-36 shrink-0 rounded-full border-[18px] border-paper-2" />
-          <div className="flex flex-1 flex-col gap-3">
+          <div aria-hidden className="size-32 shrink-0 rounded-full border-[16px] border-paper-2" />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex items-center gap-2">
                 <Skeleton className="size-2.5 rounded-full" />
-                <Skeleton className={cn("h-2.5", NAME_W[i])} />
+                <Skeleton className={cn("h-2.5 min-w-0", ["w-3/5", "w-2/5", "w-1/2", "w-1/3"][i])} />
                 <Skeleton className="ml-auto h-2.5 w-8" />
               </div>
             ))}
