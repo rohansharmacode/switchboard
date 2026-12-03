@@ -637,7 +637,7 @@ export const copy = {
       progress: (day: number, total: number): string => `Day ${day} of a ${total} day window`,
       upcoming: "Change not live yet",
       latest: (what: string): string => `Counted from the latest change: ${what}`,
-      rule: "Act now within 60 days of a change, window open to 120 days, closing after that. Days count from the effective date, or from the after capture when there is none.",
+      rule: "Act now within 30 days of a change, window open to 120 days, closing after that. Days count from the effective date, or from the after capture when there is none.",
     },
     card: {
       change: "Biggest change",
