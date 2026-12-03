@@ -54,7 +54,7 @@ export function StageRail({ events, done, running }: StageRailProps) {
               ) : isActive ? (
                 <StatusDot tone="live" pulse={running} />
               ) : (
-                <span className="font-mono text-micro">{i + 1}</span>
+                <span className="font-mono text-micro leading-none tracking-normal tabular-nums">{i + 1}</span>
               )}
             </span>
             <span className={cn("flex-1 text-body", isDone || isActive ? "font-medium text-ink" : "text-ink-3")}>

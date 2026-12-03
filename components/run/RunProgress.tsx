@@ -95,7 +95,7 @@ export function RunProgress({ campaignId, events, counters, done, failed = false
                 <span
                   aria-hidden
                   className={cn(
-                    "grid size-5 shrink-0 place-items-center rounded-box font-mono text-micro",
+                    "grid size-5 shrink-0 place-items-center rounded-box font-mono text-micro leading-none tracking-normal tabular-nums",
                     isDone ? "bg-accent text-accent-ink" : isFailed ? "bg-bad text-paper" : isActive ? "border border-accent text-accent" : "border border-rule-soft text-ink-3",
                   )}
                 >

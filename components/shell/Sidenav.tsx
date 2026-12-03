@@ -29,7 +29,7 @@ import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 import { openPalette } from "./CommandPalette";
 import { Logo } from "./Logo";
 import { recordVisit, useKnownCampaignIds } from "./recent";
-import { useApiMode } from "@/lib/api/useMode";
+import { useApiMode, useDemoMode } from "@/lib/api/useMode";
 
 type Item = {
   label: string;
@@ -286,6 +286,7 @@ function NavContent({
   onNavigate?: () => void;
 }) {
   const mode = useApiMode();
+  const demo = useDemoMode();
   const recent = recentIds.filter((id) => id !== campaignId).slice(0, RECENT_MAX);
   const home: Item = { label: n.home, icon: Home, href: "/" };
   const onNew = pathname === "/new";
@@ -336,7 +337,8 @@ function NavContent({
         </div>
       </nav>
 
-      <div className="mt-auto px-2.5 pt-4">
+      {/* In demo mode the header Demo badge says where the data comes from. */}
+      <div className={cn("mt-auto px-2.5 pt-4", demo && "invisible")}>
         <Tip content={copy.shell.apiModeTooltip} side="right">
           <span className="inline-flex items-center gap-2 font-mono text-micro text-ink-2">
             <StatusDot tone={mode === "live" ? "good" : "warn"} />
