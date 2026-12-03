@@ -46,7 +46,7 @@ def counters(c, campaign_id):
     # Integration counters are derived from persisted step events.
     rows = c.execute('SELECT data FROM stream_events WHERE campaign_id=?', (campaign_id,)).fetchall()
     steps = [json.loads(r[0]).get('step') for r in rows]
-    return {'keenable_calls': sum(s in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search') for s in steps), 'builtwith_lookups': steps.count('builtwith_lookup'), 'credits_spent': charges, 'credits_refunded': refunds}
+    return {'keenable_calls': sum(s in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search') for s in steps), 'builtwith_lookups': steps.count('builtwith_lookup') + steps.count('builtwith_change_lookup'), 'credits_spent': charges, 'credits_refunded': refunds}
 
 def ledger(c, kind, amount, key, campaign_id=None, prospect_id=None, action=None, ref_id=None):
     c.execute('INSERT OR IGNORE INTO ledger VALUES(?,?,?,?,?,?,?,?,?,?)', (uid('led'), 'demo', campaign_id, prospect_id, action or kind, kind, amount, ref_id, key, now()))

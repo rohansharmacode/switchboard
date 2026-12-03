@@ -68,9 +68,11 @@ class ApiTests(unittest.TestCase):
             return searches.pop(0)
         async def fetch(*args, **kwargs):
             return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Plan $20'}]}
+        async def changes(*args, **kwargs):
+            return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
@@ -86,11 +88,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual({p['status'] for p in prospects}, {'qualified', 'unqualified'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
         competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
-        self.assertEqual(competitor['triggers'][0]['type'], 'price_change')
+        self.assertEqual({t['type'] for t in competitor['triggers']}, {'price_change', 'tech_removed'})
+        self.assertIsNone(competitor['triggers'][1]['before_quote'])
         with store.db() as c:
             self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
 

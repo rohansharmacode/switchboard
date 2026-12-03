@@ -85,7 +85,7 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
         counts = store.counters(c, campaign_id)
         if step in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search'):
             counts['keenable_calls'] += 1
-        if step == 'builtwith_lookup':
+        if step in ('builtwith_lookup', 'builtwith_change_lookup'):
             counts['builtwith_lookups'] += 1
         data = {'id': store.uid('evt'), 'ts': store.now(), 'stage': stage, 'step': step, 'message': message, 'source': source, 'credits_delta': delta, 'counters': counts}
         if payment_data:
@@ -183,6 +183,20 @@ async def run(campaign_id):
                 trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': f'{old_prices[0]} → {new_prices[0]}', 'effective_date': None, 'before_quote': old_prices[0], 'after_quote': new_prices[0], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('url'), 'after_snapshot_url': pricing_url}
                 triggers.append(trigger)
                 emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'keenable', event_type='trigger')
+        changes = await providers.builtwith_changes(competitor_domain)
+        emit(campaign_id, 'triggers', 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith')
+        emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+        for result in changes.get('Results', []):
+            if not isinstance(result, dict) or result.get('Lookup') != competitor_domain:
+                continue
+            for change in (result.get('Changes') or {}).get('events', []):
+                change_type = {'technology_added': 'tech_installed', 'technology_removed': 'tech_removed'}.get(change.get('type'))
+                observed = change.get('first_seen_utc') if change_type == 'tech_installed' else change.get('last_seen_utc')
+                if not change_type or not change.get('technology') or not observed:
+                    continue
+                trigger = {'id': store.uid('trg'), 'type': change_type, 'magnitude_text': f"{change['technology']} {change_type.replace('tech_', '')}", 'effective_date': observed[:10], 'before_quote': None, 'after_quote': None, 'before_acquired_at': None, 'after_acquired_at': None, 'source_url': f'https://builtwith.com/{competitor_domain}', 'before_snapshot_url': None, 'after_snapshot_url': None}
+                triggers.append(trigger)
+                emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
         competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
         with store.db() as c:
             if not c.execute("SELECT 1 FROM competitors WHERE campaign_id=? AND json_extract(data, '$.domain')=?", (campaign_id, competitor_domain)).fetchone():

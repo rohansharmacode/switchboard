@@ -60,3 +60,9 @@ async def creem_discount(product_id, prospect_id):
     if not result.get('code'):
         raise ProviderError('Creem discount response missing code')
     return result
+
+async def builtwith_changes(domain):
+    key = os.getenv('BUILTWITH_API_KEY')
+    if not key:
+        raise ProviderError('BUILTWITH_API_KEY is missing')
+    return await request('GET', 'https://api.builtwith.com/change1/api.json', params={'KEY': key, 'LOOKUP': domain})
