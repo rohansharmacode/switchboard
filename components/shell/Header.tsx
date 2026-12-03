@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useWallet } from "@/lib/api/queries";
 import { ReplayBadge } from "./ReplayBadge";
 import { WalletBadge } from "./WalletBadge";
 
@@ -9,6 +12,8 @@ type HeaderProps = {
 };
 
 export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
+  const wallet = useWallet();
+  const live = balance ?? wallet.data?.balance;
   return (
     <header className="h-16 border-b border-rule bg-paper">
       <div className="mx-auto flex h-full max-w-[1360px] items-stretch px-8">
@@ -35,7 +40,7 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
               <ReplayBadge />
             </div>
           )}
-          <WalletBadge balance={balance} low={lowBalance} />
+          <WalletBadge balance={live} low={lowBalance} unavailable={wallet.isError && live === undefined} />
         </div>
       </div>
     </header>

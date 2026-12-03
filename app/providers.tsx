@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { PaymentHost } from "@/components/wallet/PaymentHost";
 import { ApiResponseError, PaymentRequiredError, SchemaMismatchError } from "@/lib/api/errors";
 import { payment } from "@/lib/api/payment";
 import { queryKeys } from "@/lib/api/queries";
@@ -29,5 +30,10 @@ export function Providers({ children }: { children: ReactNode }) {
     () => payment.onPaid(() => void client.invalidateQueries({ queryKey: queryKeys.wallet() })),
     [client],
   );
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      {children}
+      <PaymentHost />
+    </QueryClientProvider>
+  );
 }
