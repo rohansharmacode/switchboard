@@ -53,8 +53,8 @@ Response 201: `Campaign`
 ### GET /api/campaigns/:id
 Response: `Campaign`. Used on reload and for the ROI panel. Includes `roi` when known (see ROI below).
 
-### GET /api/campaigns/:id/estimate (proposal, see Q2)
-Response: `{ "credits_min": 120, "credits_max": 260, "basis": "price list x expected calls" }`. The start button shows this as an estimate.
+### POST /api/campaigns/estimate (proposal, see Q2)
+Request: same body as POST /api/campaigns. Response: `{ "credits_min": 120, "credits_max": 260, "basis": "price list x expected calls" }`. The start button shows this as an estimate.
 
 ### GET /api/campaigns/:id/events (Server-Sent Events)
 `Content-Type: text/event-stream`. One `RunEvent` per `data:` line. Each event has an `id:` line. On reconnect the frontend opens `/events?last_event_id=<id>`; the backend sends only later events (also accept the `Last-Event-ID` header).
@@ -200,7 +200,7 @@ If the backend does not send `roi`, the frontend computes only `credits_spent / 
 
 ## Open questions for the backend teammate
 - Q1. Auth: none, one demo workspace, or an API key header?
-- Q2. Estimate endpoint before the campaign exists: `POST /api/campaigns/estimate` with the same body?
+- Q2. Confirm `POST /api/campaigns/estimate` (the frontend calls this now).
 - Q3. (deferred) Pipeline live updates: SSE on the campaign stream, a separate SSE, or polling?
 - Q4. Money format: minor units plus currency (proposed) or decimal strings?
 - Q5. Where do top-up packs come from: `/api/pricing` or only inside the 402 body?
