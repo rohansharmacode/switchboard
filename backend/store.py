@@ -126,8 +126,10 @@ def counters(c, campaign_id):
     refunds = c.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE campaign_id=? AND kind='refund'", (campaign_id,)).fetchone()[0]
     # Integration counters are derived from persisted step events.
     rows = c.execute('SELECT data FROM stream_events WHERE campaign_id=?', (campaign_id,)).fetchall()
-    steps = [json.loads(r[0]).get('step') for r in rows]
-    return {'keenable_calls': sum(s in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search') for s in steps), 'builtwith_lookups': steps.count('builtwith_lookup') + steps.count('builtwith_change_lookup'), 'credits_spent': charges, 'credits_refunded': refunds}
+    events = [json.loads(r[0]) for r in rows]
+    steps = [e.get('step') for e in events]
+    llm = [e['llm'] for e in events if isinstance(e.get('llm'), dict)]
+    return {'llm_calls': len(llm), 'llm_cost_usd': round(sum(m.get('cost_usd') or 0 for m in llm), 8), 'keenable_calls': sum(s in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search') for s in steps), 'builtwith_lookups': steps.count('builtwith_lookup') + steps.count('builtwith_change_lookup'), 'credits_spent': charges, 'credits_refunded': refunds}
 
 def ledger(c, kind, amount, key, campaign_id=None, prospect_id=None, action=None, ref_id=None, account_id=None):
     account_id = account_id or account_for(c, campaign_id)

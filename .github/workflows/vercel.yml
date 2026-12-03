@@ -62,5 +62,10 @@ jobs:
           version: '0.13.12'
       - run: npm install --global vercel@68.5.0
       - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - run: python3 scripts/check-vercel-env.py .vercel/.env.production.local
       - run: vercel build --prod --token="$VERCEL_TOKEN"
+        env:
+          VERCEL: '1'
+          NEXT_PUBLIC_API_MODE: live
+          NEXT_PUBLIC_API_BASE_URL: /
       - run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

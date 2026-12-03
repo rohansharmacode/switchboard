@@ -118,6 +118,12 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
         if step in ('builtwith_lookup', 'builtwith_change_lookup'):
             counts['builtwith_lookups'] += 1
         data = {'id': store.uid('evt'), 'ts': store.now(), 'stage': stage, 'step': step, 'message': message, 'source': source, 'credits_delta': delta, 'counters': counts}
+        if source == 'llm' and step == 'llm_step':
+            meta = providers.take_llm_meta()
+            if meta:
+                data['llm'] = meta
+                counts['llm_calls'] = counts.get('llm_calls', 0) + 1
+                counts['llm_cost_usd'] = round(counts.get('llm_cost_usd', 0) + meta['cost_usd'], 8)
         if payment_data:
             data['payment'] = payment_data
             data['checkout_url'] = payment_data['checkout_url']
@@ -364,8 +370,8 @@ async def create_campaign(body: CampaignInput):
 
 async def start_campaign(body: CampaignInput, account_id):
     missing = [key for key in ('KEENABLE_API_KEY', 'BUILTWITH_API_KEY') if not os.getenv(key)]
-    if not (os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')):
-        missing.append('ANTHROPIC_API_KEY')
+    if not providers.llm_configured():
+        missing.append('VERDA_API_KEY')
     if missing:
         raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Missing provider configuration: ' + ', '.join(missing)})
     with store.db() as c:

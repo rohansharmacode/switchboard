@@ -205,10 +205,10 @@ describe("live client", () => {
     expect(FakeSource.instances).toHaveLength(1);
   });
 
-  it("live mode with an empty base URL throws a clear error", async () => {
+  it("live mode with an empty base URL uses same-origin relative paths", () => {
     const api = createLiveApi({ baseUrl: () => "", EventSource: FakeSource });
-    await expect(api.getWallet()).rejects.toThrow(/NEXT_PUBLIC_API_BASE_URL/);
-    expect(() => api.subscribeRun("cmp_1", { onEvent: vi.fn() })).toThrow(/NEXT_PUBLIC_API_BASE_URL/);
+    api.subscribeRun("cmp_1", { onEvent: vi.fn() });
+    expect(FakeSource.instances[0].url).toBe("/api/campaigns/cmp_1/events");
   });
 
   it("pricing adapter accepts a bare array or items or prices", () => {

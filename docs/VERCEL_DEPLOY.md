@@ -7,7 +7,7 @@ This repository deploys the Next.js frontend and FastAPI backend in one Vercel p
 1. In the existing Vercel project for `switchboard-five-iota.vercel.app`, set the Framework Preset to **Services** and keep the repository root as the project root. Confirm `main` is the production branch. Enable Fluid Compute.
 2. Connect a Supabase project through the Vercel Marketplace. Use a transaction-pooler PostgreSQL URL (port `6543`) for the backend. The integration supplies `POSTGRES_URL`; if it points to another connection mode, set `DATABASE_URL` to the transaction-pooler URL instead. The backend prefers `DATABASE_URL` when both are present. Keep database credentials in Vercel environment settings.
 3. Add the backend variables below to the Vercel **Production** environment. The frontend build defaults to live API mode and the same-origin `/api` route on Vercel. If `NEXT_PUBLIC_API_MODE` or `NEXT_PUBLIC_API_BASE_URL` already exist in project settings, set them to `live` and `/` respectively (or remove them to use the defaults).
-4. Add the three GitHub Actions secrets below to the repository. The workflow tests every pull request to `main`; after tests pass on a `main` push, it builds and deploys the existing Vercel project. `vercel.json` disables Vercel's separate Git-triggered deployment for `main` to avoid duplicate production releases. Configure the secrets before merging this branch.
+4. Add the three GitHub Actions secrets below to the repository. The workflow tests every pull request to `main`; after tests pass on a `main` push, it checks that the required Vercel Production variables are present, builds in live API mode, and deploys the existing Vercel project. `vercel.json` disables Vercel's separate Git-triggered deployment for `main` to avoid duplicate production releases. Configure the secrets and Production variables before deploying.
 
 ## GitHub Actions secrets
 
@@ -26,7 +26,7 @@ The workflow reads deployment environment variables from Vercel during `vercel p
 | `POSTGRES_URL` or `DATABASE_URL` | Supabase transaction-pooler PostgreSQL connection string. Marketplace integration normally injects `POSTGRES_URL`. |
 | `KEENABLE_API_KEY` | Existing Keenable key from local `backend/.env`. |
 | `BUILTWITH_API_KEY` | Existing BuiltWith key from local `backend/.env`. |
-| `ANTHROPIC_API_KEY` | Existing Anthropic key; use the correctly spelled name on Vercel. |
+| `VERDA_API_KEY` | Verda inference key (already set in the Vercel project for the frontend `/api/llm` routes; the backend reads the same variable). |
 | `CREEM_API_KEY` | Existing Creem **test-mode** API key. |
 | `CREEM_TOPUP_PRODUCT_ID` | Existing 500-credit test product ID. |
 | `CREEM_TEST_MODE` | `true` while using test checkout. |
