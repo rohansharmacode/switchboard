@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -134,6 +135,22 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn('BUILTWITH_API_KEY', response.json()['message'])
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 0)
+
+    def test_validation_errors_use_contract_shape(self):
+        response = self.client.post('/api/campaigns', json={'product_url': 'not a URL'})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()['error'], 'validation_error')
+
+    def test_ledger_is_append_only_at_database_layer(self):
+        with store.db() as c:
+            store.ledger(c, 'topup', 10, 'topup:locked')
+        with self.assertRaises(sqlite3.IntegrityError):
+            with store.db() as c:
+                c.execute("UPDATE ledger SET amount=100 WHERE idempotency_key='topup:locked'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            with store.db() as c:
+                c.execute("DELETE FROM ledger WHERE idempotency_key='topup:locked'")
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 10)
 
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post('/api/webhooks/creem', content=b'{}', headers={'creem-signature': 'bad'})

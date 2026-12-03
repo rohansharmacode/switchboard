@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, HttpUrl
 
 from . import providers, store
@@ -55,6 +56,14 @@ def require_campaign(c, campaign_id):
 @app.exception_handler(HTTPException)
 async def http_error(request, exc):
     return JSONResponse(exc.detail if isinstance(exc.detail, dict) else {'error': 'request_failed', 'message': str(exc.detail)}, status_code=exc.status_code)
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    return JSONResponse({'error': 'validation_error', 'message': 'Invalid request body or query parameters'}, status_code=422)
+
+@app.exception_handler(Exception)
+async def unexpected_error(request, exc):
+    return JSONResponse({'error': 'internal_error', 'message': 'An unexpected error occurred'}, status_code=500)
 
 async def checkout(credits, campaign_id=None):
     product_id = os.getenv('CREEM_TOPUP_PRODUCT_ID')
