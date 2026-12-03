@@ -16,7 +16,9 @@ from pydantic import BaseModel, HttpUrl
 from . import providers, store
 
 PACKS = [{'id': 'pack_500', 'credits': 500, 'price': {'amount': 900, 'currency': 'EUR'}}]
-PRICES = [{'action': 'lead', 'label': 'Lead qualification', 'credits': 40}]
+RUN_CREDITS = int(os.getenv('CREDITS_PER_RUN', '20'))
+LEAD_CREDITS = int(os.getenv('CREDITS_PER_LEAD', '40'))
+PRICES = [{'action': 'run', 'label': 'Campaign run', 'credits': RUN_CREDITS}, {'action': 'lead', 'label': 'Lead qualification', 'credits': LEAD_CREDITS}]
 RUNS = {}
 SUBSCRIBERS: dict[str, set[asyncio.Event]] = {}
 
@@ -136,7 +138,13 @@ async def run(campaign_id):
             if c.execute("SELECT 1 FROM stream_events WHERE campaign_id=? AND event='done'", (campaign_id,)).fetchone():
                 return
             product_url = campaign['product_url']
-        await ensure_balance(campaign_id, 40)
+        with store.db() as c:
+            run_charged = c.execute("SELECT 1 FROM ledger WHERE idempotency_key=?", (f'charge:run:{campaign_id}',)).fetchone() is not None
+        if not run_charged:
+            await ensure_balance(campaign_id, RUN_CREDITS)
+            with store.db() as c:
+                store.ledger(c, 'charge', RUN_CREDITS, f'charge:run:{campaign_id}', campaign_id, action='run')
+            emit(campaign_id, 'competitors', 'counters', 'Run credits charged', 'system', -RUN_CREDITS)
         domain = urlparse(product_url).hostname or ''
         search = await providers.keenable_search(f'{domain} competitors pricing')
         emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
@@ -220,12 +228,12 @@ async def run(campaign_id):
                 evidence_items = [evidence, evidence2]
             else:
                 evidence_items = [evidence]
-            prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else 40}
-            await ensure_balance(campaign_id, 40)
+            prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else LEAD_CREDITS}
+            await ensure_balance(campaign_id, LEAD_CREDITS)
             with store.db() as c:
-                store.ledger(c, 'charge', 40, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
+                store.ledger(c, 'charge', LEAD_CREDITS, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
                 if not recent:
-                    store.ledger(c, 'refund', 40, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
+                    store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
                 c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
             emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -40, event_type='prospect')
             emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
@@ -241,14 +249,14 @@ async def run(campaign_id):
 
 @app.post('/api/campaigns/estimate')
 async def estimate(body: CampaignInput):
-    return {'credits_min': 40, 'credits_max': 400, 'basis': 'up to ten leads at 40 credits each; unqualified leads are refunded'}
+    return {'credits_min': RUN_CREDITS, 'credits_max': RUN_CREDITS + 10 * LEAD_CREDITS, 'basis': 'one run plus up to ten leads; unqualified leads are refunded'}
 
 @app.post('/api/campaigns', status_code=201)
 async def create_campaign(body: CampaignInput):
     with store.db() as c:
-        enough = store.balance(c) >= 40
+        enough = store.balance(c) >= RUN_CREDITS
     if not enough:
-        return JSONResponse(await payment(40), status_code=402)
+        return JSONResponse(await payment(RUN_CREDITS), status_code=402)
     campaign_id = store.uid('cmp')
     domain = urlparse(str(body.product_url)).hostname or ''
     with store.db() as c:

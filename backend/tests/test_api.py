@@ -33,7 +33,7 @@ class ApiTests(unittest.TestCase):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
         self.assertEqual(response.status_code, 402)
         self.assertEqual(response.json()['balance'], 0)
-        self.assertEqual(response.json()['required'], 40)
+        self.assertEqual(response.json()['required'], 20)
         with store.db() as c:
             c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_paused', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
         event = {'id': 'evt_1', 'eventType': 'checkout.completed', 'object': {'id': 'ch_topup', 'order': {'id': 'ord_1'}}}
@@ -79,16 +79,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(prospects), 2)
         self.assertEqual(self.client.get('/api/campaigns/cmp_run/outreach').json(), [])
         self.assertEqual({p['status'] for p in prospects}, {'qualified', 'unqualified'})
-        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
         competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
         self.assertEqual({t['type'] for t in competitor['triggers']}, {'price_change', 'tech_removed'})
         self.assertIsNone(competitor['triggers'][1]['before_quote'])
         with store.db() as c:
             self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
+            self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
         # Replaying the run cannot charge a lead twice.
         with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
             asyncio.run(run('cmp_run'))
-        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post('/api/webhooks/creem', content=b'{}', headers={'creem-signature': 'bad'})
