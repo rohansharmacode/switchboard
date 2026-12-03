@@ -30,9 +30,6 @@ export function WindowBadge({ status, size = "md" }: { status: WindowStatus; siz
       )}
     >
       <span aria-hidden className="relative inline-flex size-1.5">
-        {live && (
-          <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-50 [animation-duration:1.8s] motion-reduce:hidden" />
-        )}
         <span className={cn("relative size-1.5 rounded-full", live ? "bg-accent" : status === "closing" ? "bg-warn" : "bg-ink-3")} />
       </span>
       {text.status[status]}

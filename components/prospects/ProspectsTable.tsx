@@ -71,7 +71,7 @@ function SortHead({
         onClick={() => onSort(k)}
         aria-label={c.table.sortBy(label)}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 font-mono text-micro font-medium tracking-wide uppercase whitespace-nowrap",
+          "inline-flex h-8 items-center gap-1.5 text-label font-medium whitespace-nowrap",
           on ? "text-ink" : "text-ink-2 hover:text-ink",
         )}
       >

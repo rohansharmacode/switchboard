@@ -77,7 +77,7 @@ function CampaignCrumb({ id }: { id: string }) {
         <span className="truncate font-medium">{campaign?.product_name ?? id}</span>
       </Link>
       {campaign && (
-        <Badge variant="outline" className="hidden gap-2 font-mono text-micro tracking-[0.04em] uppercase md:inline-flex">
+        <Badge variant="outline" className="hidden gap-2 font-mono text-micro md:inline-flex">
           <StatusDot tone={STATUS_TONE[campaign.status]} pulse={campaign.status === "running"} />
           {copy.campaign.status[campaign.status]}
         </Badge>

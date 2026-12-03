@@ -33,7 +33,7 @@ function Packs() {
           {packs.map((pack) => (
             <li key={pack.id} className="flex flex-col gap-4 bg-paper p-4">
               <div className="flex items-start justify-between gap-3">
-                <span className="font-mono text-micro tracking-wide text-ink-3 uppercase">{pack.id}</span>
+                <span className="font-mono text-micro text-ink-3">{pack.id}</span>
                 <span className="num font-mono text-lead font-semibold text-ink">{money(pack.price)}</span>
               </div>
               <p className="flex items-baseline gap-1.5">
