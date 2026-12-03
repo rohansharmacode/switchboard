@@ -1,6 +1,9 @@
 // Maps raw backend JSON to the shape in lib/api/types.ts.
 // Backend shape drift is absorbed here and nowhere else.
 // Most functions are identity: the backend follows docs/API_CONTRACT.md.
+// Checked field by field against backend/main.py; __tests__/live-backend.test.ts feeds captured
+// backend payloads through this file. Extra backend fields (prospect qualified, disqualify_reason)
+// are dropped by Zod.
 // The result stays unknown on purpose: client.ts validates it with Zod.
 
 // Run events: the backend proposal (docs/VERDA_SWAP.md section 7) sends split token counts
