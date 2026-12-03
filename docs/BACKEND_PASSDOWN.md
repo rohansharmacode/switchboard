@@ -1,5 +1,7 @@
 # Switchboard — Backend Passdown
 
+> Scope update: Discount offers, per-prospect Creem checkouts, simulated offer payments, and outreach generation are deferred. Creem is used for prepaid run and lead credits only.
+
 > Source of truth for the API shape: `docs/API_CONTRACT.md` (frontend repo).
 > This document covers how the backend fulfils it. Where this doc proposes
 > contract changes, they are listed in "Contract changes" below.

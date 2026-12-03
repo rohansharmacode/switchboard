@@ -54,7 +54,6 @@ class ApiTests(unittest.TestCase):
 
     def test_runner_uses_captured_evidence_and_refunds_stale_lead(self):
         from datetime import datetime, timezone
-        os.environ['CREEM_OFFER_PRODUCT_ID'] = 'prod_offer'
         with store.db() as c:
             c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_run', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
             store.ledger(c, 'topup', 200, 'topup:seed')
@@ -71,28 +70,15 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Plan $20'}]}
         async def changes(*args, **kwargs):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
-        async def discount(*args, **kwargs):
-            return {'code': 'SWITCH40'}
-        async def checkout(*args, **kwargs):
-            return {'id': 'ch_run', 'checkout_url': 'https://checkout.creem.io/ch_run'}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.creem_discount', discount), patch('backend.providers.creem_checkout', checkout):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
         self.assertEqual(len(prospects), 2)
-        drafts = self.client.get('/api/campaigns/cmp_run/outreach').json()
-        self.assertEqual(len(drafts), 1)
-        self.assertEqual(self.client.get('/api/campaigns/cmp_run/prospects').json()[0]['status'], 'offered')
-        self.assertEqual(self.client.get('/api/campaigns/cmp_run/pipeline').json()['funnel']['offered'], 1)
-        self.assertFalse(drafts[0]['checks']['not_on_dnc_list'])
-        draft_id = drafts[0]['id']
-        edited = self.client.patch(f'/api/outreach/{draft_id}', json={'subject': 'New subject', 'body': 'Plain text'}).json()
-        self.assertFalse(edited['checks']['evidence_linked'])
-        self.assertEqual(self.client.post(f'/api/outreach/{draft_id}/approve').json()['status'], 'approved')
-        self.assertEqual(self.client.post(f'/api/outreach/{draft_id}/reject').json()['status'], 'rejected')
-        self.assertEqual({p['status'] for p in prospects}, {'offered', 'unqualified'})
+        self.assertEqual(self.client.get('/api/campaigns/cmp_run/outreach').json(), [])
+        self.assertEqual({p['status'] for p in prospects}, {'qualified', 'unqualified'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
         competitor = self.client.get('/api/campaigns/cmp_run/competitors').json()[0]
         self.assertEqual({t['type'] for t in competitor['triggers']}, {'price_change', 'tech_removed'})
@@ -100,51 +86,9 @@ class ApiTests(unittest.TestCase):
         with store.db() as c:
             self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.creem_discount', discount), patch('backend.providers.creem_checkout', checkout):
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 160)
-
-    def test_offer_payment_updates_pipeline_and_simulated_fallback(self):
-        prospect = {'id': 'pro_one', 'company': 'One', 'domain': 'one.com', 'competitor_used': 'rival.com', 'tech': [], 'intent_score': 80, 'evidence': [], 'status': 'offered', 'qualified': True, 'credits_refunded': 0}
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_paid', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
-            c.execute('INSERT INTO prospects VALUES(?,?,?)', ('pro_one', 'cmp_paid', json.dumps(prospect)))
-            c.execute('INSERT INTO offers VALUES(?,?,?)', ('off_one', 'pro_one', json.dumps({'id': 'off_one'})))
-            c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_offer', 'offer', 'cmp_paid', 'pro_one', 'demo', 0, 'https://checkout.creem.io/ch_offer'))
-        event = {'id': 'evt_paid', 'eventType': 'checkout.completed', 'object': {'id': 'ch_offer', 'order': {'id': 'ord_paid', 'amount': 2940, 'currency': 'EUR'}}}
-        raw = json.dumps(event).encode()
-        headers = {'creem-signature': hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()}
-        self.assertEqual(self.client.post('/api/webhooks/creem', content=raw, headers=headers).status_code, 200)
-        pipeline = self.client.get('/api/campaigns/cmp_paid/pipeline').json()
-        self.assertEqual(pipeline['funnel']['paid'], 1)
-        self.assertEqual(pipeline['events'][0]['offer_id'], 'off_one')
-        self.assertEqual(pipeline['events'][0]['amount']['amount'], 2940)
-        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/prospects').json()[0]['status'], 'won')
-        # A simulated fallback cannot duplicate an already verified payment.
-        fallback = self.client.post('/api/dev/simulate-paid', json={'checkout_id': 'ch_offer'}).json()
-        self.assertFalse(fallback['simulated'])
-        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['funnel']['paid'], 1)
-        with store.db() as c:
-            prospect['id'] = 'pro_two'
-            prospect['domain'] = 'two.com'
-            c.execute('INSERT INTO prospects VALUES(?,?,?)', ('pro_two', 'cmp_paid', json.dumps(prospect)))
-            c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_two', 'offer', 'cmp_paid', 'pro_two', 'demo', 0, 'https://checkout.creem.io/ch_two'))
-        self.assertTrue(self.client.post('/api/dev/simulate-paid', json={'checkout_id': 'ch_two'}).json()['simulated'])
-        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['funnel']['paid'], 2)
-        event['id'] = 'evt_two'
-        event['object']['id'] = 'ch_two'
-        event['object']['order']['id'] = 'ord_two'
-        raw = json.dumps(event).encode()
-        headers['creem-signature'] = hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()
-        self.assertEqual(self.client.post('/api/webhooks/creem', content=raw, headers=headers).status_code, 200)
-        self.assertEqual(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['funnel']['paid'], 2)
-        self.assertFalse(self.client.get('/api/campaigns/cmp_paid/pipeline').json()['events'][1]['simulated'])
-        with store.db() as c:
-            events = [json.loads(r[0]) for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_paid' ORDER BY seq")]
-        self.assertEqual(events[0]['step'], 'paid')
-        self.assertTrue(events[1]['simulated'])
-        self.assertFalse(events[2].get('simulated', False))
-
 
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post('/api/webhooks/creem', content=b'{}', headers={'creem-signature': 'bad'})

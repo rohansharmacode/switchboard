@@ -27,13 +27,10 @@ def init():
         CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY, product_name TEXT NOT NULL, product_url TEXT NOT NULL, region TEXT, icp TEXT, status TEXT NOT NULL, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS competitors(id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS prospects(id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, data TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS offers(id TEXT PRIMARY KEY, prospect_id TEXT NOT NULL, data TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS drafts(id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ledger(id TEXT PRIMARY KEY, account_id TEXT NOT NULL, campaign_id TEXT, prospect_id TEXT, action TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0), ref_id TEXT, idempotency_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS checkout_links(id TEXT PRIMARY KEY, kind TEXT NOT NULL, campaign_id TEXT, prospect_id TEXT, account_id TEXT NOT NULL, credits INTEGER NOT NULL DEFAULT 0, url TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS processed_webhooks(event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS purchases(purchase_id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS pipeline_events(id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, prospect_id TEXT NOT NULL, type TEXT NOT NULL, creem_event_id TEXT UNIQUE, simulated INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS stream_events(campaign_id TEXT NOT NULL, seq INTEGER NOT NULL, event TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(campaign_id, seq));
         ''')
 

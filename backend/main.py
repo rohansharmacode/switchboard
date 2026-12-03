@@ -44,13 +44,6 @@ class CampaignInput(BaseModel):
 class TopupInput(BaseModel):
     pack_id: str
 
-class DraftPatch(BaseModel):
-    subject: str
-    body: str
-
-class SimulateInput(BaseModel):
-    checkout_id: str
-
 def require_campaign(c, campaign_id):
     row = c.execute('SELECT * FROM campaigns WHERE id=?', (campaign_id,)).fetchone()
     if not row:
@@ -61,26 +54,26 @@ def require_campaign(c, campaign_id):
 async def http_error(request, exc):
     return JSONResponse(exc.detail if isinstance(exc.detail, dict) else {'error': 'request_failed', 'message': str(exc.detail)}, status_code=exc.status_code)
 
-async def checkout(kind, credits, campaign_id=None, prospect_id=None, product_id=None, discount_code=None):
-    product_id = product_id or os.getenv('CREEM_TOPUP_PRODUCT_ID')
+async def checkout(credits, campaign_id=None):
+    product_id = os.getenv('CREEM_TOPUP_PRODUCT_ID')
     if not product_id:
         raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'CREEM_TOPUP_PRODUCT_ID is missing'})
     request_id = store.uid('req')
     try:
-        result = await providers.creem_checkout(product_id, request_id, {'kind': kind, 'campaign_id': campaign_id or '', 'prospect_id': prospect_id or ''}, discount_code=discount_code)
+        result = await providers.creem_checkout(product_id, request_id, {'kind': 'topup', 'campaign_id': campaign_id or ''})
     except providers.ProviderError as exc:
         raise HTTPException(502, detail={'error': 'provider_error', 'message': str(exc)}) from exc
     with store.db() as c:
-        c.execute('INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)', (result['id'], kind, campaign_id, prospect_id, 'demo', credits, result['checkout_url']))
+        c.execute('INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)', (result['id'], 'topup', campaign_id, None, 'demo', credits, result['checkout_url']))
     return result['checkout_url']
 
 async def payment(required, campaign_id=None):
     with store.db() as c:
         current = store.balance(c)
-    url = await checkout('topup', PACKS[0]['credits'], campaign_id=campaign_id)
+    url = await checkout(PACKS[0]['credits'], campaign_id=campaign_id)
     return {'error': 'payment_required', 'balance': current, 'required': required, 'checkout_url': url, 'packs': PACKS}
 
-def emit(campaign_id, stage, step, message, source='system', delta=0, payment_data=None, event_type=None, simulated=False):
+def emit(campaign_id, stage, step, message, source='system', delta=0, payment_data=None, event_type=None):
     with store.db() as c:
         counts = store.counters(c, campaign_id)
         if step in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search'):
@@ -90,8 +83,6 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
         data = {'id': store.uid('evt'), 'ts': store.now(), 'stage': stage, 'step': step, 'message': message, 'source': source, 'credits_delta': delta, 'counters': counts}
         if payment_data:
             data['payment'] = payment_data
-        if simulated:
-            data['simulated'] = True
         store.publish(c, campaign_id, event_type or step, data)
     for subscriber in SUBSCRIBERS.get(campaign_id, set()):
         subscriber.set()
@@ -236,13 +227,8 @@ async def run(campaign_id):
                 if not recent:
                     store.ledger(c, 'refund', 40, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
                 c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
-                if recent:
-                    draft = make_draft(prospect)
-                    c.execute('INSERT OR IGNORE INTO drafts VALUES(?,?,?)', (draft['id'], campaign_id, json.dumps(draft)))
             emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -40, event_type='prospect')
             emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
-            if recent:
-                await create_offer(prospect_id)
         with store.db() as c:
             c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))
         emit(campaign_id, 'done', 'done', 'Campaign complete', event_type='done')
@@ -275,8 +261,7 @@ def campaign_response(campaign_id):
         row = require_campaign(c, campaign_id)
         counts = store.counters(c, campaign_id)
         qualified = c.execute("SELECT COUNT(*) FROM prospects WHERE campaign_id=? AND json_extract(data,'$.qualified')=1", (campaign_id,)).fetchone()[0]
-        offered = c.execute('SELECT COUNT(*) FROM offers WHERE prospect_id IN (SELECT id FROM prospects WHERE campaign_id=?)', (campaign_id,)).fetchone()[0]
-    return {'id': row['id'], 'product_name': row['product_name'], 'product_url': row['product_url'], 'status': row['status'], 'created_at': row['created_at'], 'roi': {'credits_spent': counts['credits_spent'], 'qualified_leads': qualified, 'cost_per_qualified_lead': round((counts['credits_spent']-counts['credits_refunded'])/qualified, 2) if qualified else None, 'offers_sent': offered, 'pipeline_value': None, 'pipeline_value_is_estimate': True}}
+    return {'id': row['id'], 'product_name': row['product_name'], 'product_url': row['product_url'], 'status': row['status'], 'created_at': row['created_at'], 'roi': {'credits_spent': counts['credits_spent'], 'qualified_leads': qualified, 'cost_per_qualified_lead': round((counts['credits_spent']-counts['credits_refunded'])/qualified, 2) if qualified else None, 'offers_sent': 0, 'pipeline_value': None, 'pipeline_value_is_estimate': True}}
 
 @app.get('/api/campaigns/{campaign_id}')
 async def get_campaign(campaign_id: str):
@@ -331,87 +316,11 @@ async def prospects(campaign_id: str, competitor: str | None = None, min_score: 
         items = [json.loads(r[0]) for r in c.execute('SELECT data FROM prospects WHERE campaign_id=?', (campaign_id,))]
     return [p for p in items if (not competitor or p['competitor_used'] == competitor) and p['intent_score'] >= min_score]
 
-def draft_checks(subject, body):
-    return {'opt_out_link': 'reply stop' in body.lower() or 'unsubscribe' in body.lower(), 'evidence_linked': 'https://' in body or 'http://' in body, 'not_on_dnc_list': False}
-
-def make_draft(prospect):
-    evidence_url = prospect['evidence'][0]['url']
-    subject = f"A switching option for {prospect['company']}"
-    body = f"We noticed {prospect['company']} uses {prospect['competitor_used']} ({evidence_url}). If a change is on your roadmap, we can share an alternative. Reply STOP to opt out."
-    return {'id': 'drf_' + prospect['id'][4:], 'prospect_id': prospect['id'], 'channel': 'email', 'subject': subject, 'body': body, 'checks': draft_checks(subject, body), 'status': 'pending'}
-
-def update_draft(draft_id, status=None, patch=None):
-    with store.db() as c:
-        row = c.execute('SELECT data FROM drafts WHERE id=?', (draft_id,)).fetchone()
-        if not row:
-            raise HTTPException(404, detail={'error': 'not_found', 'message': 'Draft not found'})
-        draft = json.loads(row['data'])
-        if patch:
-            draft['subject'] = patch.subject
-            draft['body'] = patch.body
-            draft['checks'] = draft_checks(patch.subject, patch.body)
-        if status:
-            draft['status'] = status
-        c.execute('UPDATE drafts SET data=? WHERE id=?', (json.dumps(draft), draft_id))
-    return draft
-
-@app.post('/api/outreach/{draft_id}/approve')
-async def approve_draft(draft_id: str):
-    return update_draft(draft_id, status='approved')
-
-@app.post('/api/outreach/{draft_id}/reject')
-async def reject_draft(draft_id: str):
-    return update_draft(draft_id, status='rejected')
-
-@app.patch('/api/outreach/{draft_id}')
-async def patch_draft(draft_id: str, patch: DraftPatch):
-    return update_draft(draft_id, patch=patch)
-
 @app.get('/api/campaigns/{campaign_id}/outreach')
 async def outreach(campaign_id: str):
     with store.db() as c:
         require_campaign(c, campaign_id)
-        return [json.loads(r[0]) for r in c.execute('SELECT data FROM drafts WHERE campaign_id=?', (campaign_id,))]
-
-async def create_offer(prospect_id):
-    with store.db() as c:
-        row = c.execute('SELECT campaign_id,data FROM prospects WHERE id=?', (prospect_id,)).fetchone()
-        if not row:
-            raise HTTPException(404, detail={'error': 'not_found'})
-        existing = c.execute('SELECT data FROM offers WHERE prospect_id=?', (prospect_id,)).fetchone()
-        if existing:
-            return json.loads(existing[0])
-        prospect = json.loads(row['data'])
-        if not prospect['qualified']:
-            raise HTTPException(422, detail={'error': 'unqualified_prospect'})
-        campaign_id = row['campaign_id']
-    product_id = os.getenv('CREEM_OFFER_PRODUCT_ID')
-    if not product_id:
-        raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'CREEM_OFFER_PRODUCT_ID is missing'})
-    try:
-        discount = await providers.creem_discount(product_id, prospect_id)
-    except providers.ProviderError as exc:
-        raise HTTPException(502, detail={'error': 'provider_error', 'message': str(exc)}) from exc
-    url = await checkout('offer', 0, campaign_id, prospect_id, product_id, discount['code'])
-    offer = {'id': store.uid('off'), 'prospect_id': prospect_id, 'trigger_id': prospect.get('trigger_id'), 'discount_code': discount['code'], 'percent_off': 40, 'months': 3, 'checkout_url': url, 'rationale': 'Switching offer based on verified competitor evidence', 'test_mode': os.getenv('CREEM_TEST_MODE') == 'true'}
-    with store.db() as c:
-        c.execute('INSERT INTO offers VALUES(?,?,?)', (offer['id'], prospect_id, json.dumps(offer)))
-        prospect['status'] = 'offered'
-        c.execute('UPDATE prospects SET data=? WHERE id=?', (json.dumps(prospect), prospect_id))
-    emit(campaign_id, 'offers', 'offer', f'Created offer for {prospect["company"]}', 'creem', event_type='offer')
-    return offer
-
-@app.post('/api/prospects/{prospect_id}/offer')
-async def offer_endpoint(prospect_id: str):
-    return await create_offer(prospect_id)
-
-@app.get('/api/campaigns/{campaign_id}/pipeline')
-async def pipeline(campaign_id: str):
-    with store.db() as c:
-        require_campaign(c, campaign_id)
-        prospects = [json.loads(r[0]) for r in c.execute('SELECT data FROM prospects WHERE campaign_id=?', (campaign_id,))]
-        events = [json.loads(r[0]) for r in c.execute('SELECT data FROM pipeline_events WHERE campaign_id=?', (campaign_id,))]
-    return {'funnel': {'prospects': len(prospects), 'qualified': sum(p['qualified'] for p in prospects), 'offered': sum(p['status'] in ('offered','won') for p in prospects), 'checkout_opened': 0, 'paid': len(events)}, 'events': events}
+    return []  # Outreach is deferred.
 
 @app.get('/api/wallet')
 async def wallet():
@@ -429,7 +338,7 @@ async def topup(body: TopupInput):
     pack = next((p for p in PACKS if p['id']==body.pack_id), None)
     if not pack:
         raise HTTPException(404, detail={'error': 'not_found', 'message': 'Unknown pack'})
-    return {'checkout_url': await checkout('topup', pack['credits'])}
+    return {'checkout_url': await checkout(pack['credits'])}
 
 @app.post('/api/webhooks/creem')
 async def creem_webhook(request: Request):
@@ -447,62 +356,20 @@ async def creem_webhook(request: Request):
     with store.db() as c:
         if c.execute('SELECT 1 FROM processed_webhooks WHERE event_id=?', (event_id,)).fetchone():
             return {'ok': True}
-        if event_type in ('checkout.completed', 'subscription.paid'):
-            checkout_id = obj.get('id') if event_type == 'checkout.completed' else (obj.get('checkout') or {}).get('id') if isinstance(obj.get('checkout'), dict) else obj.get('checkout')
-            link = c.execute('SELECT * FROM checkout_links WHERE id=?', (checkout_id,)).fetchone() if checkout_id else None
+        emit_paid_after = []
+        if event_type == 'checkout.completed':
+            checkout_id = obj.get('id')
+            link = c.execute("SELECT * FROM checkout_links WHERE id=? AND kind='topup'", (checkout_id,)).fetchone() if checkout_id else None
             if not link:
-                raise HTTPException(404, detail={'error': 'unknown_checkout', 'message': 'Checkout link not found'})
+                raise HTTPException(404, detail={'error': 'unknown_checkout', 'message': 'Top-up checkout not found'})
             order = obj.get('order') or {}
             purchase_id = order.get('id') if isinstance(order, dict) else order
             purchase_id = purchase_id or checkout_id
             if not c.execute('SELECT 1 FROM purchases WHERE purchase_id=?', (purchase_id,)).fetchone():
                 c.execute('INSERT INTO purchases VALUES(?,?)', (purchase_id, store.now()))
-                if link['kind'] == 'topup':
-                    store.ledger(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id)
-                    targets = [link['campaign_id']] if link['campaign_id'] else [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")]
-                    emit_paid_after = [(target, True) for target in targets]
-                else:
-                    paid = record_paid(c, link, event_id, obj, False)
-                    emit_paid_after = [(paid[0], False)]
-            else:
-                emit_paid_after = []
-        else:
-            emit_paid_after = []
+                store.ledger(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id)
+                emit_paid_after = [link['campaign_id']] if link['campaign_id'] else [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")]
         c.execute('INSERT INTO processed_webhooks VALUES(?,?)', (event_id, store.now()))
-    for campaign_id, is_topup in emit_paid_after:
-        emit(campaign_id, 'pipeline' if not is_topup else 'prospects', 'paid', 'Top-up paid' if is_topup else 'Offer paid', 'creem', event_type='paid')
+    for campaign_id in emit_paid_after:
+        emit(campaign_id, 'prospects', 'paid', 'Top-up paid', 'creem', event_type='paid')
     return {'ok': True}
-
-def record_paid(c, link, event_id, obj, simulated):
-    order = obj.get('order') or {}
-    amount = {'amount': order.get('amount'), 'currency': order.get('currency')} if isinstance(order, dict) and isinstance(order.get('amount'), int) and order.get('currency') else None
-    offer_row = c.execute('SELECT id FROM offers WHERE prospect_id=?', (link['prospect_id'],)).fetchone()
-    data = {'id': store.uid('pev'), 'ts': store.now(), 'type': 'paid', 'prospect_id': link['prospect_id'], 'offer_id': offer_row['id'] if offer_row else None, 'simulated': simulated}
-    if amount:
-        data['amount'] = amount
-    prior_sim = c.execute('SELECT id,data FROM pipeline_events WHERE creem_event_id=?', ('sim:' + link['id'],)).fetchone() if not simulated else None
-    if prior_sim:
-        data['id'] = prior_sim['id']
-        c.execute('UPDATE pipeline_events SET creem_event_id=?, simulated=0, data=? WHERE id=?', (event_id, json.dumps(data), data['id']))
-    else:
-        c.execute('INSERT INTO pipeline_events VALUES(?,?,?,?,?,?,?,?)', (data['id'], link['campaign_id'], link['prospect_id'], 'paid', event_id, int(simulated), json.dumps(data), data['ts']))
-    prospect_row = c.execute('SELECT data FROM prospects WHERE id=?', (link['prospect_id'],)).fetchone()
-    if prospect_row:
-        prospect = json.loads(prospect_row['data'])
-        prospect['status'] = 'won'
-        c.execute('UPDATE prospects SET data=? WHERE id=?', (json.dumps(prospect), link['prospect_id']))
-    return (link['campaign_id'], link['prospect_id'], False)
-
-@app.post('/api/dev/simulate-paid')
-async def simulate_paid(body: SimulateInput):
-    if os.getenv('CREEM_TEST_MODE') != 'true':
-        raise HTTPException(404, detail={'error': 'not_found'})
-    with store.db() as c:
-        link = c.execute("SELECT * FROM checkout_links WHERE id=? AND kind='offer'", (body.checkout_id,)).fetchone()
-        if not link:
-            raise HTTPException(404, detail={'error': 'not_found'})
-        if c.execute('SELECT 1 FROM pipeline_events WHERE prospect_id=? AND type=\'paid\'', (link['prospect_id'],)).fetchone():
-            return {'ok': True, 'simulated': False}
-        record_paid(c, link, 'sim:'+body.checkout_id, {}, True)
-    emit(link['campaign_id'], 'pipeline', 'paid', 'Simulated offer payment', 'system', event_type='paid', simulated=True)
-    return {'ok': True, 'simulated': True}
