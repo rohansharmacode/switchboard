@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -198,6 +199,35 @@ def same_page(left, right):
     a, b = urlparse(left), urlparse(right)
     return (a.scheme, (a.hostname or '').removeprefix('www.'), a.path.rstrip('/'), a.query) == (b.scheme, (b.hostname or '').removeprefix('www.'), b.path.rstrip('/'), b.query)
 
+def real_company_domain(value):
+    if not isinstance(value, str):
+        return None
+    domain = value.strip().lower().removeprefix('www.')
+    if not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}', domain):
+        return None
+    if domain in ('example.com', 'example.net', 'example.org') or domain.endswith(('.example', '.test', '.invalid', '.localhost', '.example.com', '.example.net', '.example.org')):
+        return None
+    return domain
+
+def relevant_evidence_result(payload, company_domain):
+    results = payload.get('results', []) if isinstance(payload, dict) else []
+    if not isinstance(results, list):
+        return None
+    brand = company_domain.split('.')[0].replace('-', ' ')
+    for item in results[:10]:
+        if not isinstance(item, dict) or not isinstance(item.get('url'), str) or not isinstance(item.get('snippet'), str) or not capture(item):
+            continue
+        parsed = urlparse(item['url'])
+        if parsed.scheme not in ('http', 'https') or not parsed.hostname:
+            continue
+        text = f"{item.get('title', '')} {item['snippet']}".lower()
+        host = parsed.hostname.lower().removeprefix('www.')
+        company_site = host == company_domain or host.endswith('.' + company_domain)
+        named_in_text = company_domain in text or (len(brand) >= 5 and re.search(r'(?<!\w)' + re.escape(brand) + r'(?!\w)', text))
+        if company_site or named_in_text:
+            return item
+    return None
+
 async def run(campaign_id):
     try:
         with store.db() as c:
@@ -323,41 +353,62 @@ async def run(campaign_id):
             records = listing.get('Results') or []
             if isinstance(records, dict):
                 records = records.get('R11') or records.get('R9') or []
-            for item in records[:10]:
+            valid_records = []
+            now_epoch = int(datetime.now(timezone.utc).timestamp())
+            for item in records[:50] if isinstance(records, list) else []:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    first_epoch, last_epoch = int(item.get('FD')), int(item.get('LD'))
+                except (TypeError, ValueError):
+                    continue
+                if first_epoch <= 0 or last_epoch < first_epoch or last_epoch > now_epoch + 86400:
+                    continue
+                valid_records.append((last_epoch, first_epoch, item))
+            for last_epoch, first_epoch, item in sorted(valid_records, reverse=True, key=lambda row: row[0]):
                 with store.db() as c:
                     if c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0] >= max_leads():
                         break
-                if not isinstance(item, dict) or not item.get('D'):
-                    continue
-                domain = item['D']
-                if not item.get('FD') or not item.get('LD'):
+                domain = real_company_domain(item.get('D'))
+                if not domain or domain in (urlparse(product_url).hostname, competitor_domain):
                     continue
                 prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
                 with store.db() as c:
                     if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
                         continue
-                first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
-                last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
-                evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).isoformat().replace('+00:00', 'Z')}
+                first = datetime.fromtimestamp(first_epoch, timezone.utc).date().isoformat()
+                last = datetime.fromtimestamp(last_epoch, timezone.utc).date().isoformat()
+                evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(last_epoch, timezone.utc).isoformat().replace('+00:00', 'Z')}
                 age_days = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days
                 recent = 0 <= age_days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
-                evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
-                emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
-                emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')
-                found = first_result(evidence_search)
-                if isinstance(found, dict) and found.get('url') and found.get('snippet') and capture(found):
-                    evidence2 = {'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)}
-                    evidence_items = [evidence, evidence2]
+                evidence_items = [evidence]
+                metadata = item.get('META') if isinstance(item.get('META'), dict) else {}
+                company = metadata.get('CompanyName') if isinstance(metadata.get('CompanyName'), str) and metadata['CompanyName'].strip() else domain.split('.')[0].replace('-', ' ').title()
+                if recent:
+                    evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
+                    evidence_cached = evidence_search.get('_switchboard_cache_hit', False)
+                    emit(campaign_id, 'evidence', 'evidence_cache_hit' if evidence_cached else 'evidence_search', f'Searched evidence for {domain}', 'keenable', event_type='step' if evidence_cached else None)
+                    emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')
+                    found = relevant_evidence_result(evidence_search, domain)
+                    if found:
+                        evidence_items.append({'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)})
+                    candidate = {'domain': domain, 'company_name': company, 'country': metadata.get('Country'), 'industry': metadata.get('Vertical'), 'employees': item.get('E'), 'technology': name, 'first_seen': first, 'last_seen': last, 'price_change': next((t.get('magnitude_text') for t in triggers if t.get('type') == 'price_change'), None)}
+                    assessment = await providers.assess_prospect(product_url, campaign['icp'], campaign['region'], name, candidate, evidence_items)
+                    qualified = assessment['qualified']
+                    score = assessment['intent_score']
+                    reason = assessment['reason']
+                    assess_cached = assessment.get('_switchboard_cache_hit', False)
+                    emit(campaign_id, 'prospects', 'llm_cache_hit' if assess_cached else 'llm_step', f'Assessed fit for {domain}', 'llm', event_type='step')
                 else:
-                    evidence_items = [evidence]
-                prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else LEAD_CREDITS}
+                    qualified, score, reason = False, 0, 'Competitor technology was last detected outside the recency window.'
+                prospect = {'id': prospect_id, 'company': company, 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': score, 'evidence': evidence_items, 'status': 'qualified' if qualified else 'unqualified', 'qualified': qualified, 'qualification_reason': reason, 'disqualify_reason': None if qualified else reason, 'credits_refunded': 0 if qualified else LEAD_CREDITS}
                 def record_lead(c):
                     store.ledger(c, 'charge', LEAD_CREDITS, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
-                    if not recent:
+                    if not qualified:
                         store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
                     c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
                 await charge_with(campaign_id, LEAD_CREDITS, f'charge:{prospect_id}', record_lead)
-                emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -LEAD_CREDITS, event_type='prospect')
+                emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if qualified else f'Refunded {domain}', 'builtwith', 0 if not qualified else -LEAD_CREDITS, event_type='prospect')
                 emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
         with store.db() as c:
             c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))

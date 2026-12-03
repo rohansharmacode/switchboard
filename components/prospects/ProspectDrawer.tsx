@@ -73,7 +73,11 @@ function EvidenceTimeline({ evidence }: { evidence: Evidence[] }) {
                   {formatDate(e.acquired_at)}
                 </time>
               </div>
-              <blockquote className="border-l-2 border-rule pl-3 text-body leading-snug">&ldquo;{e.quote}&rdquo;</blockquote>
+              {e.quote ? (
+                <blockquote className="border-l-2 border-rule pl-3 text-body leading-snug">&ldquo;{e.quote}&rdquo;</blockquote>
+              ) : (
+                <p className="text-body text-ink-2">BuiltWith detected competitor technology on this domain. See the technology history for dates.</p>
+              )}
               <a
                 href={e.url}
                 target="_blank"
@@ -167,6 +171,12 @@ export function ProspectDrawer({ prospect, competitors, campaignId, onClose }: P
               </dl>
               {prospect.status === "unqualified" && (
                 <p className="mt-3 font-mono text-small text-good">{copy.prospects.refunded(prospect.credits_refunded)}</p>
+              )}
+              {prospect.qualification_reason && (
+                <div className="mt-3 rounded-card border border-rule-soft bg-paper-3 px-4 py-3">
+                  <span className="label">Fit assessment</span>
+                  <p className="mt-1 text-body text-ink-2">{prospect.qualification_reason}</p>
+                </div>
               )}
             </SheetHeader>
 

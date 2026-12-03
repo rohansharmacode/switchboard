@@ -202,6 +202,8 @@ export const Prospect = z.object({
   evidence: z.array(Evidence),
   status: ProspectStatus,
   credits_refunded: Credits.default(0),
+  qualification_reason: z.string().optional(),
+  disqualify_reason: z.string().nullable().optional(),
 });
 export type Prospect = z.infer<typeof Prospect>;
 

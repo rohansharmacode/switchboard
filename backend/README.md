@@ -16,6 +16,8 @@ Keenable, BuiltWith, and Anthropic keys are required for a live run. The standar
 
 Locally, the FastAPI process runs campaigns and stores stream events in SQLite. Use a single Uvicorn worker for that mode.
 
+For live lead discovery, BuiltWith Lists supplies actual domains, detection dates, and any available company metadata. The runner skips reserved example domains and the user's own or competitor domain, checks Keenable results for an explicit mention of each account before attaching them as evidence, and asks Anthropic to assess the account against the campaign's product URL, region, and ICP. The assessment and source queries are cached; the prospect response includes a fit reason and cited evidence. A stale detection or rejected account is refunded. Company accounts are the current lead unit; named contacts and outreach remain deferred. Time Machine access is an Early Access Keenable feature: if the key lacks access or no stored copy exists, the run continues without a historical price claim.
+
 On Vercel, campaign runs use the `switchboard-campaigns` queue and the subscriber in `worker.py`. The subscriber claims a database lease before processing a campaign; retries cannot run the same campaign concurrently. Stream events live in PostgreSQL, and SSE polls that store across function instances. A paused run returns control to the queue and is rescheduled after a credit top-up. Supabase's Vercel Marketplace integration supplies `POSTGRES_URL`; use its transaction pooler connection string. The backend disables prepared statements for that mode.
 
 ## Vercel deployment

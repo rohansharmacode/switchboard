@@ -119,6 +119,7 @@ Response: `Prospect[]`
     "acquired_at": "2026-09-12T00:00:00Z"
   }],
   "status": "qualified",
+  "qualification_reason": "Recent competitor technology use fits the target account profile",
   "credits_refunded": 0
 }
 ```
@@ -126,6 +127,7 @@ Response: `Prospect[]`
 - `evidence.kind`: `review` | `alternatives_post` | `job_ad` | `complaint` | `social` | `other`.
 - `status`: `new` | `qualified` | `unqualified` | `offered` | `won`.
 - `credits_refunded`: credits returned when the prospect is unqualified.
+- `qualification_reason`: optional fit assessment based on the stated ICP, region, BuiltWith metadata, and cited Keenable evidence. It is an inference, not a quoted source fact.
 
 ### POST /api/prospects/:id/offer (DEFERRED)
 Response: `Offer`

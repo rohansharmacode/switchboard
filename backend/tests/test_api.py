@@ -12,13 +12,16 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from backend import store
-from backend.main import app, run, ensure_balance, historical_as_of, max_competitors, RunPaused
+from backend.main import app, run, ensure_balance, historical_as_of, max_competitors, real_company_domain, relevant_evidence_result, RunPaused
 
 async def select_all(product_url, candidates):
     return list(range(min(3, len(candidates))))
 
 async def no_history(*args, **kwargs):
     return {'results': [{'status': 'not_captured'}]}
+
+async def assess_fit(*args, **kwargs):
+    return {'qualified': True, 'intent_score': 58, 'reason': 'Recent competitor technology use fits the target account profile.'}
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -109,7 +112,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze), patch('backend.providers.assess_prospect', assess_fit):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
@@ -126,7 +129,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze), patch('backend.providers.assess_prospect', assess_fit):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
@@ -189,6 +192,74 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(calls, [('POST', 'https://api.keenable.ai/v1/time-machine/fetch', {'urls': ['https://rival.com/pricing'], 'as_of': as_of, 'content': {'max_chars': 12000}})])
         self.assertFalse(first.get('_switchboard_cache_hit', False))
         self.assertTrue(second['_switchboard_cache_hit'])
+
+    def test_evidence_must_name_the_prospect_and_rejects_placeholder_domains(self):
+        now = store.now()
+        results = {'results': [
+            {'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle fees are high', 'acquired_at': now},
+            {'url': 'https://reddit.com/r/saas/fit', 'title': 'Fit.com considers alternatives', 'snippet': 'Fit.com is evaluating Paddle alternatives', 'acquired_at': now},
+        ]}
+        self.assertEqual(relevant_evidence_result(results, 'fit.com')['url'], 'https://reddit.com/r/saas/fit')
+        self.assertIsNone(relevant_evidence_result({'results': results['results'][:1]}, 'fit.com'))
+        self.assertIsNone(real_company_domain('fake.example.com'))
+        self.assertEqual(real_company_domain('Fit.com'), 'fit.com')
+
+    def test_anthropic_prospect_assessment_is_cached_and_limits_uncited_intent(self):
+        from backend import providers
+        calls = []
+        async def fake_request(method, url, **kwargs):
+            calls.append((url, kwargs['payload']))
+            return {'content': [{'type': 'text', 'text': '{"qualified":true,"intent_score":89,"reason":"Detected competitor use fits the ICP."}'}]}
+        candidate = {'domain': 'fit.com', 'company_name': 'Fit Inc', 'technology': 'Paddle', 'last_seen': '2026-12-01'}
+        evidence = [{'source': 'builtwith', 'url': 'https://builtwith.com/fit.com', 'quote': None, 'acquired_at': store.now()}]
+        with patch('backend.providers.request', fake_request):
+            first = asyncio.run(providers.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
+            second = asyncio.run(providers.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
+        self.assertEqual(first['intent_score'], 60)
+        self.assertTrue(first['qualified'])
+        self.assertTrue(second['_switchboard_cache_hit'])
+        self.assertEqual(len(calls), 1)
+        self.assertIn('B2B SaaS', calls[0][1]['messages'][0]['content'])
+        self.assertIn('fit.com', calls[0][1]['messages'][0]['content'])
+
+    def test_agentic_leads_use_real_metadata_and_relevant_keenable_evidence(self):
+        from datetime import datetime, timezone
+        epoch = int(datetime.now(timezone.utc).timestamp())
+        with store.db() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_gtm', 'Creem', 'https://creem.io', 'US', 'B2B SaaS', 'running', store.now()))
+            store.ledger(c, 'topup', 100, 'topup:gtm')
+        seen = []
+        async def search(query):
+            if 'competitors pricing' in query:
+                return {'results': [{'url': 'https://paddle.com/pricing', 'snippet': 'Paddle pricing'}]}
+            if query.startswith('fit.com'):
+                return {'results': [
+                    {'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle is expensive', 'acquired_at': store.now()},
+                    {'url': 'https://reddit.com/r/saas/fit', 'title': 'Fit.com considers Paddle alternatives', 'snippet': 'Fit.com is comparing payment providers', 'acquired_at': store.now()},
+                ]}
+            return {'results': [{'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle is expensive', 'acquired_at': store.now()}]}
+        async def fetch(url):
+            return {'results': [{'url': url, 'content': 'Paddle pricing'}]}
+        async def builtwith(name):
+            return {'Results': {'R11': [
+                {'D': 'fit.com', 'FD': epoch - 86400, 'LD': epoch, 'META': {'CompanyName': 'Fit Inc', 'Country': 'US', 'Vertical': 'Software'}},
+                {'D': 'unfit.com', 'FD': epoch - 86400, 'LD': epoch, 'META': {'CompanyName': 'Unfit Ltd', 'Country': 'GB'}},
+                {'D': 'fake.example.com', 'FD': epoch - 86400, 'LD': epoch},
+            ]}}
+        async def assess(product_url, icp, region, competitor, candidate, evidence):
+            seen.append((icp, region, candidate['company_name'], [e['url'] for e in evidence]))
+            return {'qualified': candidate['domain'] == 'fit.com', 'intent_score': 82 if candidate['domain'] == 'fit.com' else 18, 'reason': 'Fit judged from cited facts.'}
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.assess_prospect', assess):
+            asyncio.run(run('cmp_gtm'))
+        self.assertEqual(self.client.get('/api/campaigns/cmp_gtm').json()['status'], 'done')
+        prospects = {p['domain']: p for p in self.client.get('/api/campaigns/cmp_gtm/prospects').json()}
+        self.assertEqual(set(prospects), {'fit.com', 'unfit.com'})
+        self.assertEqual(prospects['fit.com']['company'], 'Fit Inc')
+        self.assertEqual(prospects['fit.com']['evidence'][1]['url'], 'https://reddit.com/r/saas/fit')
+        self.assertEqual(len(prospects['unfit.com']['evidence']), 1)
+        self.assertEqual(prospects['unfit.com']['credits_refunded'], 40)
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 40)
+        self.assertEqual([x[:3] for x in seen], [('B2B SaaS', 'US', 'Fit Inc'), ('B2B SaaS', 'US', 'Unfit Ltd')])
 
     def test_anthropic_analysis_rejects_ungrounded_price_claim(self):
         from backend import providers
@@ -274,7 +345,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.assess_prospect', assess_fit):
             asyncio.run(run('cmp_multi'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
         self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
@@ -313,8 +384,11 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'lead.com', 'FD': current_epoch, 'LD': current_epoch}]}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.assess_prospect', assess_fit):
             asyncio.run(run('cmp_restart'))
+        with store.db() as c:
+            errors = [r[0] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_restart' AND event='error'")]
+        self.assertEqual(self.client.get('/api/campaigns/cmp_restart').json()['status'], 'done', errors)
         self.assertEqual(self.client.get('/api/campaigns/cmp_restart/prospects').json()[0]['trigger_id'], 'trg_saved')
         with store.db() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_restart'").fetchone()[0], 1)

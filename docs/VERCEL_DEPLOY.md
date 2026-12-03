@@ -37,6 +37,8 @@ The workflow reads deployment environment variables from Vercel during `vercel p
 | `BUILTWITH_CACHE_HOURS` | `168` to retain BuiltWith results for seven days in Supabase. |
 | `BUILTWITH_CHANGES_ENABLED` | `false` until the separate Change API allocation is funded. |
 
+Keenable Time Machine is an Early Access API that must be enabled for the Keenable organization. When it is unavailable or has no capture for a pricing URL, the backend continues with current pricing and BuiltWith leads but makes no historical price-change claim.
+
 `CREEM_WEBHOOK_SECRET` is optional for the test-mode polling flow. Set it only after registering `/api/webhooks/creem` as a Creem webhook. `PUBLIC_BASE_URL` is not used by the current credit checkout flow.
 
 The Supabase database starts empty. The credits and campaigns in local `backend/switchboard.sqlite3` are not copied automatically. Complete a new Creem test checkout on the deployed site to fund the hosted wallet.
