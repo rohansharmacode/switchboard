@@ -1,11 +1,20 @@
 import type { Source } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
-import { SOURCE_BG, SOURCE_LABEL, SOURCE_TEXT } from "./source";
+import { SOURCE_ICON, SOURCE_LABEL, SOURCE_TEXT, SOURCE_TINT } from "./source";
 
+/** Source pill: tint, icon and name in the source colour. */
 export function SourceTag({ source, className }: { source: Source; className?: string }) {
+  const Icon = SOURCE_ICON[source];
   return (
-    <span className={cn("label inline-flex w-fit items-center gap-1.5 rounded-full border border-rule-soft bg-paper px-2.5 py-0.5", SOURCE_TEXT[source], className)}>
-      <span aria-hidden className={cn("size-2 rounded-full", SOURCE_BG[source])} />
+    <span
+      className={cn(
+        "inline-flex h-6 w-fit items-center gap-1.5 rounded-chip px-2 text-label font-medium",
+        SOURCE_TINT[source],
+        SOURCE_TEXT[source],
+        className,
+      )}
+    >
+      <Icon aria-hidden className="size-3.5" />
       {SOURCE_LABEL[source]}
     </span>
   );

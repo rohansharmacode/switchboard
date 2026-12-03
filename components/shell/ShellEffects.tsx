@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import type { ReactNode } from "react";
 import { toast, Toaster } from "@/components/ui/toast";
@@ -29,7 +29,9 @@ export function ShellOverlays() {
   );
   return (
     <>
-      <CommandPalette />
+      <Suspense fallback={null}>
+        <CommandPalette />
+      </Suspense>
       <Toaster />
     </>
   );

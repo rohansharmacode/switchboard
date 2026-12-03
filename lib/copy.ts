@@ -421,6 +421,9 @@ export const copy = {
     paused: "Run paused. Waiting for a credit top up.",
     seeTriggers: "See switch triggers",
     roiNotReady: "Not reported yet",
+    idLabel: "Campaign id",
+    urlLabel: "Product website",
+    startedLabel: "Started",
     roiFallbackNote: "Live total from the run. Final figures arrive when the run ends.",
   },
   states: {

@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCw } from "lucide-react";
+import { CircleAlert, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type ErrorStateProps = {
@@ -12,13 +12,14 @@ type ErrorStateProps = {
 
 export function ErrorState({ title = "This did not load", message, onRetry, retrying = false }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex items-start gap-6 rounded-card border border-bad/30 bg-[#fef2f2] px-6 py-5">
+    <div role="alert" className="flex items-start gap-4 rounded-card border border-bad/25 bg-bad-bg px-5 py-4">
+      <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-bad" />
       <div className="flex-1">
-        <p className="text-lead font-semibold text-bad">{title}</p>
-        <p className="mt-1 max-w-[64ch] text-body text-ink-2">{message}</p>
+        <p className="text-body font-semibold text-bad">{title}</p>
+        <p className="mt-1 max-w-[64ch] text-small text-ink-2">{message}</p>
       </div>
       {onRetry && (
-        <Button variant="secondary" onClick={onRetry} disabled={retrying}>
+        <Button variant="secondary" size="sm" onClick={onRetry} disabled={retrying}>
           <RotateCw className={retrying ? "animate-spin" : undefined} />
           {retrying ? "Retrying" : "Try again"}
         </Button>
