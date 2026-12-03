@@ -7,11 +7,13 @@ import { Check, ChevronDown, Plus, Zap } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Tip } from "@/components/ui/tooltip";
+import { ReplayBadge } from "@/components/shell/ReplayBadge";
 import { useKnownCampaignIds, useOpenCampaignId } from "@/components/shell/recent";
 import { PRESET_ORDER } from "@/components/start/presets";
 import { useCampaign } from "@/lib/api/queries";
 import type { Preset } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
+import { PanelGrid } from "./Widget";
 import { CampaignsWidget, CreditsWidget, OutreachWidget, PriceListWidget, ProspectsWidget, RoiWidget, TriggersWidget } from "./widgets";
 
 /** Region-style preset picker, as in a cloud console top bar. */
@@ -55,9 +57,10 @@ export function ConsoleHome() {
   const replay = useCampaign(openId).data?.replay ?? false;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-title font-semibold">{copy.console.title}</h1>
+        {replay && <ReplayBadge />}
         <div className="ml-auto flex items-center gap-2">
           <PresetSelect value={preset} onChange={setPreset} />
           <Link href={`/new?preset=${preset}`} className={cn(buttonVariants({ variant: "primary", size: "md" }), "h-9")}>
@@ -67,25 +70,25 @@ export function ConsoleHome() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+      <PanelGrid className="grid-cols-1 md:grid-cols-2 xl:grid-cols-12">
         <CreditsWidget />
-        <div className="xl:col-span-8 xl:col-start-5 xl:row-start-1">
+        <div className="grid xl:col-span-8 xl:col-start-5 xl:row-start-1">
           <CampaignsWidget ids={ids} />
         </div>
-        <div className="xl:col-span-4 xl:col-start-5 xl:row-start-2">
+        <div className="grid xl:col-span-4 xl:col-start-5 xl:row-start-2">
           <OutreachWidget campaignId={openId} replay={replay} />
         </div>
-        <div className="xl:col-span-4 xl:col-start-9 xl:row-start-2">
+        <div className="grid xl:col-span-4 xl:col-start-9 xl:row-start-2">
           <RoiWidget campaignId={openId} replay={replay} />
         </div>
         <PriceListWidget />
-        <div className="xl:col-span-8 xl:col-start-5 xl:row-start-3">
+        <div className="grid xl:col-span-8 xl:col-start-5 xl:row-start-3">
           <TriggersWidget campaignId={openId} replay={replay} />
         </div>
-        <div className="xl:col-span-8 xl:col-start-5 xl:row-start-4">
+        <div className="grid md:col-span-2 xl:col-span-8 xl:col-start-5 xl:row-start-4">
           <ProspectsWidget campaignId={openId} replay={replay} />
         </div>
-      </div>
+      </PanelGrid>
     </div>
   );
 }

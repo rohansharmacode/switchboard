@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/prospects/StatusBadge";
 import { useCampaign, useCompetitors, useOutreach, usePricing, useProspects, useWallet } from "@/lib/api/queries";
 import type { Campaign, Money } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
-import { Widget, WidgetEmpty, WidgetHead, WidgetRows } from "./Widget";
+import { PATCH_ROW, Widget, WidgetEmpty, WidgetHead, WidgetRows } from "./Widget";
 
 const nf = new Intl.NumberFormat("en-US");
 const c = copy.console;
@@ -42,7 +42,7 @@ export function CreditsWidget() {
     >
       <div className="flex items-end justify-between gap-4 border-b border-rule-faint px-4 py-4">
         <div className="flex flex-col gap-1">
-          <span className="mono-label">{c.credits.balance}</span>
+          <span>{c.credits.balance}</span>
           <span className="num font-mono text-stat font-medium text-ink">
             {wallet.data ? <Big value={wallet.data.balance} /> : "-"}
           </span>
@@ -60,7 +60,7 @@ export function CreditsWidget() {
       ) : (
         <ul className="flex flex-col pb-1">
           {rows.map((e, i) => (
-            <li key={e.id ?? `${e.ts}-${i}`} className="flex h-9 items-center gap-3 px-4 text-small odd:bg-paper-3/60">
+            <li key={e.id ?? `${e.ts}-${i}`} className={cn("flex h-9 items-center gap-3 px-4 text-small", PATCH_ROW)}>
               <time dateTime={e.ts} className="w-[6.5rem] shrink-0 font-mono text-micro text-ink-3">
                 {timeFmt.format(new Date(e.ts))}
               </time>
@@ -93,7 +93,7 @@ function CampaignRow({ id }: { id: string }) {
   return (
     <Link
       href={`/c/${id}`}
-      className={cn("grid h-10 items-center gap-3 border-b border-rule-faint px-4 text-small last:border-b-0 hover:bg-paper-3", CAMPAIGN_GRID)}
+      className={cn("grid h-10 items-center gap-3 border-b border-rule-faint px-4 text-small last:border-b-0", PATCH_ROW, CAMPAIGN_GRID)}
     >
       <span className="flex min-w-0 items-center gap-2">
         <span className="truncate font-medium text-ink">{cmp?.product_name ?? id}</span>
@@ -102,7 +102,7 @@ function CampaignRow({ id }: { id: string }) {
       <span className="flex items-center gap-2 text-ink-2">
         {cmp && <StatusDot tone={STATUS_TONE[cmp.status]} pulse={cmp.status === "running"} />}
         {cmp ? copy.campaign.status[cmp.status] : ""}
-        {cmp?.replay && <span className="font-mono text-micro text-warn">{copy.shell.replayBadge}</span>}
+        
       </span>
       <span className="num text-right font-mono text-ink">{cmp?.roi ? nf.format(cmp.roi.credits_spent) : "-"}</span>
       <span className="num text-right font-mono text-ink">{cmp?.roi ? nf.format(cmp.roi.qualified_leads) : "-"}</span>
@@ -115,10 +115,10 @@ export function CampaignsWidget({ ids }: { ids: string[] }) {
   return (
     <Widget title={c.campaigns.title} tooltip={c.campaigns.tooltip} count={ids.length}>
       <WidgetHead className={CAMPAIGN_GRID}>
-        <span className="mono-label">{col.name}</span>
-        <span className="mono-label">{col.status}</span>
-        <span className="mono-label text-right">{col.spent}</span>
-        <span className="mono-label text-right">{col.qualified}</span>
+        <span>{col.name}</span>
+        <span>{col.status}</span>
+        <span className="text-right">{col.spent}</span>
+        <span className="text-right">{col.qualified}</span>
       </WidgetHead>
       {ids.length === 0 ? <WidgetEmpty text={c.campaigns.empty} /> : ids.map((id) => <CampaignRow key={id} id={id} />)}
     </Widget>
@@ -146,17 +146,19 @@ export function TriggersWidget({ campaignId, replay }: { campaignId: string; rep
       ) : (
         <ul>
           {feed.map((t) => (
-            <li key={t.id} className="flex min-h-10 items-center gap-3 border-b border-rule-faint px-4 py-2 text-small last:border-b-0">
-              <span className="w-[5.5rem] shrink-0 rounded-chip bg-bad-bg px-1.5 py-0.5 text-center font-mono text-micro text-bad uppercase">
-                {copy.competitors.triggerTypes[t.type]}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                <span className="font-semibold text-ink">{t.competitor}</span>{" "}
-                <span className="text-ink-2">{t.magnitude_text}</span>
-              </span>
-              <time dateTime={t.after_acquired_at} className="shrink-0 font-mono text-micro text-ink-3">
+            <li
+              key={t.id}
+              className={cn("grid h-10 grid-cols-[6.5rem_7.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-rule-faint px-4 text-small last:border-b-0", PATCH_ROW)}
+            >
+              <time dateTime={t.after_acquired_at} className="font-mono text-label text-ink-3">
                 {dateFmt.format(new Date(t.after_acquired_at))}
               </time>
+              <span className="truncate font-semibold text-ink">{t.competitor}</span>
+              <span className="truncate text-ink-2">{t.magnitude_text}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-chip border border-rule-soft px-2 py-0.5 text-label text-ink-2">
+                <span aria-hidden className="size-1.5 rounded-[2px] bg-bad" />
+                {copy.competitors.triggerTypes[t.type]}
+              </span>
             </li>
           ))}
         </ul>
@@ -180,10 +182,10 @@ export function ProspectsWidget({ campaignId, replay }: { campaignId: string; re
       replay={replay}
     >
       <WidgetHead className={PROSPECT_GRID}>
-        <span className="mono-label">{col.company}</span>
-        <span className="mono-label">{col.competitor}</span>
-        <span className="mono-label">{col.score}</span>
-        <span className="mono-label">{col.status}</span>
+        <span>{col.company}</span>
+        <span>{col.competitor}</span>
+        <span>{col.score}</span>
+        <span>{col.status}</span>
       </WidgetHead>
       {q.isPending ? (
         <WidgetRows />
@@ -191,7 +193,7 @@ export function ProspectsWidget({ campaignId, replay }: { campaignId: string; re
         <WidgetEmpty text={c.prospects.empty} />
       ) : (
         top.map((p) => (
-          <div key={p.id} className={cn("grid h-10 items-center gap-3 border-b border-rule-faint px-4 text-small last:border-b-0", PROSPECT_GRID)}>
+          <div key={p.id} className={cn("grid h-10 items-center gap-3 border-b border-rule-faint px-4 text-small last:border-b-0", PATCH_ROW, PROSPECT_GRID)}>
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate font-medium text-ink">{p.company}</span>
             </span>
@@ -219,7 +221,7 @@ export function OutreachWidget({ campaignId, replay }: { campaignId: string; rep
     <Widget title={c.outreach.title} tooltip={c.outreach.tooltip} count={q.data?.length} href={`/c/${campaignId}/outreach`} replay={replay}>
       <div className="flex flex-1 flex-col justify-between gap-4 p-4">
         <div className="flex flex-col gap-1">
-          <span className="mono-label">{c.outreach.pending}</span>
+          <span>{c.outreach.pending}</span>
           <span className="num font-mono text-stat font-medium text-ink">
             {pending === undefined ? "-" : <Big value={pending} />}
           </span>

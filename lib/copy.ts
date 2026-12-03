@@ -59,6 +59,7 @@ export const copy = {
     presetTooltip: "Preset used when you create a campaign from here.",
     create: "Create campaign",
     viewAll: "View all",
+    liveTooltip: "Live data from the backend.",
     openCampaignTooltip: "Data from the campaign you opened last. The replay campaign is used until you open one.",
     notReported: "Not reported yet",
     credits: {
