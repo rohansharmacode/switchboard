@@ -29,8 +29,16 @@ if (demoMode) startDemo();
 
 export const apiMode: ApiMode = !demoMode && process.env.NEXT_PUBLIC_API_MODE === "live" ? "live" : "mock";
 
-export const api: SwitchboardApi = apiMode === "live" ? liveApi : mockApi;
+// In demo mode the run is the fast in-browser Replay, but the wallet is real: balance, ledger,
+// packs and top-up come from the backend, and top-up opens a real CREEM test-mode checkout.
+const demoApi: SwitchboardApi = {
+  ...mockApi,
+  getWallet: () => liveApi.getWallet(),
+  topup: (packId) => liveApi.topup(packId),
+};
 
-// Mock mode only: simulates the CREEM test checkout being paid. Undefined in live mode.
+export const api: SwitchboardApi = apiMode === "live" ? liveApi : demoMode ? demoApi : mockApi;
+
+// Mock mode only: simulates the CREEM test checkout being paid. Undefined in live and demo mode.
 export const mockControls: MockControls | undefined =
-  apiMode === "mock" ? mockControlsImpl : undefined;
+  apiMode === "mock" && !demoMode ? mockControlsImpl : undefined;
