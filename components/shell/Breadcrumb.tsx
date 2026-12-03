@@ -19,7 +19,9 @@ const SCREEN: Record<string, string> = {
 };
 
 function screenName(pathname: string): string {
-  if (pathname === "/") return n.newCampaign;
+  if (pathname === "/") return n.consoleHome;
+  if (pathname === "/new") return n.newCampaign;
+  if (pathname === "/pricing") return n.priceList;
   if (pathname.startsWith("/wallet")) return n.wallet;
   if (pathname.startsWith("/dev")) return "Components";
   const m = /^\/c\/[^/]+(?:\/([^/]+))?/.exec(pathname);

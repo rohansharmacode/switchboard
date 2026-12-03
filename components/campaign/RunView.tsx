@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use } from "react";
 import { ArrowRight, PauseCircle } from "lucide-react";
+import { RoiPanel } from "@/components/roi/RoiPanel";
 import { RunLog } from "@/components/run/RunLog";
 import { RunCounters } from "@/components/run/CounterTile";
 import { CreditBurn } from "@/components/run/CreditBurn";
@@ -24,7 +25,8 @@ const ZERO = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0 };
 export function RunView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { events, counters, status: streamStatus, payment } = useSharedRunStream();
-  const campaignDone = useCampaign(id).data?.status === "done";
+  const campaign = useCampaign(id).data;
+  const campaignDone = campaign?.status === "done";
   // A saved run has no step log. Treat it as finished instead of waiting for events.
   const savedRun = campaignDone && events.length === 0;
   const status = savedRun ? "done" : streamStatus;
@@ -47,7 +49,9 @@ export function RunView({ params }: { params: Promise<{ id: string }> }) {
   const tone = status === "done" ? "good" : status === "reconnecting" || paused ? "warn" : "live";
 
   return (
-    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="flex flex-col gap-5">
+    <RoiPanel roi={campaign?.roi} counters={counters} />
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       {/* Left: the log */}
       <div className="flex min-w-0 flex-col gap-6">
         {paused && (
@@ -118,6 +122,7 @@ export function RunView({ params }: { params: Promise<{ id: string }> }) {
           </section>
         )}
       </aside>
+    </div>
     </div>
   );
 }

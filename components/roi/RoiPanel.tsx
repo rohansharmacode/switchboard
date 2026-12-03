@@ -31,15 +31,15 @@ type CellProps = {
 function Cell({ label, tooltip, value, estimate = false }: CellProps) {
   const pending = value === undefined;
   return (
-    <div className="flex min-w-0 flex-col gap-3 px-5 py-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex min-w-0 flex-col gap-1 px-4 py-2.5">
+      <div className="flex min-w-0 items-center justify-between gap-2">
         <Tip content={tooltip} className="min-w-0">
-          <span className="block text-small font-medium text-ink-2 underline decoration-rule decoration-dotted underline-offset-4">
+          <span className="block truncate text-label font-medium text-ink-2 underline decoration-rule decoration-dotted underline-offset-4">
             {label}
           </span>
         </Tip>
         {estimate && (
-          <Badge variant="warn" className="px-2 py-1 font-mono text-micro tracking-[0.06em] uppercase">
+          <Badge variant="warn" className="px-1.5 py-0.5 font-mono text-micro tracking-[0.06em] uppercase">
             {copy.roi.estimate}
           </Badge>
         )}
@@ -47,7 +47,7 @@ function Cell({ label, tooltip, value, estimate = false }: CellProps) {
       <span
         className={cn(
           "num font-mono font-medium tracking-[-0.03em]",
-          pending ? "font-sans text-body font-normal tracking-normal text-ink-3" : "text-title text-ink",
+          pending ? "font-sans text-small font-normal tracking-normal text-ink-3" : "text-[1.5rem] leading-none text-ink",
         )}
       >
         {pending ? copy.campaign.roiNotReady : typeof value === "number" ? <Ticking value={value} /> : value}
@@ -66,10 +66,18 @@ export function RoiPanel({ roi, counters }: RoiPanelProps) {
   const creditsSpent = roi ? roi.credits_spent : counters?.credits_spent;
   const t = copy.roi.tooltips;
   return (
-    <section aria-label={copy.roi.title} className="flex flex-col gap-3">
+    <section aria-label={copy.roi.title} className="flex flex-col gap-2">
       <SectionHeader
         label={copy.roi.title}
-        aside={!roi && counters ? <span className="text-label text-ink-3">{copy.campaign.roiFallbackNote}</span> : undefined}
+        aside={
+          !roi && counters ? (
+            <Tip content={copy.campaign.roiFallbackNote} side="left">
+              <span className="grid size-5 place-items-center rounded-full border border-rule-soft font-mono text-micro text-ink-3">
+                ?
+              </span>
+            </Tip>
+          ) : undefined
+        }
       />
       <div className="glass grid grid-cols-2 divide-rule-faint max-sm:[&>*:nth-child(n+3)]:border-t sm:grid-cols-4 sm:divide-x [&>*]:border-rule-faint">
         <Cell

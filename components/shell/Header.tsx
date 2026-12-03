@@ -35,7 +35,7 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
             type="button"
             onClick={openPalette}
             aria-label={copy.palette.title}
-            className="hidden h-9 items-center gap-2 rounded-box border border-rule-soft bg-paper px-2.5 text-ink-3 hover:border-rule hover:text-ink-2 sm:flex lg:hidden"
+            className="flex h-9 items-center gap-2 rounded-box border border-rule-soft bg-paper px-2.5 text-ink-3 hover:border-rule hover:text-ink-2 lg:hidden"
           >
             <Search aria-hidden className="size-4" />
             <Kbd>⌘K</Kbd>

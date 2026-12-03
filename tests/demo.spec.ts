@@ -3,7 +3,7 @@ import { copy } from "../lib/copy";
 
 // Mock state lives in the page. Move between screens with links, never page.goto, or the state resets.
 test("90 second demo path in mock mode", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/new");
 
   // Start screen: CREEM preset and estimate
   await page.getByRole("button", { name: copy.start.presets.creem, exact: true }).click();

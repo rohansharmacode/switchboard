@@ -121,9 +121,6 @@
   /* Kept for older call sites: trigger dates now use the mono face. */
   --font-serif: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 
-  --shadow-pop: var(--shadow-pop);
-  --ease-out: var(--ease-out);
-
   /* Radii from the reference vocabulary: 16, 12, 8, 6, 9999 */
   --radius-large: 16px;
   --radius-card: 12px;
@@ -341,5 +338,13 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .shimmer {
+    animation: none;
+    background: var(--paper-2);
+  }
+  .animate-ping-soft {
+    animation: none;
+    opacity: 0;
   }
 }
