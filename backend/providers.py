@@ -1,5 +1,10 @@
 """Thin provider clients. Provider failures never become Switchboard payment errors."""
+import contextvars
+import hashlib
+import json
 import os
+import re
+import time
 import httpx
 if __package__:
     from . import store
@@ -86,12 +91,161 @@ async def creem_get_checkout(checkout_id):
         raise ProviderError('Creem checkout lookup returned an unexpected id')
     return result
 
-async def analyze_price_change(before_text, after_text):
-    """Use Claude to identify a grounded price change from two captured pages."""
-    import json
-    key = os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')
+# LLM steps run on open models served by Verda Inference (Germany). Prompts and outputs are
+# not stored or used for training. Anthropic Messages format, streamed: Verda cuts
+# non-streamed requests at 60 s.
+VERDA_BASE_URL = 'https://inference.verda.com'
+# USD per 1M tokens (input, output, cache read), Verda price list 3 Dec 2026.
+VERDA_PRICES = {
+    'deepseek-4-1-flash-1017': (0.075, 0.30, 0.003),
+    'glm-5-4': (0.98, 3.08, 0.182),
+}
+VERDA_TRANSPORT = None  # tests inject an httpx.MockTransport
+LAST_LLM = contextvars.ContextVar('switchboard_last_llm', default=None)
+
+class VerdaUnavailable(ProviderError):
+    """Rate limit, overload, server error or timeout: worth trying the fallback model."""
+
+def llm_configured():
+    return bool(os.getenv('VERDA_API_KEY'))
+
+def take_llm_meta():
+    """Return and clear the metadata of the last LLM call made in this task."""
+    meta = LAST_LLM.get()
+    LAST_LLM.set(None)
+    return meta
+
+def llm_cost_usd(model, usage):
+    price_in, price_out, price_cache = VERDA_PRICES.get(model, VERDA_PRICES['glm-5-4'])
+    cached = usage.get('cache_read_input_tokens') or 0
+    fresh = max((usage.get('input_tokens') or 0) - cached, 0)
+    return round((fresh * price_in + cached * price_cache + (usage.get('output_tokens') or 0) * price_out) / 1_000_000, 8)
+
+async def verda_messages(payload):
+    """Stream one Messages call from Verda and rebuild the final message."""
+    key = os.getenv('VERDA_API_KEY')
     if not key:
-        raise ProviderError('ANTHROPIC_API_KEY is missing')
+        raise ProviderError('VERDA_API_KEY is missing')
+    url = os.getenv('VERDA_BASE_URL', VERDA_BASE_URL).rstrip('/') + '/v1/messages'
+    headers = {'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'}
+    blocks, usage, model = [], {}, payload['model']
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(150, connect=10), transport=VERDA_TRANSPORT) as client:
+            async with client.stream('POST', url, headers=headers, json={**payload, 'stream': True}) as response:
+                if response.status_code == 429 or response.status_code >= 500:
+                    raise VerdaUnavailable(f'Verda returned {response.status_code}')
+                if response.status_code >= 400:
+                    await response.aread()
+                    raise ProviderError(f'Verda returned {response.status_code}')
+                async for line in response.aiter_lines():
+                    if not line.startswith('data:'):
+                        continue
+                    data = line[5:].strip()
+                    if not data or data == '[DONE]':
+                        continue
+                    event = json.loads(data)
+                    kind = event.get('type')
+                    if kind == 'message_start':
+                        message = event.get('message') or {}
+                        model = message.get('model') or model
+                        usage.update(message.get('usage') or {})
+                    elif kind == 'content_block_start':
+                        block = dict(event.get('content_block') or {})
+                        block['_json'] = ''
+                        blocks.append(block)
+                    elif kind == 'content_block_delta' and blocks:
+                        delta = event.get('delta') or {}
+                        if delta.get('type') == 'text_delta':
+                            blocks[-1]['text'] = blocks[-1].get('text', '') + delta.get('text', '')
+                        elif delta.get('type') == 'input_json_delta':
+                            blocks[-1]['_json'] += delta.get('partial_json', '')
+                    elif kind == 'message_delta':
+                        usage.update((event.get('usage') or {}))
+                    elif kind == 'error':
+                        error = event.get('error') or {}
+                        if error.get('type') in ('overloaded_error', 'rate_limit_error', 'api_error'):
+                            raise VerdaUnavailable('Verda stream error: ' + str(error.get('type')))
+                        raise ProviderError('Verda stream error: ' + str(error.get('type')))
+    except httpx.TimeoutException as exc:
+        raise VerdaUnavailable('Verda request timed out') from exc
+    except httpx.HTTPError as exc:
+        raise VerdaUnavailable(f'Verda request failed: {type(exc).__name__}') from exc
+    except ValueError as exc:
+        raise ProviderError('Verda returned an unreadable stream') from exc
+    for block in blocks:
+        raw = block.pop('_json')
+        if block.get('type') == 'tool_use' and raw:
+            try:
+                block['input'] = json.loads(raw)
+            except ValueError:
+                block['input'] = None
+    return {'model': model, 'content': blocks, 'usage': usage}
+
+def tool_answer(message, tool_name, required):
+    """Read the tool input, or JSON in a text block. None when the shape is wrong."""
+    answer = None
+    for block in message.get('content') or []:
+        if block.get('type') == 'tool_use' and block.get('name') == tool_name and isinstance(block.get('input'), dict):
+            answer = block['input']
+            break
+    if answer is None:
+        text = ''.join(b.get('text', '') for b in message.get('content') or [] if b.get('type') == 'text').strip()
+        text = re.sub(r'^```(?:json)?\s*|\s*```$', '', text)
+        try:
+            answer = json.loads(text) if text else None
+        except ValueError:
+            answer = None
+    if not isinstance(answer, dict) or any(k not in answer for k in required):
+        return None
+    return answer
+
+async def llm_json(tool_name, description, system, user, schema, max_tokens=1024):
+    """One structured LLM step on Verda: DeepSeek V4.1 Flash, GLM 5.4 on overload or timeout."""
+    if not llm_configured():
+        raise ProviderError('VERDA_API_KEY is missing')
+    primary = os.getenv('LLM_MODEL', 'deepseek-4-1-flash-1017')
+    fallback = os.getenv('LLM_FALLBACK_MODEL', 'glm-5-4')
+    models = [primary] + ([fallback] if fallback and fallback != primary else [])
+    required = schema.get('required', [])
+    last_error = ProviderError('Verda returned no usable answer')
+    for index, model in enumerate(models):
+        reasoning = 'deepseek' not in model  # GLM always reasons; its thinking counts toward max_tokens
+        payload = {
+            'model': model,
+            'max_tokens': 8192 if reasoning else max_tokens,
+            'system': system + f' Answer only by calling the {tool_name} tool.',
+            'messages': [{'role': 'user', 'content': user}],
+            'tools': [{'name': tool_name, 'description': description, 'input_schema': schema}],
+            'tool_choice': {'type': 'auto'},
+        }
+        if not reasoning:
+            payload['thinking'] = {'type': 'disabled'}
+        for _ in range(2):
+            started = time.monotonic()
+            try:
+                message = await verda_messages(payload)
+            except VerdaUnavailable as exc:
+                last_error = exc
+                break
+            answer = tool_answer(message, tool_name, required)
+            if answer is not None:
+                usage = message.get('usage') or {}
+                LAST_LLM.set({
+                    'provider': 'verda', 'region': 'DE', 'model': message.get('model') or model,
+                    'fallback': index > 0,
+                    'latency_ms': int((time.monotonic() - started) * 1000),
+                    'input_tokens': usage.get('input_tokens') or 0,
+                    'output_tokens': usage.get('output_tokens') or 0,
+                    'cache_read_tokens': usage.get('cache_read_input_tokens') or 0,
+                    'tokens': (usage.get('input_tokens') or 0) + (usage.get('output_tokens') or 0),
+                    'cost_usd': llm_cost_usd(message.get('model') or model, usage),
+                })
+                return answer
+            last_error = ProviderError(f'Verda {model} returned an invalid {tool_name} answer')
+    raise last_error
+
+async def analyze_price_change(before_text, after_text):
+    """Identify a grounded price change from two captured pages."""
     schema = {
         'type': 'object',
         'properties': {
@@ -103,90 +257,64 @@ async def analyze_price_change(before_text, after_text):
         'required': ['changed', 'before_quote', 'after_quote', 'summary'],
         'additionalProperties': False,
     }
-    result = await request(
-        'POST', 'https://api.anthropic.com/v1/messages',
-        headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
-        payload={
-            'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
-            'max_tokens': 350,
-            'system': 'Compare two captures of the same pricing page. Report a price change only when both prices are explicitly present. Quotes must be exact substrings of the supplied captures. If uncertain, changed is false and all text fields are empty. Do not invent dates or prices.',
-            'messages': [{'role': 'user', 'content': 'BEFORE CAPTURE:\n' + str(before_text)[:12000] + '\n\nAFTER CAPTURE:\n' + str(after_text)[:12000]}],
-            'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
-        },
+    analysis = await llm_json(
+        'report_price_change', 'Report whether a price changed between two captures, with exact quotes.',
+        'Compare two captures of the same pricing page. Report a price change only when both prices are explicitly present. Quotes must be exact substrings of the supplied captures. If uncertain, changed is false and all text fields are empty. Do not invent dates or prices.',
+        'BEFORE CAPTURE:\n' + str(before_text)[:12000] + '\n\nAFTER CAPTURE:\n' + str(after_text)[:12000],
+        schema, 600,
     )
-    try:
-        text = next(block['text'] for block in result['content'] if block['type'] == 'text')
-        analysis = json.loads(text)
-    except (KeyError, StopIteration, ValueError, TypeError) as exc:
-        raise ProviderError('Anthropic returned an invalid price analysis') from exc
     if not analysis['changed']:
         return None
     if not analysis['before_quote'] or not analysis['after_quote'] or analysis['before_quote'] not in before_text or analysis['after_quote'] not in after_text:
-        raise ProviderError('Anthropic price analysis was not grounded in both captures')
+        raise ProviderError('LLM price analysis was not grounded in both captures')
     return analysis
 
 async def select_competitors(product_url, candidates):
     """Choose source-backed pricing pages before spending BuiltWith credits."""
-    import hashlib
-    import json
-    key = os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')
-    if not key:
-        raise ProviderError('ANTHROPIC_API_KEY is missing')
+    if not llm_configured():
+        raise ProviderError('VERDA_API_KEY is missing')
     condensed = [{'url': c.get('url', ''), 'title': c.get('title', ''), 'snippet': str(c.get('snippet', ''))[:350]} for c in candidates[:10]]
-    cache_key = 'anthropic:competitors:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
+    cache_key = 'llm:competitors:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
     cached = store.cache_get(cache_key)
     if cached is not None:
         return cached['indices']
     schema = {'type': 'object', 'properties': {'indices': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['indices'], 'additionalProperties': False}
-    result = await request(
-        'POST', 'https://api.anthropic.com/v1/messages',
-        headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
-        payload={
-            'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
-            'max_tokens': 500,
-            'system': 'Choose at most three direct competitors of the product that have their own pricing page. Return only indices from the provided candidates. Exclude directories, reviews, and the product itself. If none are clear, return an empty array.',
-            'messages': [{'role': 'user', 'content': 'Product: ' + product_url + '\nCandidates: ' + json.dumps(condensed)}],
-            'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
-        },
-    )
     try:
-        text = next(block['text'] for block in result['content'] if block['type'] == 'text')
-        indices = json.loads(text)['indices']
-    except (KeyError, StopIteration, ValueError, TypeError) as exc:
-        raise ProviderError('Anthropic returned invalid competitor selection') from exc
+        indices = (await llm_json(
+            'choose_competitors', 'Return indices of the chosen candidates.',
+            'Choose at most three direct competitors of the product that have their own pricing page. Return only indices from the provided candidates. Exclude directories, reviews, and the product itself. If none are clear, return an empty array.',
+            'Product: ' + product_url + '\nCandidates: ' + json.dumps(condensed),
+            schema, 500,
+        ))['indices']
+        if not isinstance(indices, list):
+            raise TypeError('indices is not a list')
+    except (KeyError, TypeError) as exc:
+        raise ProviderError('LLM returned invalid competitor selection') from exc
     indices = list(dict.fromkeys(i for i in indices if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(condensed)))[:3]
     store.cache_put(cache_key, {'indices': indices}, 168)
     return indices
 
 async def discover_competitors(product_url, results):
     """Extract competitor names supported by discovery results before targeted search."""
-    import hashlib
-    import json
-    key = os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')
-    if not key:
-        raise ProviderError('ANTHROPIC_API_KEY is missing')
+    if not llm_configured():
+        raise ProviderError('VERDA_API_KEY is missing')
     condensed = [{'title': str(r.get('title', ''))[:160], 'snippet': str(r.get('snippet', ''))[:350]} for r in results[:10] if isinstance(r, dict)]
-    cache_key = 'anthropic:names:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
+    cache_key = 'llm:names:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
     cached = store.cache_get(cache_key)
     if cached is not None:
         return cached['names']
     schema = {'type': 'object', 'properties': {'names': {'type': 'array', 'items': {'type': 'string'}}}, 'required': ['names'], 'additionalProperties': False}
-    result = await request(
-        'POST', 'https://api.anthropic.com/v1/messages',
-        headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
-        payload={
-            'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
-            'max_tokens': 500,
-            'system': 'Identify at most three direct product competitors explicitly named in the supplied search results. Return brand names only, not website titles or URLs. Do not invent names or include the product itself.',
-            'messages': [{'role': 'user', 'content': 'Product: ' + product_url + '\nSearch results: ' + json.dumps(condensed)}],
-            'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
-        },
-    )
     try:
-        text = next(block['text'] for block in result['content'] if block['type'] == 'text')
-        names = json.loads(text)['names']
-    except (KeyError, StopIteration, ValueError, TypeError) as exc:
-        raise ProviderError('Anthropic returned invalid competitor names') from exc
+        names = (await llm_json(
+            'name_competitors', 'Return competitor brand names found in the results.',
+            'Identify at most three direct product competitors explicitly named in the supplied search results. Return brand names only, not website titles or URLs. Do not invent names or include the product itself.',
+            'Product: ' + product_url + '\nSearch results: ' + json.dumps(condensed),
+            schema, 500,
+        ))['names']
+        if not isinstance(names, list):
+            raise TypeError('names is not a list')
+    except (KeyError, TypeError) as exc:
+        raise ProviderError('LLM returned invalid competitor names') from exc
     source_text = ' '.join(v for row in condensed for v in row.values()).lower()
     product_host = product_url.split('//')[-1].split('/')[0].split('.')[0].lower()
     names = list(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip() and n.strip().lower() in source_text and n.strip().lower() != product_host))[:3]

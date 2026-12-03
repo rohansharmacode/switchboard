@@ -34,7 +34,7 @@ Open **Vercel → the existing project serving `switchboard-five-iota.vercel.app
 | `POSTGRES_URL` or `DATABASE_URL` | Supabase PostgreSQL transaction-pooler URL (port `6543`). The Supabase Vercel Marketplace integration normally adds `POSTGRES_URL`; `DATABASE_URL` takes precedence if both exist. |
 | `KEENABLE_API_KEY` | Copy from local `backend/.env`. |
 | `BUILTWITH_API_KEY` | Copy from local `backend/.env`. |
-| `ANTHROPIC_API_KEY` | Copy the Anthropic key from local `backend/.env`; use this spelling in Vercel. |
+| `VERDA_API_KEY` | Verda inference key (already set in the Vercel project for the frontend `/api/llm` routes; the backend reads the same variable). |
 | `CREEM_API_KEY` | Copy the Creem **test-mode** key from local `backend/.env`. |
 | `CREEM_TOPUP_PRODUCT_ID` | Copy the existing 500-credit Creem **test** product ID from local `backend/.env`. |
 | `CREEM_TEST_MODE` | `true` while using test checkout. |

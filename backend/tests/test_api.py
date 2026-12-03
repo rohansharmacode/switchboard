@@ -21,7 +21,7 @@ class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         store.DB_PATH = self.temp.name + '/test.sqlite3'
-        self.env = patch.dict(os.environ, {'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'ANTHROPIC_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
+        self.env = patch.dict(os.environ, {'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'VERDA_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
@@ -133,7 +133,7 @@ class ApiTests(unittest.TestCase):
             calls.append(1)
             return {'content': [{'type': 'text', 'text': '{"names":["Paddle","InventedPay"]}'}]}
         results = [{'title': 'Paddle vs Creem', 'snippet': 'Compare merchant of record fees'}]
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
+        with patch.dict(os.environ, {'VERDA_API_KEY': 'test'}), patch('backend.providers.verda_messages', fake_request):
             first = asyncio.run(providers.discover_competitors('https://creem.io', results))
             second = asyncio.run(providers.discover_competitors('https://creem.io', results))
         self.assertEqual(first, ['Paddle'])
@@ -147,7 +147,7 @@ class ApiTests(unittest.TestCase):
             calls.append(1)
             return {'content': [{'type': 'text', 'text': '{"indices":[1,0,1,99]}'}]}
         candidates = [{'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
+        with patch.dict(os.environ, {'VERDA_API_KEY': 'test'}), patch('backend.providers.verda_messages', fake_request):
             first = asyncio.run(providers.select_competitors('https://demo.com', candidates))
             second = asyncio.run(providers.select_competitors('https://demo.com', candidates))
         self.assertEqual(first, [1, 0])
@@ -171,12 +171,12 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(third.get('_switchboard_cache_hit', False))
         self.assertTrue(fourth['_switchboard_cache_hit'])
 
-    def test_anthropic_analysis_rejects_ungrounded_price_claim(self):
+    def test_llm_analysis_rejects_ungrounded_price_claim(self):
         from backend import providers
         async def fake_request(*args, **kwargs):
             value = {'changed': True, 'before_quote': '$5', 'after_quote': '$20', 'summary': 'Price rose'}
             return {'content': [{'type': 'text', 'text': json.dumps(value)}]}
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
+        with patch.dict(os.environ, {'VERDA_API_KEY': 'test'}), patch('backend.providers.verda_messages', fake_request):
             with self.assertRaises(providers.ProviderError):
                 asyncio.run(providers.analyze_price_change('Plan $10', 'Plan $20'))
 
@@ -388,6 +388,29 @@ class ApiTests(unittest.TestCase):
             body = ''.join(response.iter_text())
         self.assertIn('id: 2', body)
         self.assertNotIn('id: 1', body)
+
+class LlmEventTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        store.DB_PATH = self.temp.name + '/test.sqlite3'
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_llm_step_event_carries_verda_meta_and_counters(self):
+        from backend import main, providers
+        meta = {'provider': 'verda', 'region': 'DE', 'model': 'deepseek-4-1-flash-1017', 'fallback': False, 'latency_ms': 900, 'input_tokens': 100, 'output_tokens': 20, 'cache_read_tokens': 0, 'tokens': 120, 'cost_usd': 0.0000135}
+        with TestClient(app):
+            providers.LAST_LLM.set(meta)
+            first = main.emit('cmp_x', 'competitors', 'llm_step', 'Selected', 'llm')
+            plain = main.emit('cmp_x', 'competitors', 'llm_step', 'Selected again', 'llm')
+            providers.LAST_LLM.set(dict(meta))
+            second = main.emit('cmp_x', 'triggers', 'llm_step', 'Compared', 'llm')
+        self.assertEqual(first['llm']['model'], 'deepseek-4-1-flash-1017')
+        self.assertNotIn('llm', plain)
+        self.assertEqual(first['counters']['llm_calls'], 1)
+        self.assertEqual(second['counters']['llm_calls'], 2)
+        self.assertAlmostEqual(second['counters']['llm_cost_usd'], 0.000027)
 
 if __name__ == '__main__':
     unittest.main()
