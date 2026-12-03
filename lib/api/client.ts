@@ -84,15 +84,8 @@ const enc = encodeURIComponent;
 
 export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
   const baseUrl = options.baseUrl ?? (() => process.env.NEXT_PUBLIC_API_BASE_URL ?? "");
-  const url = (path: string) => {
-    const base = baseUrl().trim();
-    if (!base) {
-      throw new Error(
-        "NEXT_PUBLIC_API_BASE_URL is empty. Set it to the backend URL, or set NEXT_PUBLIC_API_MODE=mock.",
-      );
-    }
-    return `${base.replace(/\/+$/, "")}${path}`;
-  };
+  // An empty or unset base URL means the backend serves /api on the same origin: use relative paths.
+  const url = (path: string) => `${baseUrl().trim().replace(/\/+$/, "")}${path}`;
 
   async function request<T>(
     method: "GET" | "POST" | "PATCH",
@@ -158,8 +151,6 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const streamUrl = (query: string) => url(`/api/campaigns/${enc(campaignId)}/events${query}`);
-    // Fail fast on a missing base URL, before any connection.
-    streamUrl("");
 
     const connect = () => {
       if (closed) return;
