@@ -12,10 +12,10 @@ const SheetClose = SheetPrimitive.Close;
 function SheetContent({ className, children, ...props }: React.ComponentProps<typeof SheetPrimitive.Content>) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/40" />
+      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-[#020515]/70 backdrop-blur-sm" />
       <SheetPrimitive.Content
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-[min(640px,100vw)] flex-col overflow-y-auto border-l border-rule bg-paper",
+          "fixed inset-y-0 right-0 z-50 flex w-[min(640px,100vw)] flex-col overflow-y-auto rounded-l-card glass-solid text-ink",
           className,
         )}
         {...props}
@@ -30,11 +30,11 @@ function SheetContent({ className, children, ...props }: React.ComponentProps<ty
 }
 
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("border-b border-rule px-6 py-5 pr-14", className)} {...props} />;
+  return <div className={cn("border-b border-rule-soft px-6 py-5 pr-14", className)} {...props} />;
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
-  return <SheetPrimitive.Title className={cn("text-title font-semibold", className)} {...props} />;
+  return <SheetPrimitive.Title className={cn("text-title font-bold", className)} {...props} />;
 }
 
 function SheetDescription({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Description>) {

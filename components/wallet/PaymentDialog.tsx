@@ -45,42 +45,42 @@ export function PaymentPanel({
   const Desc = asDialog ? DialogDescription : "p";
 
   return (
-    <div className="flex flex-col bg-paper">
-      <div className="flex items-center justify-between gap-4 border-b border-rule px-6 py-3 pr-14">
+    <div className="glass-solid flex flex-col">
+      <div className="flex items-center justify-between gap-4 border-b border-rule-soft px-6 py-4 pr-14">
         <span className="label text-creem">Payment needed</span>
         {testMode && <TestModeBadge />}
       </div>
 
       <div className="flex flex-col gap-2 px-6 pt-6">
-        <Title className="text-title font-semibold">Top up to keep the run going</Title>
+        <Title className="text-title font-bold">Top up to keep the run going</Title>
         <Desc className="text-body text-ink-2">
           The next step needs {nf.format(required)} credits. The run is paused and resumes after payment.
         </Desc>
       </div>
 
-      <dl className="mx-6 mt-6 grid grid-cols-3 border border-rule">
-        <div className="flex flex-col gap-2 p-4">
+      <dl className="mx-6 mt-6 grid grid-cols-3 gap-3">
+        <div className="glass-inner flex flex-col gap-2 rounded-panel p-4">
           <dt className="label">Balance</dt>
-          <dd className="num text-stat font-semibold">{nf.format(balance)}</dd>
+          <dd className="num text-stat font-bold">{nf.format(balance)}</dd>
         </div>
-        <div className="flex flex-col gap-2 border-l border-rule-soft p-4">
+        <div className="glass-inner flex flex-col gap-2 rounded-panel p-4">
           <dt className="label">Required</dt>
-          <dd className="num text-stat font-semibold">{nf.format(required)}</dd>
+          <dd className="num text-stat font-bold">{nf.format(required)}</dd>
         </div>
-        <div className="flex flex-col gap-2 border-l border-rule-soft p-4">
+        <div className="glass-inner flex flex-col gap-2 rounded-panel p-4">
           <dt className="label text-bad">Short by</dt>
-          <dd className="num text-stat font-semibold text-bad">{nf.format(short)}</dd>
+          <dd className="num text-stat font-bold text-bad">{nf.format(short)}</dd>
         </div>
       </dl>
 
       {packs.length === 0 ? (
-        <p className="mx-6 mt-6 border border-dashed border-rule-soft px-4 py-5 text-body text-ink-2">
+        <p className="mx-6 mt-6 rounded-panel border border-dashed border-rule px-4 py-5 text-body text-ink-2">
           No credit packs are listed. Top up opens CREEM checkout.
         </p>
       ) : (
         <fieldset className="mx-6 mt-6" disabled={waiting}>
           <legend className="label mb-2">Credit pack</legend>
-          <div className="grid gap-0 border border-rule" style={{ gridTemplateColumns: `repeat(${packs.length}, 1fr)` }}>
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${packs.length}, 1fr)` }}>
             {packs.map((p, i) => {
               const on = p.id === packId;
               return (
@@ -90,12 +90,12 @@ export function PaymentPanel({
                   aria-pressed={on}
                   onClick={() => setPackId(p.id)}
                   className={cn(
-                    "flex flex-col items-start gap-1 p-4 text-left outline-offset-[-2px] disabled:opacity-50",
-                    i > 0 && "border-l border-rule-soft",
-                    on ? "bg-paper-2 outline-2 -outline-offset-2 outline-accent outline-solid" : "hover:bg-paper-2",
+                    "flex flex-col items-start gap-1 rounded-panel border border-rule bg-paper-2/60 p-4 text-left disabled:opacity-50",
+                    i === 0 && "col-start-1",
+                    on ? "border-accent bg-accent-fill/20 outline-2 -outline-offset-2 outline-accent outline-solid" : "hover:border-ink-2",
                   )}
                 >
-                  <span className="num text-lead font-semibold">{nf.format(p.credits)} credits</span>
+                  <span className="num text-lead font-bold">{nf.format(p.credits)} credits</span>
                   <span className="num text-small text-ink-2">{money(p.price)}</span>
                 </button>
               );
@@ -104,11 +104,11 @@ export function PaymentPanel({
         </fieldset>
       )}
 
-      <div className="mt-6 flex items-center gap-4 border-t border-rule px-6 py-4">
+      <div className="mt-6 flex items-center gap-4 border-t border-rule-soft px-6 py-5">
         {waiting ? (
           <div role="status" className="flex flex-col gap-0.5">
             <p className="flex items-center gap-3 text-lead font-semibold whitespace-nowrap">
-              <span aria-hidden className="sb-blink size-2.5 bg-creem" />
+              <span aria-hidden className="sb-blink size-2.5 rounded-full bg-creem" />
               Waiting for payment
             </p>
             <p className="text-small text-ink-2">Finish checkout in the CREEM tab. This updates on its own.</p>

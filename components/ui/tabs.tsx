@@ -9,14 +9,14 @@ function Tabs(props: React.ComponentProps<typeof TabsPrimitive.Root>) {
 }
 
 function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List className={cn("flex gap-0 border-b border-rule", className)} {...props} />;
+  return <TabsPrimitive.List className={cn("inline-flex gap-1 rounded-panel bg-paper-2 p-1", className)} {...props} />;
 }
 
 function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "label -mb-px border-b-2 border-transparent px-4 py-3 text-ink-3 hover:text-ink data-[state=active]:border-accent data-[state=active]:text-ink",
+        "label rounded-box px-4 py-3 text-ink-2 hover:text-ink data-[state=active]:bg-accent-fill data-[state=active]:text-accent-ink",
         className,
       )}
       {...props}

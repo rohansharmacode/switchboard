@@ -1,11 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Activity, Bot, CreditCard, Layers, Search, type LucideIcon } from "lucide-react";
 import type { Counters, Source } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
 import { SOURCE_BG, SOURCE_LABEL, SOURCE_TEXT } from "./source";
 
 const nf = new Intl.NumberFormat("en-US");
+
+const SOURCE_ICON: Record<Source, LucideIcon> = {
+  keenable: Search,
+  builtwith: Layers,
+  creem: CreditCard,
+  llm: Bot,
+  system: Activity,
+};
 
 /** Tweens the shown number up to the target. Respects reduced motion. */
 function useTickUp(target: number, initial = target, duration = 700) {
@@ -46,16 +55,21 @@ type CounterTileProps = {
 
 export function CounterTile({ label, value, source, from, className }: CounterTileProps) {
   const shown = useTickUp(value, from ?? value);
+  const Icon = SOURCE_ICON[source];
 
   return (
-    <div className={cn("relative flex flex-col gap-3 p-5 pt-6", className)}>
-      <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1", SOURCE_BG[source])} />
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="label">{label}</span>
-        <span className={cn("label", SOURCE_TEXT[source])}>{SOURCE_LABEL[source]}</span>
+    <div className={cn("glass flex items-center justify-between gap-4 p-6", className)}>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="text-small font-bold text-ink-2">{label}</span>
+        <span className="flex items-baseline gap-3">
+          <span className="num text-hero font-bold tracking-tight" aria-hidden>
+            {nf.format(shown)}
+          </span>
+          <span className={cn("text-small font-bold", SOURCE_TEXT[source])}>{SOURCE_LABEL[source]}</span>
+        </span>
       </div>
-      <span className="num text-hero font-semibold tracking-tight" aria-hidden>
-        {nf.format(shown)}
+      <span aria-hidden className={cn("icon-box size-14 text-paper", SOURCE_BG[source])}>
+        <Icon className="size-7" />
       </span>
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {label}: {nf.format(value)}
@@ -66,7 +80,7 @@ export function CounterTile({ label, value, source, from, className }: CounterTi
 
 export function RunCounters({ counters, from }: { counters: Counters; from?: Counters }) {
   return (
-    <div className="grid grid-cols-1 border border-rule sm:grid-cols-3 sm:divide-x sm:divide-rule-soft">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
       <CounterTile label="Searches" source="keenable" value={counters.keenable_calls} from={from?.keenable_calls} />
       <CounterTile
         label="Tech lookups"

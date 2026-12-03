@@ -3,7 +3,7 @@ import { cn } from "@/components/ui/cn";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div className="w-full overflow-x-auto border border-rule">
+    <div className="glass w-full overflow-x-auto px-4 py-2">
       <table data-slot="table" className={cn("w-full border-collapse text-body", className)} {...props} />
     </div>
   );
@@ -20,18 +20,18 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
-      className={cn("border-b border-rule-soft data-[state=selected]:bg-paper-2 hover:bg-paper-2", className)}
+      className={cn("border-b border-rule-soft data-[state=selected]:bg-white/5 hover:bg-white/[0.04]", className)}
       {...props}
     />
   );
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  return <th className={cn("label px-4 py-3 text-left font-normal", className)} {...props} />;
+  return <th className={cn("label px-4 py-4 text-left", className)} {...props} />;
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
-  return <td className={cn("px-4 py-3 align-top", className)} {...props} />;
+  return <td className={cn("px-4 py-4 align-top", className)} {...props} />;
 }
 
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell };

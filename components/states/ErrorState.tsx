@@ -12,9 +12,9 @@ type ErrorStateProps = {
 
 export function ErrorState({ title = "This did not load", message, onRetry, retrying = false }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex items-start gap-6 border border-bad border-l-4 px-6 py-5">
+    <div role="alert" className="flex items-start gap-6 rounded-card border border-bad/50 bg-bad/10 px-6 py-5">
       <div className="flex-1">
-        <p className="text-lead font-semibold text-bad">{title}</p>
+        <p className="text-lead font-bold text-bad">{title}</p>
         <p className="mt-1 max-w-[64ch] text-body text-ink-2">{message}</p>
       </div>
       {onRetry && (
