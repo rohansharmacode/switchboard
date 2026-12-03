@@ -166,22 +166,34 @@ async def run(campaign_id):
         emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
         emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
         search_results = search.get('results', []) if isinstance(search, dict) else []
-        candidates = []
-        seen_domains = set()
-        for candidate in search_results:
-            if not isinstance(candidate, dict):
-                continue
-            candidate_url = candidate.get('url', '')
-            host = urlparse(candidate_url).hostname
-            if not host or host == domain or 'pricing' not in candidate_url.lower() or host in seen_domains:
-                continue
-            seen_domains.add(host)
-            candidates.append(candidate)
-            if len(candidates) == 10:
-                break
-        if not candidates:
-            raise providers.ProviderError('Keenable returned no competitor pricing result')
-        selected = await providers.select_competitors(product_url, candidates)
+        def pricing_candidates(results):
+            candidates = []
+            seen_domains = set()
+            for candidate in results:
+                if not isinstance(candidate, dict):
+                    continue
+                candidate_url = candidate.get('url', '')
+                host = urlparse(candidate_url).hostname
+                if not host or host == domain or 'pricing' not in candidate_url.lower() or host in seen_domains:
+                    continue
+                seen_domains.add(host)
+                candidates.append(candidate)
+                if len(candidates) == 10:
+                    break
+            return candidates
+        candidates = pricing_candidates(search_results)
+        selected = await providers.select_competitors(product_url, candidates) if candidates else []
+        if not selected:
+            names = await providers.discover_competitors(product_url, search_results)
+            emit(campaign_id, 'competitors', 'llm_step', 'Identified competitor names from search evidence', 'llm')
+            targeted = []
+            for name in names:
+                result = await providers.keenable_search(f'{name} official pricing')
+                emit(campaign_id, 'competitors', 'search', f'Searched official pricing for {name}', 'keenable')
+                emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
+                targeted.extend(result.get('results', []) if isinstance(result, dict) else [])
+            candidates = pricing_candidates(targeted)
+            selected = await providers.select_competitors(product_url, candidates) if candidates else []
         emit(campaign_id, 'competitors', 'llm_step', 'Selected direct competitors from pricing results', 'llm')
         candidates = [candidates[i] for i in selected[:max_competitors()]]
         if not candidates:

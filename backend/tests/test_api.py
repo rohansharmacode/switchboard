@@ -99,6 +99,20 @@ class ApiTests(unittest.TestCase):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
+    def test_agent_discovers_only_names_in_keenable_results(self):
+        from backend import providers
+        calls = []
+        async def fake_request(*args, **kwargs):
+            calls.append(1)
+            return {'content': [{'type': 'text', 'text': '{"names":["Paddle","InventedPay"]}'}]}
+        results = [{'title': 'Paddle vs Creem', 'snippet': 'Compare merchant of record fees'}]
+        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
+            first = asyncio.run(providers.discover_competitors('https://creem.io', results))
+            second = asyncio.run(providers.discover_competitors('https://creem.io', results))
+        self.assertEqual(first, ['Paddle'])
+        self.assertEqual(second, first)
+        self.assertEqual(len(calls), 1)
+
     def test_agent_competitor_selection_is_validated_and_cached(self):
         from backend import providers
         calls = []
@@ -165,6 +179,30 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/campaigns/cmp_no_changes').json()['status'], 'done')
         with store.db() as c:
             self.assertEqual(store.counters(c, 'cmp_no_changes')['builtwith_lookups'], 1)
+
+    def test_competitor_names_trigger_targeted_keenable_pricing_search(self):
+        queries = []
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_discovery', 'Demo', 'https://creem.io', None, None, 'running', store.now()))
+            store.ledger(c, 'topup', 100, 'topup:discovery')
+        async def search(query, query_time=None):
+            queries.append(query)
+            if 'competitors pricing' in query:
+                return {'results': [{'url': 'https://creem.io/blog/paddle-vs-creem', 'title': 'Paddle vs Creem', 'snippet': 'Merchant of record alternatives'}]}
+            if 'Paddle official pricing' in query:
+                return {'results': [{'url': 'https://paddle.com/pricing', 'title': 'Paddle pricing'}]}
+            return {'results': []}
+        async def discover(*args, **kwargs):
+            return ['Paddle']
+        async def fetch(url):
+            return {'results': [{'url': url, 'content': 'Current price'}]}
+        async def builtwith(name):
+            return {'Results': {'R11': []}}
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.keenable_search', search), patch('backend.providers.discover_competitors', discover), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith):
+            asyncio.run(run('cmp_discovery'))
+        self.assertIn('Paddle official pricing', queries)
+        self.assertEqual(self.client.get('/api/campaigns/cmp_discovery/competitors').json()[0]['domain'], 'paddle.com')
+        self.assertEqual(self.client.get('/api/campaigns/cmp_discovery').json()['status'], 'done')
 
     def test_low_credit_limits_adjust_estimate(self):
         with patch.dict(os.environ, {'MAX_COMPETITORS': '1', 'MAX_LEADS': '3'}):

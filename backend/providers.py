@@ -139,7 +139,7 @@ async def select_competitors(product_url, candidates):
         headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
         payload={
             'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
-            'max_tokens': 150,
+            'max_tokens': 500,
             'system': 'Choose at most three direct competitors of the product that have their own pricing page. Return only indices from the provided candidates. Exclude directories, reviews, and the product itself. If none are clear, return an empty array.',
             'messages': [{'role': 'user', 'content': 'Product: ' + product_url + '\nCandidates: ' + json.dumps(condensed)}],
             'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
@@ -153,3 +153,38 @@ async def select_competitors(product_url, candidates):
     indices = list(dict.fromkeys(i for i in indices if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(condensed)))[:3]
     store.cache_put(cache_key, {'indices': indices}, 168)
     return indices
+
+async def discover_competitors(product_url, results):
+    """Extract competitor names supported by discovery results before targeted search."""
+    import hashlib
+    import json
+    key = os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')
+    if not key:
+        raise ProviderError('ANTHROPIC_API_KEY is missing')
+    condensed = [{'title': str(r.get('title', ''))[:160], 'snippet': str(r.get('snippet', ''))[:350]} for r in results[:10] if isinstance(r, dict)]
+    cache_key = 'anthropic:names:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
+    cached = store.cache_get(cache_key)
+    if cached is not None:
+        return cached['names']
+    schema = {'type': 'object', 'properties': {'names': {'type': 'array', 'items': {'type': 'string'}}}, 'required': ['names'], 'additionalProperties': False}
+    result = await request(
+        'POST', 'https://api.anthropic.com/v1/messages',
+        headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
+        payload={
+            'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+            'max_tokens': 500,
+            'system': 'Identify at most three direct product competitors explicitly named in the supplied search results. Return brand names only, not website titles or URLs. Do not invent names or include the product itself.',
+            'messages': [{'role': 'user', 'content': 'Product: ' + product_url + '\nSearch results: ' + json.dumps(condensed)}],
+            'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
+        },
+    )
+    try:
+        text = next(block['text'] for block in result['content'] if block['type'] == 'text')
+        names = json.loads(text)['names']
+    except (KeyError, StopIteration, ValueError, TypeError) as exc:
+        raise ProviderError('Anthropic returned invalid competitor names') from exc
+    source_text = ' '.join(v for row in condensed for v in row.values()).lower()
+    product_host = product_url.split('//')[-1].split('/')[0].split('.')[0].lower()
+    names = list(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip() and n.strip().lower() in source_text and n.strip().lower() != product_host))[:3]
+    store.cache_put(cache_key, {'names': names}, 168)
+    return names
