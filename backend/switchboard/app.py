@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, scheduler
-from .api import campaigns, errors, wallet, webhooks
+from .api import campaigns, errors, system, wallet, webhooks
 from .config import settings
 
 
@@ -18,9 +18,10 @@ async def lifespan(app):
 
 
 def create_app():
-    app = FastAPI(title='Switchboard API', lifespan=lifespan)
+    # Vercel routes only /api/* to this service, so the docs live there too.
+    app = FastAPI(title='Switchboard API', version='0.1.0', lifespan=lifespan, docs_url='/api/docs', openapi_url='/api/openapi.json', redoc_url=None)
     app.add_middleware(CORSMiddleware, allow_origins=settings().frontend_origins, allow_credentials=True, allow_methods=['GET', 'POST', 'PATCH'], allow_headers=['*'])
     errors.install(app)
-    for module in (campaigns, wallet, webhooks):
+    for module in (campaigns, wallet, webhooks, system):
         app.include_router(module.router)
     return app

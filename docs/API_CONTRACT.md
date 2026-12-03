@@ -50,6 +50,9 @@ Response 201: `Campaign`
 ```
 `status`: `queued` | `running` | `done` | `failed` | `paused_payment`.
 
+### GET /api/campaigns
+Query (optional): `limit`, 1 to 100, default 20. Response: `Campaign[]`, newest first, each with `roi`.
+
 ### GET /api/campaigns/:id
 Response: `Campaign`. Used on reload and for the ROI panel. Includes `roi` when known (see ROI below).
 
@@ -187,6 +190,12 @@ Request: `{ "pack_id": "pack_500" }`. Response: `{ "checkout_url": "https://www.
 ### GET /api/pricing
 Response: `[{ "action": "keenable_search", "label": "Web search", "credits": 1 }]`.
 Also returns `packs` if the backend agrees (Q5).
+
+### GET /api/health
+Response 200: `{ "status": "ok", "database": "ok" }`. Response 503: `{ "status": "degraded", "database": "unavailable" }`.
+
+### OpenAPI
+The backend serves its OpenAPI schema at `GET /api/openapi.json` and interactive docs at `/api/docs`.
 
 ## ROI (inside Campaign, proposal)
 ```json

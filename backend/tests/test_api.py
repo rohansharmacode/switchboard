@@ -489,6 +489,40 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()['error'], 'validation_error')
 
+    def test_health_reports_database(self):
+        response = self.client.get('/api/health')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'status': 'ok', 'database': 'ok'})
+        with patch('backend.switchboard.db.ping', side_effect=OSError('down')):
+            response = self.client.get('/api/health')
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['database'], 'unavailable')
+
+    def test_campaign_list_is_newest_first_and_bounded(self):
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_old', 'Old', 'https://old.com', None, None, 'done', '2026-01-01T00:00:00Z'))
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_new', 'New', 'https://new.com', None, None, 'running', '2026-02-01T00:00:00Z'))
+        self.assertEqual([c['id'] for c in self.client.get('/api/campaigns').json()], ['cmp_new', 'cmp_old'])
+        self.assertEqual([c['id'] for c in self.client.get('/api/campaigns?limit=1').json()], ['cmp_new'])
+        self.assertIn('roi', self.client.get('/api/campaigns').json()[0])
+        self.assertEqual(self.client.get('/api/campaigns?limit=0').status_code, 422)
+
+    def test_openapi_is_served_under_api_prefix(self):
+        spec = self.client.get('/api/openapi.json').json()
+        self.assertIn('/api/campaigns/{campaign_id}/prospects', spec['paths'])
+        self.assertIn('Prospect', spec['components']['schemas'])
+        self.assertEqual(self.client.get('/api/docs').status_code, 200)
+
+    def test_prospect_without_optional_fields_is_not_padded_with_nulls(self):
+        # Optional (non-nullable) contract fields must be omitted, not sent as null.
+        prospect = {'id': 'pro_min', 'company': 'Min', 'domain': 'min.com', 'competitor_used': 'rival.com', 'tech': [], 'intent_score': 10, 'evidence': [], 'status': 'unqualified', 'qualified': False}
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_min', 'Min', 'https://min.com', None, None, 'done', db.now()))
+            c.execute('INSERT INTO prospects VALUES(?,?,?)', ('pro_min', 'cmp_min', json.dumps(prospect)))
+        body = self.client.get('/api/campaigns/cmp_min/prospects').json()[0]
+        self.assertNotIn('qualification_reason', body)
+        self.assertFalse(body['qualified'])
+
     def test_unknown_route_uses_contract_error_shape(self):
         response = self.client.post('/api/outreach/drf_1/approve')
         self.assertEqual(response.status_code, 404)

@@ -33,9 +33,17 @@ def ids_with_status(c, *statuses):
 
 def summary(campaign_id):
     with db.connect() as c:
-        row = get(c, campaign_id)
-        spent, refunded = ledger.campaign_totals(c, campaign_id)
-        qualified = sum(bool(p.get('qualified')) for p in prospects(c, campaign_id))
+        return _summary(c, get(c, campaign_id))
+
+
+def recent(limit):
+    with db.connect() as c:
+        return [_summary(c, row) for row in c.execute('SELECT * FROM campaigns ORDER BY created_at DESC LIMIT ?', (limit,)).fetchall()]
+
+
+def _summary(c, row):
+    spent, refunded = ledger.campaign_totals(c, row['id'])
+    qualified = sum(bool(p.get('qualified')) for p in prospects(c, row['id']))
     return {
         'id': row['id'], 'product_name': row['product_name'], 'product_url': row['product_url'], 'status': row['status'], 'created_at': row['created_at'],
         'roi': {'credits_spent': spent, 'qualified_leads': qualified, 'cost_per_qualified_lead': round((spent - refunded) / qualified, 2) if qualified else None, 'offers_sent': 0, 'pipeline_value': None, 'pipeline_value_is_estimate': True},
