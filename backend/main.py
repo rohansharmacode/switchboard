@@ -5,7 +5,7 @@ import json
 import os
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from time import monotonic
 from urllib.parse import urlparse
 
@@ -182,6 +182,22 @@ def capture(item):
                 pass
     return None
 
+def historical_as_of():
+    configured = os.getenv('KEENABLE_QUERY_TIME')
+    if configured:
+        value = datetime.fromisoformat(configured.replace('Z', '+00:00'))
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+    else:
+        value = datetime.now(timezone.utc) - timedelta(days=int(os.getenv('KEENABLE_LOOKBACK_DAYS', '90')))
+    if value > datetime.now(timezone.utc):
+        raise providers.ProviderError('Keenable historical date is in the future')
+    return value.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+
+def same_page(left, right):
+    a, b = urlparse(left), urlparse(right)
+    return (a.scheme, (a.hostname or '').removeprefix('www.'), a.path.rstrip('/'), a.query) == (b.scheme, (b.hostname or '').removeprefix('www.'), b.path.rstrip('/'), b.query)
+
 async def run(campaign_id):
     try:
         with store.db() as c:
@@ -197,7 +213,8 @@ async def run(campaign_id):
                 emit(campaign_id, 'competitors', 'counters', 'Run credits charged', 'system', -RUN_CREDITS)
         domain = urlparse(product_url).hostname or ''
         search = await providers.keenable_search(f'{domain} competitors pricing')
-        emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
+        search_cached = search.get('_switchboard_cache_hit', False)
+        emit(campaign_id, 'competitors', 'search_cache_hit' if search_cached else 'search', 'Searched competitor pricing pages', 'keenable', event_type='step' if search_cached else None)
         emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
         search_results = search.get('results', []) if isinstance(search, dict) else []
         def pricing_candidates(results):
@@ -223,7 +240,8 @@ async def run(campaign_id):
             targeted = []
             for name in names:
                 result = await providers.keenable_search(f'{name} official pricing')
-                emit(campaign_id, 'competitors', 'search', f'Searched official pricing for {name}', 'keenable')
+                result_cached = result.get('_switchboard_cache_hit', False)
+                emit(campaign_id, 'competitors', 'search_cache_hit' if result_cached else 'search', f'Searched official pricing for {name}', 'keenable', event_type='step' if result_cached else None)
                 emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
                 targeted.extend(result.get('results', []) if isinstance(result, dict) else [])
             candidates = pricing_candidates(targeted)
@@ -242,17 +260,23 @@ async def run(campaign_id):
             current = first_result(current_response)
             if not current or current.get('error'):
                 raise providers.ProviderError('Keenable could not fetch the pricing page')
-            emit(campaign_id, 'triggers', 'fetch', f'Fetched {pricing_url}', 'keenable')
+            fetch_cached = current_response.get('_switchboard_cache_hit', False)
+            emit(campaign_id, 'triggers', 'fetch_cache_hit' if fetch_cached else 'fetch', f'Fetched {pricing_url}', 'keenable', event_type='step' if fetch_cached else None)
             emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-            prior = await providers.keenable_search(pricing_url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01'))
-            emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
-            emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-            historical = first_result(prior)
-            if isinstance(historical, dict) and historical.get('url', '').rstrip('/') != pricing_url.rstrip('/'):
+            try:
+                prior = await providers.keenable_historical_fetch(pricing_url, historical_as_of())
+                history_cached = prior.get('_switchboard_cache_hit', False)
+                emit(campaign_id, 'triggers', 'timemachine_cache_hit' if history_cached else 'timemachine_snapshot', f'Read historical capture of {pricing_url}', 'keenable')
+                emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+                historical = first_result(prior)
+                if not isinstance(historical, dict) or historical.get('status') != 'ok' or not same_page(historical.get('url', ''), pricing_url):
+                    historical = None
+            except providers.ProviderError:
                 historical = None
+                emit(campaign_id, 'triggers', 'timemachine_unavailable', f'No Time Machine capture available for {pricing_url}', 'system', event_type='step')
             before_at = capture(historical)
-            after_at = capture(current) or store.now()  # live fetch time is a real acquisition time
-            before_text = (historical.get('content') or historical.get('snippet')) if isinstance(historical, dict) else None
+            after_at = capture(current) or current_response.get('_switchboard_fetched_at') or store.now()
+            before_text = historical.get('content') if isinstance(historical, dict) else None
             after_text = current.get('content') or current.get('text') if isinstance(current, dict) else None
             triggers = []
             if before_text and after_text and before_at and before_text != after_text:

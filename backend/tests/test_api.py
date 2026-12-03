@@ -12,10 +12,13 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from backend import store
-from backend.main import app, run, ensure_balance, max_competitors, RunPaused
+from backend.main import app, run, ensure_balance, historical_as_of, max_competitors, RunPaused
 
 async def select_all(product_url, candidates):
     return list(range(min(3, len(candidates))))
+
+async def no_history(*args, **kwargs):
+    return {'results': [{'status': 'not_captured'}]}
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -91,7 +94,6 @@ class ApiTests(unittest.TestCase):
         current_epoch = int(datetime.now(timezone.utc).timestamp())
         searches = [
             {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Rival pricing'}]},
-            {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Plan $10', 'acquired_at': '2026-01-01T00:00:00Z'}]},
             {'results': [{'url': 'https://news.example/review', 'snippet': 'Rival is expensive', 'acquired_at': '2026-12-01T00:00:00Z'}]},
             {'results': []},
         ]
@@ -99,13 +101,15 @@ class ApiTests(unittest.TestCase):
             return searches.pop(0)
         async def fetch(*args, **kwargs):
             return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Plan $20'}]}
+        async def history(*args, **kwargs):
+            return {'results': [{'url': 'https://rival.com/pricing', 'status': 'ok', 'content': 'Plan $10', 'acquired_at': '2026-01-01T00:00:00Z'}]}
         async def analyze(*args, **kwargs):
             return {'changed': True, 'before_quote': '$10', 'after_quote': '$20', 'summary': '$10 to $20'}
         async def changes(*args, **kwargs):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
@@ -122,7 +126,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
@@ -171,6 +175,21 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(third.get('_switchboard_cache_hit', False))
         self.assertTrue(fourth['_switchboard_cache_hit'])
 
+    def test_keenable_time_machine_fetch_uses_as_of_and_cache(self):
+        from backend import providers
+        calls = []
+        async def fake_request(method, url, **kwargs):
+            calls.append((method, url, kwargs['payload']))
+            return {'results': [{'url': 'https://rival.com/pricing', 'status': 'ok', 'content': 'Old price', 'acquired_at': '2026-01-01T00:00:00Z'}]}
+        with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': '2026-01-01'}), patch('backend.providers.request', fake_request):
+            as_of = historical_as_of()
+            first = asyncio.run(providers.keenable_historical_fetch('https://rival.com/pricing', as_of))
+            second = asyncio.run(providers.keenable_historical_fetch('https://rival.com/pricing', as_of))
+        self.assertEqual(as_of, '2026-01-01T00:00:00Z')
+        self.assertEqual(calls, [('POST', 'https://api.keenable.ai/v1/time-machine/fetch', {'urls': ['https://rival.com/pricing'], 'as_of': as_of, 'content': {'max_chars': 12000}})])
+        self.assertFalse(first.get('_switchboard_cache_hit', False))
+        self.assertTrue(second['_switchboard_cache_hit'])
+
     def test_anthropic_analysis_rejects_ungrounded_price_claim(self):
         from backend import providers
         async def fake_request(*args, **kwargs):
@@ -203,7 +222,7 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': url, 'content': 'Current price'}]}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes') as changes:
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes') as changes:
             asyncio.run(run('cmp_no_changes'))
         changes.assert_not_called()
         self.assertEqual(self.client.get('/api/campaigns/cmp_no_changes').json()['status'], 'done')
@@ -228,7 +247,7 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': url, 'content': 'Current price'}]}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.keenable_search', search), patch('backend.providers.discover_competitors', discover), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_list', builtwith):
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.keenable_search', search), patch('backend.providers.discover_competitors', discover), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_list', builtwith):
             asyncio.run(run('cmp_discovery'))
         self.assertIn('Paddle official pricing', queries)
         self.assertEqual(self.client.get('/api/campaigns/cmp_discovery/competitors').json()[0]['domain'], 'paddle.com')
@@ -255,7 +274,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
             asyncio.run(run('cmp_multi'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
         self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
@@ -294,7 +313,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'lead.com', 'FD': current_epoch, 'LD': current_epoch}]}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
             asyncio.run(run('cmp_restart'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_restart/prospects').json()[0]['trigger_id'], 'trg_saved')
         with store.db() as c:

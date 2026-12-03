@@ -1,5 +1,7 @@
 """Thin provider clients. Provider failures never become Switchboard payment errors."""
 import os
+import hashlib
+import json
 import httpx
 if __package__:
     from . import store
@@ -18,20 +20,32 @@ async def request(method, url, *, headers=None, params=None, payload=None):
     except (httpx.HTTPError, ValueError) as exc:
         raise ProviderError(f'{url.split("/")[2]} request failed: {type(exc).__name__}') from exc
 
-async def keenable_search(query, query_time=None):
-    key = os.getenv('KEENABLE_API_KEY')
-    if not key:
+async def cached_keenable(kind, payload, hours, endpoint):
+    cache_key = 'keenable:' + kind + ':' + hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    cached = store.cache_get(cache_key)
+    if isinstance(cached, dict):
+        return {**cached, '_switchboard_cache_hit': True}
+    result = await request('POST', 'https://api.keenable.ai' + endpoint, headers={'X-API-Key': os.environ['KEENABLE_API_KEY']}, payload=payload)
+    if isinstance(result, dict):
+        result = {**result, '_switchboard_fetched_at': store.now()}
+        store.cache_put(cache_key, result, hours)
+    return result
+
+async def keenable_search(query):
+    if not os.getenv('KEENABLE_API_KEY'):
         raise ProviderError('KEENABLE_API_KEY is missing')
-    body = {'query': query}
-    if query_time:
-        body['query_time'] = query_time
-    return await request('POST', 'https://api.keenable.ai/v1/search', headers={'X-API-Key': key}, payload=body)
+    return await cached_keenable('search', {'query': query}, int(os.getenv('KEENABLE_SEARCH_CACHE_HOURS', '24')), '/v1/search')
 
 async def keenable_fetch(url):
-    key = os.getenv('KEENABLE_API_KEY')
-    if not key:
+    if not os.getenv('KEENABLE_API_KEY'):
         raise ProviderError('KEENABLE_API_KEY is missing')
-    return await request('POST', 'https://api.keenable.ai/v1/fetch', headers={'X-API-Key': key}, payload={'urls': [url], 'retrieval': {'max_age_hours': 0}})
+    return await cached_keenable('fetch', {'urls': [url], 'content': {'max_chars': 12000}, 'retrieval': {'max_age_hours': 0}}, int(os.getenv('KEENABLE_FETCH_CACHE_HOURS', '1')), '/v1/fetch')
+
+async def keenable_historical_fetch(url, as_of):
+    if not os.getenv('KEENABLE_API_KEY'):
+        raise ProviderError('KEENABLE_API_KEY is missing')
+    payload = {'urls': [url], 'as_of': as_of, 'content': {'max_chars': 12000}}
+    return await cached_keenable('history', payload, int(os.getenv('KEENABLE_HISTORY_CACHE_HOURS', '168')), '/v1/time-machine/fetch')
 
 async def builtwith_list(technology):
     cache_key = 'builtwith:list:' + technology.lower()
