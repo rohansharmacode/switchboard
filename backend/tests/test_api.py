@@ -10,7 +10,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend import store
-from backend.main import app, run
+from backend.main import app, run, ensure_balance
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -101,6 +101,32 @@ class ApiTests(unittest.TestCase):
         with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example'}), patch('backend.providers.request', fake_request):
             asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
+
+    def test_mid_run_payment_webhook_resumes_paused_campaign(self):
+        from unittest.mock import AsyncMock
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_resume', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+            c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_resume', 'topup', 'cmp_resume', None, 'demo', 500, 'https://checkout.creem.io/ch_resume'))
+        async def exercise():
+            with patch('backend.main.payment', AsyncMock(return_value={'error': 'payment_required', 'balance': 0, 'required': 40, 'checkout_url': 'https://checkout.creem.io/ch_resume', 'packs': []})):
+                task = asyncio.create_task(ensure_balance('cmp_resume', 40))
+                for _ in range(50):
+                    await asyncio.sleep(.01)
+                    with store.db() as c:
+                        if c.execute("SELECT 1 FROM stream_events WHERE campaign_id='cmp_resume' AND event='payment_required'").fetchone():
+                            break
+                with store.db() as c:
+                    self.assertEqual(c.execute("SELECT status FROM campaigns WHERE id='cmp_resume'").fetchone()[0], 'paused_payment')
+                event = {'id': 'evt_resume', 'eventType': 'checkout.completed', 'object': {'id': 'ch_resume', 'order': {'id': 'ord_resume'}}}
+                raw = json.dumps(event).encode()
+                headers = {'creem-signature': hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()}
+                self.assertEqual(self.client.post('/api/webhooks/creem', content=raw, headers=headers).status_code, 200)
+                await asyncio.wait_for(task, timeout=4)
+        asyncio.run(exercise())
+        with store.db() as c:
+            self.assertEqual(c.execute("SELECT status FROM campaigns WHERE id='cmp_resume'").fetchone()[0], 'running')
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_resume' AND event='paid'").fetchone()[0], 1)
+            self.assertEqual(store.balance(c), 500)
 
     def test_missing_provider_configuration_does_not_charge(self):
         with patch.dict(os.environ, {'BUILTWITH_API_KEY': ''}):
