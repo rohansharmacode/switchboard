@@ -9,6 +9,7 @@ import { SchemaMismatchError } from "@/lib/api/errors";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { CompetitorCard } from "@/components/competitors/CompetitorCard";
+import { CompetitorsOverview } from "@/components/competitors/CompetitorsOverview";
 import { TriggerDetail } from "@/components/competitors/BeforeAfter";
 import { TriggerTimeline, type TimelineItem } from "@/components/competitors/TriggerTimeline";
 import { triggerDate } from "@/components/competitors/format";
@@ -126,6 +127,7 @@ function Competitors({ params }: { params: Promise<{ id: string }> }) {
         />
       ) : (
         <>
+          <CompetitorsOverview competitors={list} items={items} />
           {items.length > 0 && (
             <section className="overflow-hidden rounded-card border border-rule-soft bg-paper" aria-label={copy.competitors.timeline.title}>
               <TriggerTimeline competitors={list} items={items} selectedId={selectedId} onSelect={setPicked} />

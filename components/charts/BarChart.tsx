@@ -97,13 +97,15 @@ export function BarChart({
   const n = Math.max(1, data.length);
   const bw = (width - COL_GAP * (n - 1)) / n;
   const plotH = height - AXIS_H;
-  const ticks = [...new Set([0, 0.5, 1].map((t) => Math.round(max * t)))];
+  const top = 12; // headroom for the top tick label
+  const scale = (v: number) => (v / max) * (plotH - top);
+  const ticks = [...new Set([0, Math.ceil(max / 2), max])];
   const active = hover !== null ? data[hover] : null;
   return (
     <div ref={ref} className="relative w-full">
       <svg width={width} height={height} role="img" aria-label={title} className="block overflow-visible">
         {ticks.map((t) => {
-          const y = plotH - (t / max) * plotH;
+          const y = plotH - scale(t);
           return (
             <g key={t} aria-hidden>
               <line x1={0} x2={width} y1={y} y2={y} stroke="var(--rule-faint)" />
@@ -115,7 +117,7 @@ export function BarChart({
         })}
         {data.map((d, i) => {
           const x = i * (bw + COL_GAP);
-          const h = d.value > 0 ? Math.max(3, (d.value / max) * (plotH - 14)) : 0;
+          const h = d.value > 0 ? Math.max(3, scale(d.value)) : 0;
           return (
             <g
               key={d.key}
@@ -148,7 +150,7 @@ export function BarChart({
       {active && hover !== null && (
         <ChartTooltip
           x={hover * (bw + COL_GAP) + bw / 2}
-          y={plotH - (active.value / max) * (plotH - 14)}
+          y={plotH - scale(active.value)}
           title={xLabel ?? title}
           rows={[{ label: active.label, value: format(active.value), color: active.color ?? color }]}
         />

@@ -32,7 +32,7 @@ export function KpiTile({
         <span className="num font-mono text-stat leading-none font-semibold tracking-tight text-ink">{value}</span>
         {unit && <span className="text-small text-ink-3">{unit}</span>}
       </p>
-      {sub && <p className="truncate text-label text-ink-3">{sub}</p>}
+      {sub && <p className="line-clamp-2 text-label text-ink-3">{sub}</p>}
     </div>
   );
 }
