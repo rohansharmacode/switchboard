@@ -31,7 +31,7 @@ export const PaymentRequired = z.object({
   error: z.literal("payment_required"),
   balance: Credits,
   required: Credits,
-  checkout_url: z.string().url(),
+  checkout_url: z.string().min(1), // absolute CREEM URL live, relative /mock-checkout in mock
   packs: z.array(Pack),
 });
 export type PaymentRequired = z.infer<typeof PaymentRequired>;
@@ -193,7 +193,7 @@ export const Offer = z.object({
   discount_code: z.string(),
   percent_off: z.number().int().min(1).max(100),
   months: z.number().int().positive(),
-  checkout_url: z.string().url(),
+  checkout_url: z.string().min(1), // absolute CREEM URL live, relative /mock-checkout in mock
   rationale: z.string(),
   test_mode: z.boolean(),
 });
@@ -263,7 +263,7 @@ export const Wallet = z.object({
 });
 export type Wallet = z.infer<typeof Wallet>;
 
-export const TopupResponse = z.object({ checkout_url: z.string().url() });
+export const TopupResponse = z.object({ checkout_url: z.string().min(1) });
 export type TopupResponse = z.infer<typeof TopupResponse>;
 
 export const PriceItem = z.object({
