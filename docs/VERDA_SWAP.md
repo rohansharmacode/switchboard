@@ -135,3 +135,7 @@ Sources:
 - docs.verda.com/inference: "Models run on Verda GPUs in our datacenters in Europe."
 
 Do not say "nothing is logged": Verda keeps operational metadata (timestamps, IP, status, token counts) for 60 to 90 days, and request context sits in an in-memory cache for up to 2 hours. Do not say "Finland" for inference: Verda's HQ and some data centers are in Finland, but the Trust Center says inference runs from Germany. If the backend itself is not on Verda, say "our AI calls" stay on Verda, not "all customer data".
+
+## 9. Live check
+
+`GET /api/llm/health` shows whether the Verda key and route secret are set. `GET /api/llm/health?probe=<LLM_ROUTE_SECRET>` makes one real call to the primary model and returns its latency, tokens and cost. POST routes need the header `x-switchboard-key: <LLM_ROUTE_SECRET>`.
