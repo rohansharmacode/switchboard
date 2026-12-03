@@ -20,6 +20,8 @@ export type PaymentPanelProps = PaymentRequired & {
   onTopUp?: (pack: Pack | undefined) => void;
   /** Mock mode only: pretend the payment arrived. */
   onSimulatePay?: () => void;
+  /** CREEM test mode. Shows the TEST MODE badge. Defaults to true. */
+  testMode?: boolean;
   /** Render the title as a Radix dialog title. */
   asDialog?: boolean;
 };
@@ -33,6 +35,7 @@ export function PaymentPanel({
   waiting = false,
   onTopUp,
   onSimulatePay,
+  testMode = true,
   asDialog = false,
 }: PaymentPanelProps) {
   const [packId, setPackId] = useState(packs[0]?.id);
@@ -45,7 +48,7 @@ export function PaymentPanel({
     <div className="flex flex-col bg-paper">
       <div className="flex items-center justify-between gap-4 border-b border-rule px-6 py-3 pr-14">
         <span className="label text-creem">Payment needed</span>
-        <TestModeBadge />
+        {testMode && <TestModeBadge />}
       </div>
 
       <div className="flex flex-col gap-2 px-6 pt-6">
@@ -70,7 +73,11 @@ export function PaymentPanel({
         </div>
       </dl>
 
-      {packs.length > 0 && (
+      {packs.length === 0 ? (
+        <p className="mx-6 mt-6 border border-dashed border-rule-soft px-4 py-5 text-body text-ink-2">
+          No credit packs are listed. Top up opens CREEM checkout.
+        </p>
+      ) : (
         <fieldset className="mx-6 mt-6" disabled={waiting}>
           <legend className="label mb-2">Credit pack</legend>
           <div className="grid gap-0 border border-rule" style={{ gridTemplateColumns: `repeat(${packs.length}, 1fr)` }}>

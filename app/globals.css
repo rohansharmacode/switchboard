@@ -92,10 +92,12 @@ body {
   line-height: 1.55;
 }
 
-*,
-::before,
-::after {
-  border-color: var(--rule-soft);
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--rule-soft);
+  }
 }
 
 :focus-visible {
@@ -103,14 +105,16 @@ body {
   outline-offset: 2px;
 }
 
-/* Mono uppercase label: the only uppercase text in the system */
-.label {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.2;
-  color: var(--ink-2);
+@layer components {
+  /* Mono uppercase label: the only uppercase text in the system */
+  .label {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    color: var(--ink-2);
+  }
 }
 
 .num {
