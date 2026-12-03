@@ -152,16 +152,17 @@ class ApiTests(unittest.TestCase):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
-    def test_agent_discovers_only_names_in_keenable_results(self):
+    def test_agent_names_known_competitors_but_not_the_product(self):
+        # Names may come from the model's knowledge; each is checked later by a pricing-page search.
         calls = []
         async def fake_request(*args, **kwargs):
             calls.append(1)
-            return {'content': [{'type': 'text', 'text': '{"names":["Paddle","InventedPay"]}'}]}
+            return {'content': [{'type': 'text', 'text': '{"names":["Paddle","Stripe","Creem","Paddle"]}'}]}
         results = [{'title': 'Paddle vs Creem', 'snippet': 'Compare merchant of record fees'}]
         with patch('backend.switchboard.providers.verda.messages', fake_request):
             first = asyncio.run(llm.discover_competitors('https://creem.io', results))
             second = asyncio.run(llm.discover_competitors('https://creem.io', results))
-        self.assertEqual(first, ['Paddle'])
+        self.assertEqual(first, ['Paddle', 'Stripe'])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
 
@@ -199,11 +200,13 @@ class ApiTests(unittest.TestCase):
         async def fake_request(method, url, **kwargs):
             calls.append((method, url, kwargs['payload']))
             return {'results': [{'url': 'https://rival.com/pricing', 'status': 'ok', 'content': 'Old price', 'acquired_at': '2026-01-01T00:00:00Z'}]}
-        with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': '2026-01-01'}), patch('backend.switchboard.providers.http.request', fake_request):
+        with patch.dict(os.environ, {'KEENABLE_HISTORY_DAYS': '90'}), patch('backend.switchboard.providers.http.request', fake_request):
             as_of = historical_as_of()
             first = asyncio.run(keenable.historical_fetch('https://rival.com/pricing', as_of))
             second = asyncio.run(keenable.historical_fetch('https://rival.com/pricing', as_of))
-        self.assertEqual(as_of, '2026-01-01T00:00:00Z')
+        from datetime import datetime, timedelta, timezone
+        # Midnight UTC 90 days ago: the key stays the same all day, so the cache is reused.
+        self.assertEqual(as_of, (datetime.now(timezone.utc) - timedelta(days=90)).strftime('%Y-%m-%dT00:00:00Z'))
         self.assertEqual(calls, [('POST', 'https://api.keenable.ai/v1/time-machine/fetch', {'urls': ['https://rival.com/pricing'], 'as_of': as_of, 'content': {'max_chars': 12000}})])
         self.assertFalse(first.get('_switchboard_cache_hit', False))
         self.assertTrue(second['_switchboard_cache_hit'])
@@ -258,7 +261,7 @@ class ApiTests(unittest.TestCase):
             c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_gtm', 'Creem', 'https://creem.io', 'US', 'B2B SaaS', 'running', db.now()))
             ledger.record(c, 'topup', 100, 'topup:gtm')
         seen = []
-        async def search(query):
+        async def search(query, query_time=None):
             if 'competitors pricing' in query:
                 return {'results': [{'url': 'https://paddle.com/pricing', 'snippet': 'Paddle pricing'}]}
             if query.startswith('fit.com'):
@@ -504,9 +507,11 @@ class ApiTests(unittest.TestCase):
         async def history(url, as_of):
             await both('history', 'fetch')
             return {'results': [{'status': 'not_captured'}]}
-        async def search(query):
+        async def search(query, query_time=None):
             if 'competitors' in query:
                 return {'results': [{'url': 'https://rival.com/pricing'}]}
+            if query_time:
+                return {'results': []}
             domain = query.split()[0]
             await both(domain, 'one.com', 'two.com')
             return {'results': []}
@@ -522,6 +527,119 @@ class ApiTests(unittest.TestCase):
         # Events still come out in pipeline order.
         self.assertLess(steps.index('fetch'), steps.index('timemachine_snapshot'))
         self.assertEqual(steps.count('evidence_search'), 2)
+
+    def test_each_named_competitor_gets_one_pricing_slot_on_its_own_site(self):
+        from backend.switchboard.pipeline import competitors
+        async def search(query, query_time=None):
+            if 'competitors pricing' in query:
+                return {'results': [{'url': 'https://creem.io/blog/vs', 'title': 'Creem alternatives'}]}
+            if query.startswith('Stripe'):
+                return {'results': [{'url': 'https://review.example/stripe-pricing'}, {'url': 'https://stripe.com/pricing'}, {'url': 'https://stripe.com/de/pricing'}]}
+            return {'results': [{'url': 'https://lemonsqueezy.com/pricing'}]}
+        async def discover(*args):
+            return ['Stripe', 'Lemon Squeezy']
+        chosen = []
+        async def select(product_url, candidates):
+            chosen.extend(c['url'] for c in candidates)
+            return list(range(len(candidates)))
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_slots', 'Creem', 'https://creem.io', None, None, 'running', db.now()))
+        with patch.dict(os.environ, {'MAX_COMPETITORS': '5'}), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.llm.discover_competitors', discover), patch('backend.switchboard.providers.llm.select_competitors', select):
+            found = asyncio.run(competitors.find('cmp_slots', 'https://creem.io'))
+        self.assertEqual(chosen, ['https://stripe.com/pricing', 'https://lemonsqueezy.com/pricing'])
+        self.assertEqual([f['url'] for f in found], chosen)
+
+    def test_history_prefers_time_machine_and_falls_back_to_a_dated_search(self):
+        from backend.switchboard.pipeline import competitors
+        url = 'https://rival.com/pricing'
+        dated = {'results': [{'url': url + '/', 'snippet': 'Plan $10', 'acquired_at': '2026-01-02T00:00:00Z'}]}
+        captured = {'results': [{'url': url, 'status': 'ok', 'content': 'Plan $10', 'acquired_at': '2026-09-01T00:00:00Z'}]}
+        searches = []
+        async def search(query, query_time=None):
+            searches.append(query_time)
+            return dated
+        async def no_capture(*args):
+            return {'results': [{'url': url, 'status': 'not_captured'}]}
+        async def unavailable(*args):
+            raise ProviderError('Early Access only')
+        async def capture(*args):
+            return captured
+        with patch('backend.switchboard.providers.keenable.search', search):
+            with patch('backend.switchboard.providers.keenable.historical_fetch', capture):
+                self.assertEqual(asyncio.run(competitors.history(url))['acquired_at'], '2026-09-01T00:00:00Z')
+            self.assertEqual(searches, [])
+            for missing in (no_capture, unavailable):
+                with patch('backend.switchboard.providers.keenable.historical_fetch', missing):
+                    self.assertEqual(asyncio.run(competitors.history(url))['snippet'], 'Plan $10')
+        self.assertEqual(searches, ['2026-01-01', '2026-01-01'])
+
+    def test_pricing_summary_is_plain_text_cut_at_a_word(self):
+        from backend.switchboard.pipeline.parsing import plain_summary
+        self.assertEqual(plain_summary('## Pricing\n**Pro**: [details](https://x.com) $29 | yearly'), 'Pricing Pro: details $29 yearly')
+        long = plain_summary('word ' * 100)
+        self.assertTrue(long.endswith('word…'))
+        self.assertLessEqual(len(long), 201)
+
+    def test_cached_llm_answer_is_reported_with_its_model_and_no_cost(self):
+        calls = []
+        async def fake_messages(payload):
+            calls.append(1)
+            return {'model': 'deepseek-4-1-flash-1017', 'usage': {'input_tokens': 100, 'output_tokens': 10}, 'content': [{'type': 'text', 'text': '{"indices":[0]}'}]}
+        candidates = [{'url': 'https://paddle.com/pricing', 'title': 'Paddle', 'snippet': 'Pricing'}]
+        async def twice():
+            first = await llm.select_competitors('https://creem.io/', candidates)
+            paid = verda.take_calls()
+            second = await llm.select_competitors('https://creem.io/', candidates)
+            return first, second, paid, verda.take_calls()
+        with patch('backend.switchboard.providers.verda.messages', fake_messages):
+            first, second, paid, reused = asyncio.run(twice())
+        self.assertEqual((first, second, len(calls)), ([0], [0], 1))
+        self.assertGreater(paid[0]['cost_usd'], 0)
+        self.assertEqual((reused[0]['model'], reused[0]['cost_usd'], reused[0]['cached']), ('deepseek-4-1-flash-1017', 0, True))
+
+    def test_preview_run_calls_back_its_own_host_with_the_callers_cookie(self):
+        sent = {}
+        class FakeClient:
+            def __init__(self, *args, **kwargs):
+                pass
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                return False
+            async def post(self, url, headers=None):
+                sent.update(url=url, cookie=headers.get('Cookie'))
+        with db.connect() as c:
+            ledger.record(c, 'topup', 100, 'topup:preview')
+        env = {'VERCEL': '1', 'VERCEL_ENV': 'preview', 'FRONTEND_ORIGINS': 'https://sb.example', 'RUN_SECRET': 's'}
+        with patch.dict(os.environ, env), patch('backend.switchboard.scheduler.httpx.AsyncClient', FakeClient):
+            response = self.client.post('/api/campaigns', json={'product_url': 'https://demo.com'}, headers={'x-forwarded-host': 'sb-git-branch.vercel.app', 'cookie': '_vercel_jwt=x'})
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(sent, {'url': f"https://sb-git-branch.vercel.app/api/internal/run/{response.json()['id']}", 'cookie': '_vercel_jwt=x'})
+            # Any other host is ignored: the token and cookie only go back to Vercel preview hosts.
+            sent.clear()
+            response = self.client.post('/api/campaigns', json={'product_url': 'https://demo.com'}, headers={'x-forwarded-host': 'attacker.example', 'cookie': '_vercel_jwt=x'})
+            self.assertEqual(sent, {'url': f"https://sb.example/api/internal/run/{response.json()['id']}", 'cookie': None})
+
+    def test_every_competitors_lookups_start_at_once(self):
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_prefetch', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:prefetch')
+        started = {}
+        async def wait_for(name, other):
+            started.setdefault(name, asyncio.Event()).set()
+            await asyncio.wait_for(started.setdefault(other, asyncio.Event()).wait(), timeout=2)
+        async def search(query, query_time=None):
+            return {'results': [{'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]} if 'competitors' in query else {'results': []}
+        async def fetch(url):
+            return {'results': [{'url': url, 'content': 'Current price'}]}
+        async def lists(name):
+            # Rival's listing is only answered once Other's has started too.
+            await wait_for(name, 'Other' if name == 'Rival' else 'Rival')
+            return {'Results': {'R11': []}}
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', lists):
+            asyncio.run(run('cmp_prefetch'))
+        self.assertEqual(self.client.get('/api/campaigns/cmp_prefetch').json()['status'], 'done')
+        self.assertEqual([c['domain'] for c in self.client.get('/api/campaigns/cmp_prefetch/competitors').json()], ['rival.com', 'other.com'])
 
     def test_health_reports_database(self):
         response = self.client.get('/api/health')
@@ -644,8 +762,11 @@ class ApiTests(unittest.TestCase):
             asyncio.run(keenable.fetch('https://rival.com/pricing'))
         self.assertEqual(len(calls), 2)
 
-    def test_invalid_query_time_is_a_provider_error(self):
+    def test_invalid_history_settings_are_provider_errors(self):
+        from backend.switchboard.pipeline.parsing import dated_search_time
         with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': 'last spring'}), self.assertRaises(ProviderError):
+            dated_search_time()
+        with patch.dict(os.environ, {'KEENABLE_HISTORY_DAYS': '-1'}), self.assertRaises(ProviderError):
             historical_as_of()
 
     def test_ledger_is_append_only_at_database_layer(self):

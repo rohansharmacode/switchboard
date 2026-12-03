@@ -12,12 +12,25 @@ from . import verda
 from .http import ProviderError
 
 CACHE_HOURS = 168
+MAX_COMPETITORS = 5
 
 INDICES = {'type': 'object', 'properties': {'indices': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['indices'], 'additionalProperties': False}
 
 
 def _schema(**properties):
     return {'type': 'object', 'properties': properties, 'required': list(properties), 'additionalProperties': False}
+
+
+def _cached(cache_key):
+    """A cached answer, reported as a zero-cost LLM step by the model that gave it."""
+    cached = cache.get(cache_key)
+    if isinstance(cached, dict):
+        verda.reuse(cached.get('llm'))
+    return cached
+
+
+def _store(cache_key, answer, hours=CACHE_HOURS):
+    cache.put(cache_key, {**answer, 'llm': verda.identity()}, hours)
 
 
 def _indices(values, size, limit):
@@ -32,40 +45,39 @@ def _indices(values, size, limit):
 
 
 async def discover_competitors(product_url, results):
-    """Competitor names that appear in the discovery results, for targeted pricing searches."""
+    """The best-known competitors plus any the results name. Each is verified later by a pricing-page search."""
     condensed = [{'title': str(r.get('title', ''))[:160], 'snippet': str(r.get('snippet', ''))[:350]} for r in results[:10] if isinstance(r, dict)]
-    cache_key = cache.key('llm:names', [product_url, condensed])
-    if (cached := cache.get(cache_key)) is not None:
+    cache_key = cache.key('llm:names:v2', [product_url, condensed])
+    if (cached := _cached(cache_key)) is not None:
         return cached['names']
     answer = await verda.structured(
         'name_competitors', 'Return competitor brand names found in the results.',
-        'Identify at most three direct product competitors explicitly named in the supplied search results. Return brand names only, not website titles or URLs. Do not invent names or include the product itself.',
+        'Name up to five direct competitors of the product: the best-known alternatives a buyer would compare it with, plus any named in the supplied search results. Return brand names only, not website titles or URLs. Do not include the product itself. Each name is checked afterwards with a pricing-page search.',
         'Product: ' + product_url + '\nSearch results: ' + json.dumps(condensed),
         _schema(names={'type': 'array', 'items': {'type': 'string'}}), 500)
     names = answer.get('names')
     if not isinstance(names, list):
         raise ProviderError('LLM returned invalid competitor names')
-    source_text = ' '.join(v for row in condensed for v in row.values()).lower()
-    product_host = product_url.split('//')[-1].split('/')[0].split('.')[0].lower()
-    names = list(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip() and n.strip().lower() in source_text and n.strip().lower() != product_host))[:3]
-    cache.put(cache_key, {'names': names}, CACHE_HOURS)
+    product_host = product_url.split('//')[-1].split('/')[0].removeprefix('www.').split('.')[0].lower()
+    names = list(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip() and n.strip().lower() != product_host))[:MAX_COMPETITORS]
+    _store(cache_key, {'names': names})
     return names
 
 
 async def select_competitors(product_url, candidates):
     """Pick source-backed direct-competitor pricing pages before any BuiltWith credits are spent."""
     condensed = [{'url': c.get('url', ''), 'title': c.get('title', ''), 'snippet': str(c.get('snippet', ''))[:350]} for c in candidates[:10]]
-    cache_key = cache.key('llm:competitors', [product_url, condensed])
-    if (cached := cache.get(cache_key)) is not None:
+    cache_key = cache.key('llm:competitors:v2', [product_url, condensed])
+    if (cached := _cached(cache_key)) is not None:
         return cached['indices']
     answer = await verda.structured(
         'choose_competitors', 'Return indices of the chosen candidates.',
-        'Choose at most three direct competitors of the product that have their own pricing page. Return only indices from the provided candidates. Exclude directories, reviews, and the product itself. If none are clear, return an empty array.',
+        'Choose up to five direct competitors of the product that have their own official pricing page, best known first. Return only indices from the provided candidates. Exclude directories, reviews, blog posts, and the product itself. If none are clear, return an empty array.',
         'Product: ' + product_url + '\nCandidates: ' + json.dumps(condensed), INDICES, 500)
     if not isinstance(answer.get('indices'), list):
         raise ProviderError('LLM returned invalid competitor selection')
-    indices = _indices(answer['indices'], len(condensed), 3)
-    cache.put(cache_key, {'indices': indices}, CACHE_HOURS)
+    indices = _indices(answer['indices'], len(condensed), MAX_COMPETITORS)
+    _store(cache_key, {'indices': indices})
     return indices
 
 
@@ -87,7 +99,7 @@ async def select_prospects(product_url, icp, region, competitor, candidates, lim
     """Shortlist BuiltWith accounts worth researching, by fit with the product, ICP and region."""
     facts = {'product_url': product_url, 'icp': icp or '', 'region': region or '', 'competitor': competitor, 'limit': limit, 'candidates': candidates}
     cache_key = cache.key('llm:prospect-shortlist', facts)
-    cached = cache.get(cache_key)
+    cached = _cached(cache_key)
     if isinstance(cached, dict) and isinstance(cached.get('indices'), list):
         return cached['indices']
     answer = await verda.structured(
@@ -97,7 +109,7 @@ async def select_prospects(product_url, icp, region, competitor, candidates, lim
     if not isinstance(answer.get('indices'), list):
         raise ProviderError('LLM prospect shortlist failed validation')
     selected = _indices(answer['indices'], len(candidates), limit)
-    cache.put(cache_key, {'indices': selected}, settings().assessment_cache_hours)
+    _store(cache_key, {'indices': selected}, settings().assessment_cache_hours)
     return selected
 
 
@@ -108,7 +120,7 @@ async def assess_prospect(product_url, icp, region, competitor, candidate, evide
         'evidence': [{'url': item['url'], 'quote': item.get('quote'), 'acquired_at': item['acquired_at']} for item in evidence],
     }
     cache_key = cache.key('llm:prospect', facts)
-    cached = cache.get(cache_key)
+    cached = _cached(cache_key)
     if isinstance(cached, dict):
         return {**cached, '_switchboard_cache_hit': True}
     assessment = await verda.structured(
@@ -121,5 +133,5 @@ async def assess_prospect(product_url, icp, region, competitor, candidate, evide
     if not any(item.get('source') == 'keenable' for item in evidence):
         assessment['intent_score'] = min(assessment['intent_score'], 60)
     assessment['reason'] = assessment['reason'].strip()[:240]
-    cache.put(cache_key, assessment, settings().assessment_cache_hours)
+    _store(cache_key, assessment, settings().assessment_cache_hours)
     return assessment

@@ -45,26 +45,28 @@ def capture(item):
 
 
 def historical_as_of():
-    """The Time Machine `as_of`: KEENABLE_QUERY_TIME, else KEENABLE_LOOKBACK_DAYS ago."""
-    config = settings()
-    if config.keenable_query_time:
-        try:
-            value = datetime.fromisoformat(config.keenable_query_time.replace('Z', '+00:00'))
-        except ValueError as exc:
-            raise ProviderError('KEENABLE_QUERY_TIME is not an ISO date') from exc
-        if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
-    else:
-        value = datetime.now(timezone.utc) - timedelta(days=config.keenable_lookback_days)
-    if value > datetime.now(timezone.utc):
-        raise ProviderError('Keenable historical date is in the future')
-    return value.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+    """The Time Machine `as_of`: midnight UTC KEENABLE_HISTORY_DAYS ago, stable all day so it caches."""
+    days = settings().keenable_history_days
+    if days < 0:
+        raise ProviderError('KEENABLE_HISTORY_DAYS must not be negative')
+    return (datetime.now(timezone.utc) - timedelta(days=days)).strftime('%Y-%m-%dT00:00:00Z')
+
+
+def dated_search_time():
+    """KEENABLE_QUERY_TIME, validated, for the point-in-time search fallback."""
+    value = settings().keenable_query_time
+    try:
+        datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError as exc:
+        raise ProviderError('KEENABLE_QUERY_TIME is not an ISO date') from exc
+    return value
 
 
 def same_page(left, right):
+    """Same host (ignoring www), path (ignoring a trailing slash) and query; http and https match."""
     def key(url):
         parts = urlparse(url)
-        return parts.scheme, (parts.hostname or '').removeprefix('www.'), parts.path.rstrip('/'), parts.query
+        return (parts.hostname or '').removeprefix('www.'), parts.path.rstrip('/'), parts.query
     return key(left) == key(right)
 
 
@@ -98,6 +100,22 @@ def relevant_evidence_result(payload, company_domain):
         if on_company_site or named_in_text:
             return item
     return None
+
+
+def plain_summary(text, limit=200):
+    """Pricing page text without markdown, cut at a word."""
+    text = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', str(text or ''))
+    text = re.sub(r'[*_`]+', '', text)  # emphasis and code markers sit against words
+    text = re.sub(r'[#>|]+', ' ', text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(' ', 1)[0].rstrip(',.;:') + '…'
+
+
+def brand_key(value):
+    """Lowercase letters and digits only, to match a brand name against a hostname."""
+    return re.sub(r'[^a-z0-9]', '', (value or '').lower())
 
 
 def day(epoch):

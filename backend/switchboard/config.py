@@ -29,8 +29,8 @@ class Settings:
     max_leads: int
     tech_recency_days: int
     keenable_api_key: str | None
-    keenable_lookback_days: int
-    keenable_query_time: str | None
+    keenable_history_days: int
+    keenable_query_time: str
     keenable_search_cache_hours: int
     keenable_fetch_cache_hours: int
     keenable_history_cache_hours: int
@@ -46,6 +46,7 @@ class Settings:
     creem_webhook_secret: str | None
     creem_test_mode: bool
     creem_topup_product_id: str | None
+    vercel_env: str | None
     run_secret: str
     self_base_url: str
 
@@ -67,8 +68,10 @@ def settings() -> Settings:
         max_leads=_int('MAX_LEADS', 10, minimum=1),
         tech_recency_days=_int('TECH_RECENCY_DAYS', 90),
         keenable_api_key=os.getenv('KEENABLE_API_KEY') or None,
-        keenable_lookback_days=_int('KEENABLE_LOOKBACK_DAYS', 90),
-        keenable_query_time=os.getenv('KEENABLE_QUERY_TIME') or None,
+        # Time Machine reads each pricing page as of this many days ago (KEENABLE_LOOKBACK_DAYS is the older name).
+        keenable_history_days=_int('KEENABLE_HISTORY_DAYS', _int('KEENABLE_LOOKBACK_DAYS', 90)),
+        # Date of the point-in-time search used when Time Machine has no capture.
+        keenable_query_time=os.getenv('KEENABLE_QUERY_TIME') or '2026-01-01',
         # KEENABLE_CACHE_HOURS sets both (0 turns the cache off); the per-kind variables override it.
         keenable_search_cache_hours=_int('KEENABLE_SEARCH_CACHE_HOURS', _int('KEENABLE_CACHE_HOURS', 24)),
         keenable_fetch_cache_hours=_int('KEENABLE_FETCH_CACHE_HOURS', _int('KEENABLE_CACHE_HOURS', 24)),
@@ -86,6 +89,7 @@ def settings() -> Settings:
         creem_webhook_secret=os.getenv('CREEM_WEBHOOK_SECRET') or None,
         creem_test_mode=os.getenv('CREEM_TEST_MODE') == 'true',
         creem_topup_product_id=os.getenv('CREEM_TOPUP_PRODUCT_ID') or None,
+        vercel_env=os.getenv('VERCEL_ENV') or None,
         # Signs internal run requests. Falls back to other server-only secrets so a deployment
         # without RUN_SECRET still works; set RUN_SECRET to keep it independent of them.
         run_secret=os.getenv('RUN_SECRET') or os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL') or os.getenv('CREEM_API_KEY') or '',

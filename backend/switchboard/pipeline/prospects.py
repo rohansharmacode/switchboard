@@ -71,11 +71,14 @@ def shortlist(rows, exclude):
     return accounts
 
 
-async def qualify(campaign, competitor):
-    """Research and charge up to the remaining lead budget from this competitor's installations."""
+async def qualify(campaign, competitor, listing=None):
+    """Research and charge up to the remaining lead budget from this competitor's installations.
+
+    `listing` is an already started BuiltWith Lists task for this competitor.
+    """
     config = settings()
     campaign_id, name = campaign['id'], competitor['name']
-    listing = await builtwith.lists(name)
+    listing = await (listing or builtwith.lists(name))
     events.provider_step(campaign_id, 'prospects', 'builtwith_lookup', 'builtwith_cache_hit', f'Looked up {name} installations', 'builtwith', listing)
     with db.connect() as c:
         remaining = config.max_leads - campaigns.prospect_count(c, campaign_id)

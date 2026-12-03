@@ -6,6 +6,7 @@ The deployment registers no Vercel Queues consumer, so queued messages would nev
 Locally, runs are asyncio tasks in the single Uvicorn process.
 """
 import asyncio
+import contextvars
 import hashlib
 import hmac
 import logging
@@ -22,6 +23,10 @@ LEASE_SECONDS = 360
 START_TIMEOUT = httpx.Timeout(3, connect=5)
 
 _tasks: dict[str, asyncio.Task] = {}
+
+# A preview deployment sits behind Vercel login, and its run must start on that same deployment:
+# call it back on the host the person is using, with their own cookie (see app.remember_preview_caller).
+preview_caller = contextvars.ContextVar('switchboard_preview_caller', default=None)
 
 
 def _start_local(campaign_id):
@@ -45,9 +50,14 @@ async def schedule(campaign_id, reason='start'):
         _start_local(campaign_id)
         return
     log.info('Starting campaign %s (%s)', campaign_id, reason)
+    base, headers = settings().self_base_url, {'X-Run-Token': run_token(campaign_id)}
+    if caller := preview_caller.get():
+        base = caller['base']
+        if caller.get('cookie'):
+            headers['Cookie'] = caller['cookie']
     try:
         async with httpx.AsyncClient(timeout=START_TIMEOUT) as client:
-            await client.post(f'{settings().self_base_url}/api/internal/run/{campaign_id}', headers={'X-Run-Token': run_token(campaign_id)})
+            await client.post(f'{base}/api/internal/run/{campaign_id}', headers=headers)
     except httpx.TimeoutException:
         pass  # Expected: the run keeps going in its own request.
 

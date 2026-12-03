@@ -43,6 +43,21 @@ def _record(meta):
     _pending.set((_pending.get() or []) + [meta])
 
 
+IDENTITY = ('provider', 'region', 'model', 'fallback')
+
+
+def identity():
+    """Which model produced the latest answer, stored with a cached answer."""
+    calls = _pending.get() or []
+    return {key: calls[-1][key] for key in IDENTITY if key in calls[-1]} if calls else None
+
+
+def reuse(stored_identity):
+    """Report a cached answer as an LLM step: same model, no new tokens or cost."""
+    base = stored_identity if isinstance(stored_identity, dict) else {'provider': 'verda', 'region': 'DE', 'model': settings().llm_model, 'fallback': False}
+    _record({**base, 'cached': True, 'latency_ms': 0, 'input_tokens': 0, 'output_tokens': 0, 'cache_read_tokens': 0, 'tokens': 0, 'cost_usd': 0})
+
+
 def cost_usd(model, usage):
     price_in, price_out, price_cache = PRICES.get(model, PRICES[DEFAULT_PRICE_MODEL])
     cached = usage.get('cache_read_input_tokens') or 0

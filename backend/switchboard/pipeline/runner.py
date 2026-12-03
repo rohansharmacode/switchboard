@@ -9,8 +9,8 @@ import logging
 from .. import campaigns, db, events, ledger
 from ..config import settings
 from ..errors import ApiError
-from ..providers import ProviderError
-from . import billing, competitors, prospects
+from ..providers import ProviderError, builtwith
+from . import billing, competitors, parsing, prospects
 
 log = logging.getLogger(__name__)
 
@@ -26,9 +26,7 @@ async def run(campaign_id):
         return
     try:
         await _charge_run(campaign_id)
-        for candidate in await competitors.find(campaign_id, campaign['product_url']):
-            competitor = await competitors.load_or_analyze(campaign_id, candidate)
-            await prospects.qualify(campaign, competitor)
+        await _research(campaign, await competitors.find(campaign_id, campaign['product_url']))
         events.emit(campaign_id, 'done', 'done', 'Campaign complete', event='done', status='done')
     except billing.RunPaused:
         return
@@ -36,6 +34,23 @@ async def run(campaign_id):
         raise
     except Exception as exc:
         _fail(campaign_id, exc)
+
+
+async def _research(campaign, candidates):
+    """Start every competitor's page and BuiltWith lookups at once, then report and bill them in order."""
+    urls = list(dict.fromkeys(competitors.pricing_url(candidate) for candidate in candidates))
+    with db.connect() as c:
+        saved = {item.get('domain') for item in campaigns.competitors(c, campaign['id'])}
+    # A resumed run reuses saved competitors, so their pages are not fetched again.
+    pages = {url: asyncio.ensure_future(competitors.fetch_pages(url)) for url in urls if parsing.host(url) not in saved}
+    listings = {url: asyncio.ensure_future(builtwith.lists(competitors.name_for(url))) for url in urls}
+    try:
+        for url in urls:
+            competitor = await competitors.load_or_analyze(campaign['id'], {'url': url}, pages.get(url))
+            await prospects.qualify(campaign, competitor, listings[url])
+    finally:
+        for task in (*pages.values(), *listings.values()):
+            task.cancel()
 
 
 async def _charge_run(campaign_id):

@@ -26,8 +26,10 @@ async def _cached(kind, endpoint, payload, hours):
     return result
 
 
-async def search(query):
-    return await _cached('search', '/v1/search', {'query': query}, settings().keenable_search_cache_hours)
+async def search(query, query_time=None):
+    """Web search; `query_time` makes it a point-in-time search of the index as of that date."""
+    payload = {'query': query, **({'query_time': query_time} if query_time else {})}
+    return await _cached('search', '/v1/search', payload, settings().keenable_search_cache_hours)
 
 
 async def fetch(url):

@@ -9,8 +9,9 @@ from .providers import verda
 
 # The named SSE events the frontend subscribes to; the step name travels in the payload.
 STREAM_EVENTS = ('step', 'counters', 'trigger', 'prospect', 'payment_required', 'paid', 'error', 'done')
-KEENABLE_STEPS = ('search', 'fetch', 'timemachine_snapshot', 'evidence_search')
-BUILTWITH_STEPS = ('builtwith_lookup', 'builtwith_change_lookup')
+# Cached answers count too: the counters show the steps a run took, while cost lives in the ledger and llm_cost_usd.
+KEENABLE_STEPS = ('search', 'fetch', 'timemachine_snapshot', 'evidence_search', 'search_cache_hit', 'fetch_cache_hit', 'evidence_cache_hit')
+BUILTWITH_STEPS = ('builtwith_lookup', 'builtwith_change_lookup', 'builtwith_cache_hit', 'builtwith_change_cache_hit')
 HEARTBEAT_SECONDS = 15
 VERCEL_POLL_SECONDS = 2
 VERCEL_STREAM_SECONDS = 240
@@ -79,11 +80,10 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, *, event=N
 
 
 def provider_step(campaign_id, stage, step, cached_step, message, source, response):
-    """Record one provider call; a cache hit is shown as a step but not counted."""
+    """Record one provider call; a cache hit gets its own step name."""
     cached = isinstance(response, dict) and response.get('_switchboard_cache_hit', False)
     emit(campaign_id, stage, cached_step if cached else step, message, source)
-    if not cached:
-        emit(campaign_id, stage, 'counters', 'Integration counters updated')
+    emit(campaign_id, stage, 'counters', 'Integration counters updated')
 
 
 async def stream(campaign_id, after, is_disconnected):
