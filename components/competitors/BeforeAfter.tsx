@@ -2,14 +2,15 @@
 
 import { useMemo } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
-import type { Trigger } from "@/lib/api/types";
+import type { Competitor, Trigger } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
 import { copy } from "@/lib/copy";
 import { diffWords, type DiffPart } from "./diff";
 import { formatDate, hostOf } from "./format";
 import { Initials, Kbd, TriggerPill } from "./meta";
 import { useEnter } from "./motion";
-import type { TimelineItem } from "./TriggerTimeline";
+
+export type TimelineItem = { trigger: Trigger; competitor: Competitor; date: Date };
 
 const c = copy.competitors;
 

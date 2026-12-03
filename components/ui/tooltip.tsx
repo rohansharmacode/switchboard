@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { Tooltip as T } from "radix-ui";
 import { cn } from "@/components/ui/cn";
+import { tk } from "@/components/ui/tokens";
+import "./motion.css";
 
 export const TooltipProvider = T.Provider;
 
@@ -16,13 +18,13 @@ type TipProps = {
   className?: string;
 };
 
-/** Dark hairline tooltip. Every metric carries one that names its source. */
+/** Raised tooltip on the one radius. Slides 4px in from its side over 120ms. */
 export function Tip({ content, children, side = "top", focusable = true, className }: TipProps) {
   return (
     <T.Root delayDuration={150}>
       <T.Trigger asChild>
         {focusable ? (
-          <span tabIndex={0} className={cn("cursor-help rounded-[4px] outline-offset-4", className)}>
+          <span tabIndex={0} className={cn("cursor-help outline-offset-4", tk.radius, className)}>
             {children}
           </span>
         ) : (
@@ -34,10 +36,14 @@ export function Tip({ content, children, side = "top", focusable = true, classNa
           side={side}
           sideOffset={8}
           collisionPadding={12}
-          className="z-[60] max-w-[300px] rounded-box border border-ink bg-ink px-3 py-2 text-small leading-snug text-paper shadow-[var(--shadow-pop)]"
+          className={cn(
+            "sb-tip z-[60] max-w-[300px] border px-2.5 py-1.5 text-label leading-snug font-medium text-ink shadow-[var(--shadow-pop)]",
+            tk.radius,
+            tk.sunken,
+            tk.lineStrong,
+          )}
         >
           {content}
-          <T.Arrow className="fill-ink" width={10} height={5} />
         </T.Content>
       </T.Portal>
     </T.Root>

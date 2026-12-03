@@ -4,6 +4,7 @@ import { Header } from "@/components/shell/Header";
 import { PoweredBy } from "@/components/shell/PoweredBy";
 import { ShellChrome, ShellOverlays } from "@/components/shell/ShellEffects";
 import { Sidenav } from "@/components/shell/Sidenav";
+import { DEFAULT_THEME, THEME_SCRIPT } from "@/components/shell/theme-script";
 import { copy } from "@/lib/copy";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -24,7 +25,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      data-theme={DEFAULT_THEME}
+      suppressHydrationWarning
+      className={`${geist.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <head>
+        {/* Stamps the stored theme before first paint, so there is no flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-page text-ink">
         <ShellChrome>
           <Providers>

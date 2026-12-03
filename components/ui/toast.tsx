@@ -86,13 +86,13 @@ export function Toaster() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, x: 24 }}
               transition={{ type: "spring", stiffness: 420, damping: 34 }}
-              className="pointer-events-auto flex items-start gap-3 rounded-card border border-rule-soft bg-paper p-4 shadow-[var(--shadow-pop)]"
+              className="pointer-events-auto flex items-start gap-3 rounded-card border border-line bg-panel p-4 shadow-[var(--shadow-pop)]"
             >
               <span
                 aria-hidden
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-box",
-                  t.tone === "refund" ? "bg-good-bg text-good" : "bg-accent-soft text-accent",
+                  t.tone === "refund" ? "bg-accent-soft text-accent" : "bg-accent-soft text-accent",
                 )}
               >
                 <Icon className="size-4" />
@@ -105,7 +105,7 @@ export function Toaster() {
                 type="button"
                 onClick={() => dismissToast(t.id)}
                 aria-label={copy.toast.dismiss}
-                className="grid size-7 place-items-center rounded-chip text-ink-3 hover:bg-paper-2 hover:text-ink"
+                className="grid size-7 place-items-center rounded-chip text-ink-3 hover:bg-panel-2 hover:text-ink"
               >
                 <X className="size-4" aria-hidden />
               </button>

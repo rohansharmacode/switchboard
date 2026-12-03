@@ -7,7 +7,7 @@ export function HowItWorks() {
   return (
     <section aria-labelledby="how-title" className="flex flex-col gap-4">
       <SectionHeader id="how-title" label={copy.start.howTitle} />
-      <ol className="glass grid grid-cols-1 divide-y divide-rule-faint sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+      <ol className="glass grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
         {copy.start.how.map((step, i) => (
           <li key={step.title} className="flex flex-col gap-3 p-5 max-lg:sm:[&:nth-child(n+3)]:border-t">
             <div className="flex items-center justify-between">

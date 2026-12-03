@@ -35,17 +35,17 @@ type Item = {
 
 const n = copy.shell.nav;
 const GROUPS: { label: string; items: Item[]; campaign?: boolean }[] = [
-  { label: n.console, items: [{ label: n.consoleHome, icon: LayoutGrid, href: () => "/" }] },
   {
     label: n.campaigns,
     campaign: true,
     items: [
-      { label: n.run, icon: Activity, href: (id) => (id ? `/c/${id}` : undefined) },
       { label: n.competitors, icon: Target, href: (id) => (id ? `/c/${id}/competitors` : undefined), prefix: true },
       { label: n.prospects, icon: Users, href: (id) => (id ? `/c/${id}/prospects` : undefined), prefix: true },
       { label: n.outreach, icon: Send, href: (id) => (id ? `/c/${id}/outreach` : undefined), prefix: true },
+      { label: n.run, icon: Activity, href: (id) => (id ? `/c/${id}` : undefined) },
     ],
   },
+  { label: n.console, items: [{ label: n.consoleHome, icon: LayoutGrid, href: () => "/" }] },
   {
     label: n.billing,
     items: [

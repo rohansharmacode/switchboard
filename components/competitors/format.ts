@@ -9,12 +9,17 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
 
 const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 
+function safe(fmt: Intl.DateTimeFormat, d: Date | string): string {
+  const v = typeof d === "string" ? new Date(d) : d;
+  return Number.isNaN(v.getTime()) ? "Unknown date" : fmt.format(v);
+}
+
 export function formatDate(d: Date | string) {
-  return dateFmt.format(typeof d === "string" ? new Date(d) : d);
+  return safe(dateFmt, d);
 }
 
 export function formatMonth(d: Date) {
-  return monthFmt.format(d);
+  return safe(monthFmt, d);
 }
 
 /** The date a trigger took effect, or when the changed page was captured. */
@@ -25,7 +30,7 @@ export function triggerDate(t: Trigger): Date {
 const shortFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export function formatShort(d: Date | string) {
-  return shortFmt.format(typeof d === "string" ? new Date(d) : d);
+  return safe(shortFmt, d);
 }
 
 /** Host name of a URL, without www. Falls back to the input. */

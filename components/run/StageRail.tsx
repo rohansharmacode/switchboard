@@ -27,10 +27,10 @@ export function StageRail({ events, done, running }: StageRailProps) {
 
   return (
     <ol className="relative flex flex-col" aria-label={copy.run.railTitle}>
-      <span aria-hidden className="absolute top-4 bottom-4 left-[15px] w-0.5 rounded-full bg-rule-soft" />
+      <span aria-hidden className="absolute top-4 bottom-4 left-[15px] w-0.5 rounded-box bg-rule-soft" />
       <motion.span
         aria-hidden
-        className="absolute top-4 left-[15px] w-0.5 origin-top rounded-full bg-accent"
+        className="absolute top-4 left-[15px] w-0.5 origin-top rounded-box bg-accent"
         initial={false}
         animate={{ height: `calc((100% - 2rem) * ${fill})` }}
         transition={{ type: "spring", stiffness: 120, damping: 24 }}
@@ -43,7 +43,7 @@ export function StageRail({ events, done, running }: StageRailProps) {
           <li key={stage} className="relative flex h-12 items-center gap-4" aria-current={isActive ? "step" : undefined}>
             <span
               className={cn(
-                "relative z-10 grid size-8 shrink-0 place-items-center rounded-full border bg-paper transition-colors duration-300",
+                "relative z-10 grid size-8 shrink-0 place-items-center rounded-box border bg-paper transition-colors duration-300",
                 isDone && "border-accent bg-accent text-accent-ink",
                 isActive && "border-accent text-accent",
                 !isDone && !isActive && "border-rule-soft text-ink-3",
