@@ -174,11 +174,11 @@ Creating checkouts: pass `metadata` and `request_id` too, but rely on the `Check
 **Keenable** (verify all of this in docs.keenable.ai)
 - Base: `https://api.keenable.ai`. Search: `POST /v1/search`. Fetch: `GET /v1/fetch`. Auth: `X-API-Key` header.
 - Time Machine: point-in-time search with `query_time`.
-- **Verify:** does the response include the snapshot's actual capture time? If not, `before_acquired_at` cannot honestly be shown as "acquired at".
+- **Verified:** search results can include `acquired_at`, but some historical results omit it. The backend creates a dated price trigger only when the historical result has that field. Fetch uses live retrieval, so the current capture time is the live fetch time.
 - Use an authenticated key. The keyless public pool is shared per IP (a shared conference network would share it too).
 
 **BuiltWith**
-- **Verify** which API returns lists of sites by technology and which returns first/last detected dates.
+- **Verified:** Lists API (`lists13`) returns sites plus `FD` and `LD` detection dates. Change API (`change1`) returns technology install/removal events but requires a separate allocation; this demo key has none. Lists and Change responses are cached for seven days, and Change is disabled by default.
 - Contact data only for businesses outside the EU and California.
 
 **Creem**
@@ -211,11 +211,11 @@ Creating checkouts: pass `metadata` and `request_id` too, but rely on the `Check
 ## Demo readiness checklist
 
 - [ ] Demo competitors chosen where a Time Machine snapshot with a real price change exists
-- [ ] Confirmed whether Keenable returns real snapshot timestamps
-- [ ] Creem test-mode webhook registered to the public URL; signature verification passing
-- [ ] End-to-end test: offer checkout paid → `paid` visible on screen, timed
-- [ ] Simulate-paid fallback tested
-- [ ] 402 → top-up → resume tested
+- [x] Confirmed Keenable search timestamps are optional; missing historical timestamps suppress dated triggers
+- [x] Creem test-mode checkout create and authenticated lookup verified; webhook is optional for the polling flow
+- [ ] End-to-end credit checkout paid → wallet balance and `paid` event visible on screen
+- [ ] Simulate-paid offer fallback deferred with discount offers
+- [x] 402 → top-up → resume tested locally with a signed webhook and with authenticated checkout reconciliation; real test payment remains to be verified
 - [ ] SSE survives 5+ minutes on the production host (no cut-off)
 - [ ] CORS works from production and preview URLs
 
