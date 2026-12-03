@@ -51,7 +51,7 @@ function DayCounter({ days }: { days: number }) {
 }
 
 export function CompetitorCard({ s, href, index }: { s: CompetitorSummary; href: string; index: number }) {
-  const { competitor: c, change, days, status, customers, qualified } = s;
+  const { competitor: c, change, latest, days, status, customers, qualified } = s;
   const elapsed = days === undefined ? 0 : Math.min(Math.max(days, 0), WINDOW_DAYS);
   return (
     <motion.article
@@ -111,6 +111,11 @@ export function CompetitorCard({ s, href, index }: { s: CompetitorSummary; href:
             />
           </div>
           <span className="font-mono text-micro text-ink-3">{days < 0 ? h.window.upcoming : h.window.progress(elapsed, WINDOW_DAYS)}</span>
+          {latest && change && latest.id !== change.id && (
+            <span className="truncate text-label text-ink-2" title={latest.magnitude_text}>
+              {h.window.latest(latest.magnitude_text)}
+            </span>
+          )}
         </section>
       )}
 
