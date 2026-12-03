@@ -236,6 +236,63 @@ def relevant_evidence_result(payload, company_domain):
             return item
     return None
 
+async def analyze_competitor(campaign_id, pricing_url, competitor_domain, name):
+    """Read current and historical pricing and any technology changes for one competitor."""
+    current_response = await providers.keenable_fetch(pricing_url)
+    current = first_result(current_response)
+    if not current or current.get('error'):
+        raise providers.ProviderError('Keenable could not fetch the pricing page')
+    fetch_cached = current_response.get('_switchboard_cache_hit', False)
+    emit(campaign_id, 'triggers', 'fetch_cache_hit' if fetch_cached else 'fetch', f'Fetched {pricing_url}', 'keenable', event_type='step' if fetch_cached else None)
+    emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+    try:
+        prior = await providers.keenable_historical_fetch(pricing_url, historical_as_of())
+        history_cached = prior.get('_switchboard_cache_hit', False)
+        emit(campaign_id, 'triggers', 'timemachine_cache_hit' if history_cached else 'timemachine_snapshot', f'Read historical capture of {pricing_url}', 'keenable')
+        emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+        historical = first_result(prior)
+        if not isinstance(historical, dict) or historical.get('status') != 'ok' or not same_page(historical.get('url', ''), pricing_url):
+            historical = None
+    except providers.ProviderError:
+        historical = None
+        emit(campaign_id, 'triggers', 'timemachine_unavailable', f'No Time Machine capture available for {pricing_url}', 'system', event_type='step')
+    before_at = capture(historical)
+    after_at = capture(current) or current_response.get('_switchboard_fetched_at') or store.now()
+    before_text = historical.get('content') if isinstance(historical, dict) else None
+    after_text = current.get('content') or current.get('text') if isinstance(current, dict) else None
+    triggers = []
+    if before_text and after_text and before_at and before_text != after_text:
+        analysis = await providers.analyze_price_change(before_text, after_text)
+        emit(campaign_id, 'triggers', 'llm_step', 'Compared historical and current prices', 'llm')
+        if analysis:
+            trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': analysis['summary'][:160], 'effective_date': None, 'before_quote': analysis['before_quote'], 'after_quote': analysis['after_quote'], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('snapshot_url'), 'after_snapshot_url': current.get('snapshot_url')}
+            triggers.append(trigger)
+            emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'llm', event_type='trigger')
+    changes = {'Results': []}
+    if os.getenv('BUILTWITH_CHANGES_ENABLED', 'false') == 'true':
+        try:
+            changes = await providers.builtwith_changes(competitor_domain)
+            change_cached = changes.get('_switchboard_cache_hit', False)
+            emit(campaign_id, 'triggers', 'builtwith_change_cache_hit' if change_cached else 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith', event_type='step' if change_cached else None)
+            emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
+        except providers.ProviderError:
+            emit(campaign_id, 'triggers', 'builtwith_changes_skipped', 'BuiltWith Change API unavailable; using Lists data', 'system', event_type='step')
+    else:
+        emit(campaign_id, 'triggers', 'builtwith_changes_skipped', 'BuiltWith Change API disabled; using Lists data', 'system', event_type='step')
+    for result in changes.get('Results', []):
+        if not isinstance(result, dict) or result.get('Lookup') != competitor_domain:
+            continue
+        for change in (result.get('Changes') or {}).get('events', []):
+            change_type = {'technology_added': 'tech_installed', 'technology_removed': 'tech_removed'}.get(change.get('type'))
+            observed = change.get('first_seen_utc') if change_type == 'tech_installed' else change.get('last_seen_utc')
+            if not change_type or not change.get('technology') or not observed:
+                continue
+            trigger = {'id': store.uid('trg'), 'type': change_type, 'magnitude_text': f"{change['technology']} {change_type.replace('tech_', '')}", 'effective_date': observed[:10], 'before_quote': None, 'after_quote': None, 'before_acquired_at': None, 'after_acquired_at': None, 'source_url': f'https://builtwith.com/{competitor_domain}', 'before_snapshot_url': None, 'after_snapshot_url': None}
+            triggers.append(trigger)
+            emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
+    competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
+    return competitor
+
 async def run(campaign_id):
     try:
         with store.db() as c:
@@ -294,66 +351,15 @@ async def run(campaign_id):
                 raise providers.ProviderError('Keenable result has no pricing URL')
             competitor_domain = urlparse(pricing_url).hostname
             name = competitor_domain.split('.')[0].title()
-            current_response = await providers.keenable_fetch(pricing_url)
-            current = first_result(current_response)
-            if not current or current.get('error'):
-                raise providers.ProviderError('Keenable could not fetch the pricing page')
-            fetch_cached = current_response.get('_switchboard_cache_hit', False)
-            emit(campaign_id, 'triggers', 'fetch_cache_hit' if fetch_cached else 'fetch', f'Fetched {pricing_url}', 'keenable', event_type='step' if fetch_cached else None)
-            emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-            try:
-                prior = await providers.keenable_historical_fetch(pricing_url, historical_as_of())
-                history_cached = prior.get('_switchboard_cache_hit', False)
-                emit(campaign_id, 'triggers', 'timemachine_cache_hit' if history_cached else 'timemachine_snapshot', f'Read historical capture of {pricing_url}', 'keenable')
-                emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-                historical = first_result(prior)
-                if not isinstance(historical, dict) or historical.get('status') != 'ok' or not same_page(historical.get('url', ''), pricing_url):
-                    historical = None
-            except providers.ProviderError:
-                historical = None
-                emit(campaign_id, 'triggers', 'timemachine_unavailable', f'No Time Machine capture available for {pricing_url}', 'system', event_type='step')
-            before_at = capture(historical)
-            after_at = capture(current) or current_response.get('_switchboard_fetched_at') or store.now()
-            before_text = historical.get('content') if isinstance(historical, dict) else None
-            after_text = current.get('content') or current.get('text') if isinstance(current, dict) else None
-            triggers = []
-            if before_text and after_text and before_at and before_text != after_text:
-                analysis = await providers.analyze_price_change(before_text, after_text)
-                emit(campaign_id, 'triggers', 'llm_step', 'Compared historical and current prices', 'llm')
-                if analysis:
-                    trigger = {'id': store.uid('trg'), 'type': 'price_change', 'magnitude_text': analysis['summary'][:160], 'effective_date': None, 'before_quote': analysis['before_quote'], 'after_quote': analysis['after_quote'], 'before_acquired_at': before_at, 'after_acquired_at': after_at, 'source_url': pricing_url, 'before_snapshot_url': historical.get('snapshot_url'), 'after_snapshot_url': current.get('snapshot_url')}
-                    triggers.append(trigger)
-                    emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'llm', event_type='trigger')
-            changes = {'Results': []}
-            if os.getenv('BUILTWITH_CHANGES_ENABLED', 'false') == 'true':
-                try:
-                    changes = await providers.builtwith_changes(competitor_domain)
-                    change_cached = changes.get('_switchboard_cache_hit', False)
-                    emit(campaign_id, 'triggers', 'builtwith_change_cache_hit' if change_cached else 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith', event_type='step' if change_cached else None)
-                    emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-                except providers.ProviderError:
-                    emit(campaign_id, 'triggers', 'builtwith_changes_skipped', 'BuiltWith Change API unavailable; using Lists data', 'system', event_type='step')
-            else:
-                emit(campaign_id, 'triggers', 'builtwith_changes_skipped', 'BuiltWith Change API disabled; using Lists data', 'system', event_type='step')
-            for result in changes.get('Results', []):
-                if not isinstance(result, dict) or result.get('Lookup') != competitor_domain:
-                    continue
-                for change in (result.get('Changes') or {}).get('events', []):
-                    change_type = {'technology_added': 'tech_installed', 'technology_removed': 'tech_removed'}.get(change.get('type'))
-                    observed = change.get('first_seen_utc') if change_type == 'tech_installed' else change.get('last_seen_utc')
-                    if not change_type or not change.get('technology') or not observed:
-                        continue
-                    trigger = {'id': store.uid('trg'), 'type': change_type, 'magnitude_text': f"{change['technology']} {change_type.replace('tech_', '')}", 'effective_date': observed[:10], 'before_quote': None, 'after_quote': None, 'before_acquired_at': None, 'after_acquired_at': None, 'source_url': f'https://builtwith.com/{competitor_domain}', 'before_snapshot_url': None, 'after_snapshot_url': None}
-                    triggers.append(trigger)
-                    emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
-            competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
             with store.db() as c:
                 existing = next((r for r in c.execute('SELECT data FROM competitors WHERE campaign_id=?', (campaign_id,)) if json.loads(r['data']).get('domain') == competitor_domain), None)
-                if existing:
-                    competitor = json.loads(existing['data'])
-                    triggers = competitor['triggers']
-                else:
+            if existing:
+                competitor = json.loads(existing['data'])
+            else:
+                competitor = await analyze_competitor(campaign_id, pricing_url, competitor_domain, name)
+                with store.db() as c:
                     c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
+            triggers = competitor['triggers']
             listing = await providers.builtwith_list(name)
             list_cached = listing.get('_switchboard_cache_hit', False)
             emit(campaign_id, 'prospects', 'builtwith_cache_hit' if list_cached else 'builtwith_lookup', f'Looked up {name} installations', 'builtwith', event_type='step' if list_cached else None)

@@ -433,7 +433,9 @@ class ApiTests(unittest.TestCase):
             store.ledger(c, 'charge', 20, 'charge:run:cmp_restart', 'cmp_restart', action='run')
         async def search(*args, **kwargs):
             return {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Rival plan'}]} if 'competitors' in args[0] else {'results': []}
+        fetched = []
         async def fetch(*args, **kwargs):
+            fetched.append(args)
             return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Rival plan'}]}
         async def changes(*args, **kwargs):
             return {'Results': []}
@@ -445,6 +447,8 @@ class ApiTests(unittest.TestCase):
             errors = [r[0] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_restart' AND event='error'")]
         self.assertEqual(self.client.get('/api/campaigns/cmp_restart').json()['status'], 'done', errors)
         self.assertEqual(self.client.get('/api/campaigns/cmp_restart/prospects').json()[0]['trigger_id'], 'trg_saved')
+        # A saved competitor is not fetched or analysed again on resume.
+        self.assertEqual(fetched, [])
         with store.db() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_restart'").fetchone()[0], 1)
 
