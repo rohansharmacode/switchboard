@@ -273,7 +273,11 @@ async def run(campaign_id):
             for name, result in zip(names, results):
                 emit(campaign_id, 'competitors', 'search', f'Searched official pricing for {name}', 'keenable')
                 emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
-                targeted.extend(result.get('results', []) if isinstance(result, dict) else [])
+                hits = pricing_candidates(result.get('results', []) if isinstance(result, dict) else [])
+                # Each named competitor gets one slot: its own site's pricing page if found.
+                key = re.sub(r'[^a-z0-9]', '', name.lower())
+                own = [h for h in hits if key and key in re.sub(r'[^a-z0-9]', '', urlparse(h.get('url', '')).hostname or '')]
+                targeted.extend((own or hits)[:1])
             candidates = pricing_candidates(targeted)
             selected = await providers.select_competitors(product_url, candidates) if candidates else []
         emit(campaign_id, 'competitors', 'llm_step', 'Selected direct competitors from pricing results', 'llm')
