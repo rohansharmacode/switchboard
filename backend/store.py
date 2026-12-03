@@ -129,7 +129,7 @@ def counters(c, campaign_id):
     events = [json.loads(r[0]) for r in rows]
     steps = [e.get('step') for e in events]
     llm = [e['llm'] for e in events if isinstance(e.get('llm'), dict)]
-    return {'llm_calls': len(llm), 'llm_cost_usd': round(sum(m.get('cost_usd') or 0 for m in llm), 8), 'keenable_calls': sum(s in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search') for s in steps), 'builtwith_lookups': steps.count('builtwith_lookup') + steps.count('builtwith_change_lookup'), 'credits_spent': charges, 'credits_refunded': refunds}
+    return {'llm_calls': len(llm), 'llm_cost_usd': round(sum(m.get('cost_usd') or 0 for m in llm), 8), 'keenable_calls': sum(s in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search') for s in steps), 'builtwith_lookups': sum(s in ('builtwith_lookup', 'builtwith_change_lookup', 'builtwith_cache_hit', 'builtwith_change_cache_hit') for s in steps), 'credits_spent': charges, 'credits_refunded': refunds}
 
 def ledger(c, kind, amount, key, campaign_id=None, prospect_id=None, action=None, ref_id=None, account_id=None):
     account_id = account_id or account_for(c, campaign_id)

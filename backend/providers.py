@@ -56,6 +56,15 @@ async def keenable_fetch(url):
     cache_key = 'keenable:fetch:' + hashlib.sha256(url.encode()).hexdigest()
     return await keenable_cached(cache_key, lambda: request('POST', 'https://api.keenable.ai/v1/fetch', headers={'X-API-Key': key}, payload={'urls': [url], 'retrieval': {'max_age_hours': 0}}))
 
+async def keenable_history(url, as_of):
+    """The page as Keenable Time Machine captured it on or before as_of."""
+    key = os.getenv('KEENABLE_API_KEY')
+    if not key:
+        raise ProviderError('KEENABLE_API_KEY is missing')
+    body = {'urls': [url], 'as_of': as_of, 'content': {'max_chars': 12000}}
+    cache_key = 'keenable:tm:' + hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    return await keenable_cached(cache_key, lambda: request('POST', 'https://api.keenable.ai/v1/time-machine/fetch', headers={'X-API-Key': key}, payload=body))
+
 async def builtwith_list(technology):
     cache_key = 'builtwith:list:' + technology.lower()
     cached = store.cache_get(cache_key)
@@ -132,6 +141,15 @@ def take_llm_meta():
     meta = LAST_LLM.get()
     LAST_LLM.set(None)
     return meta
+
+def reuse_llm_answer(cached):
+    """Report a cached model answer as an LLM step: same model, no new tokens or cost."""
+    meta = cached.get('llm') if isinstance(cached.get('llm'), dict) else {'provider': 'verda', 'region': 'DE', 'model': os.getenv('LLM_MODEL', 'deepseek-4-1-flash-1017'), 'fallback': False}
+    LAST_LLM.set({**meta, 'cached': True, 'latency_ms': 0, 'input_tokens': 0, 'output_tokens': 0, 'cache_read_tokens': 0, 'tokens': 0, 'cost_usd': 0})
+
+def answer_meta():
+    meta = LAST_LLM.get()
+    return {k: meta[k] for k in ('provider', 'region', 'model', 'fallback') if k in meta} if meta else None
 
 def llm_cost_usd(model, usage):
     price_in, price_out, price_cache = VERDA_PRICES.get(model, VERDA_PRICES['glm-5-4'])
@@ -292,15 +310,16 @@ async def select_competitors(product_url, candidates):
     if not llm_configured():
         raise ProviderError('VERDA_API_KEY is missing')
     condensed = [{'url': c.get('url', ''), 'title': c.get('title', ''), 'snippet': str(c.get('snippet', ''))[:350]} for c in candidates[:10]]
-    cache_key = 'llm:competitors:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
+    cache_key = 'llm:competitors:v2:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
     cached = store.cache_get(cache_key)
     if cached is not None:
+        reuse_llm_answer(cached)
         return cached['indices']
     schema = {'type': 'object', 'properties': {'indices': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['indices'], 'additionalProperties': False}
     try:
         indices = (await llm_json(
             'choose_competitors', 'Return indices of the chosen candidates.',
-            'Choose at most three direct competitors of the product that have their own pricing page. Return only indices from the provided candidates. Exclude directories, reviews, and the product itself. If none are clear, return an empty array.',
+            'Choose up to five direct competitors of the product that have their own official pricing page, best known first. Return only indices from the provided candidates. Exclude directories, reviews, blog posts, and the product itself. If none are clear, return an empty array.',
             'Product: ' + product_url + '\nCandidates: ' + json.dumps(condensed),
             schema, 500,
         ))['indices']
@@ -308,8 +327,8 @@ async def select_competitors(product_url, candidates):
             raise TypeError('indices is not a list')
     except (KeyError, TypeError) as exc:
         raise ProviderError('LLM returned invalid competitor selection') from exc
-    indices = list(dict.fromkeys(i for i in indices if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(condensed)))[:3]
-    store.cache_put(cache_key, {'indices': indices}, 168)
+    indices = list(dict.fromkeys(i for i in indices if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(condensed)))[:5]
+    store.cache_put(cache_key, {'indices': indices, 'llm': answer_meta()}, 168)
     return indices
 
 async def discover_competitors(product_url, results):
@@ -317,15 +336,16 @@ async def discover_competitors(product_url, results):
     if not llm_configured():
         raise ProviderError('VERDA_API_KEY is missing')
     condensed = [{'title': str(r.get('title', ''))[:160], 'snippet': str(r.get('snippet', ''))[:350]} for r in results[:10] if isinstance(r, dict)]
-    cache_key = 'llm:names:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
+    cache_key = 'llm:names:v2:' + hashlib.sha256(json.dumps([product_url, condensed], sort_keys=True).encode()).hexdigest()
     cached = store.cache_get(cache_key)
     if cached is not None:
+        reuse_llm_answer(cached)
         return cached['names']
     schema = {'type': 'object', 'properties': {'names': {'type': 'array', 'items': {'type': 'string'}}}, 'required': ['names'], 'additionalProperties': False}
     try:
         names = (await llm_json(
             'name_competitors', 'Return competitor brand names found in the results.',
-            'Identify at most three direct product competitors explicitly named in the supplied search results. Return brand names only, not website titles or URLs. Do not invent names or include the product itself.',
+            'Name up to five direct competitors of the product: the best-known alternatives a buyer would compare it with, plus any named in the supplied search results. Return brand names only, not website titles or URLs. Do not include the product itself. Each name is checked afterwards with a pricing-page search.',
             'Product: ' + product_url + '\nSearch results: ' + json.dumps(condensed),
             schema, 500,
         ))['names']
@@ -333,8 +353,7 @@ async def discover_competitors(product_url, results):
             raise TypeError('names is not a list')
     except (KeyError, TypeError) as exc:
         raise ProviderError('LLM returned invalid competitor names') from exc
-    source_text = ' '.join(v for row in condensed for v in row.values()).lower()
     product_host = product_url.split('//')[-1].split('/')[0].split('.')[0].lower()
-    names = list(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip() and n.strip().lower() in source_text and n.strip().lower() != product_host))[:3]
-    store.cache_put(cache_key, {'names': names}, 168)
+    names = list(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip() and n.strip().lower() != product_host))[:5]
+    store.cache_put(cache_key, {'names': names, 'llm': answer_meta()}, 168)
     return names

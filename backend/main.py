@@ -3,9 +3,10 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from time import monotonic
 from urllib.parse import urlparse
 
@@ -135,7 +136,7 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
         counts = store.counters(c, campaign_id)
         if step in ('search', 'fetch', 'timemachine_snapshot', 'evidence_search'):
             counts['keenable_calls'] += 1
-        if step in ('builtwith_lookup', 'builtwith_change_lookup'):
+        if step in ('builtwith_lookup', 'builtwith_change_lookup', 'builtwith_cache_hit', 'builtwith_change_cache_hit'):
             counts['builtwith_lookups'] += 1
         data = {'id': store.uid('evt'), 'ts': store.now(), 'stage': stage, 'step': step, 'message': message, 'source': source, 'credits_delta': delta, 'counters': counts}
         if source == 'llm' and step == 'llm_step':
@@ -270,7 +271,7 @@ async def run(campaign_id):
                 prefetch[url] = (
                     asyncio.ensure_future(asyncio.gather(
                         providers.keenable_fetch(url),
-                        providers.keenable_search(url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01')),
+                        pricing_history(url),
                     )),
                     asyncio.ensure_future(providers.builtwith_list(host.split('.')[0].title())),
                 )
@@ -290,6 +291,32 @@ async def run(campaign_id):
     except Exception as exc:
         await run_failed(campaign_id, exc)
 
+def history_as_of():
+    days = int(os.getenv('KEENABLE_HISTORY_DAYS', '90'))
+    return (datetime.now(timezone.utc) - timedelta(days=days)).strftime('%Y-%m-%dT00:00:00Z')
+
+async def pricing_history(url):
+    """The pricing page as captured about 90 days ago: Time Machine first, dated search as fallback."""
+    try:
+        page = first_result(await providers.keenable_history(url, history_as_of()))
+        if isinstance(page, dict) and page.get('status', 'ok') == 'ok' and page.get('content') and capture(page):
+            return page
+    except providers.ProviderError:
+        pass
+    found = first_result(await providers.keenable_search(url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01')))
+    if isinstance(found, dict) and found.get('url', '').rstrip('/') == url.rstrip('/'):
+        return found
+    return None
+
+def plain_summary(text, limit=200):
+    """Pricing page text without markdown, cut at a word."""
+    text = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', str(text or ''))
+    text = re.sub(r'[#*_`>|]+', ' ', text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(' ', 1)[0].rstrip(',.;:') + '…'
+
 async def competitor_loop(campaign_id, candidates, prefetch):
     for result in candidates:
         pricing_url = result.get('url') or result.get('link')
@@ -297,17 +324,14 @@ async def competitor_loop(campaign_id, candidates, prefetch):
             raise providers.ProviderError('Keenable result has no pricing URL')
         competitor_domain = urlparse(pricing_url).hostname
         name = competitor_domain.split('.')[0].title()
-        current_response, prior = await prefetch[pricing_url][0]
+        current_response, historical = await prefetch[pricing_url][0]
         current = first_result(current_response)
         if not current or current.get('error'):
             raise providers.ProviderError('Keenable could not fetch the pricing page')
         emit(campaign_id, 'triggers', 'fetch', f'Fetched {pricing_url}', 'keenable')
         emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-        emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
+        emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Time Machine: {pricing_url} as of {capture(historical)[:10]}' if capture(historical) else f'Time Machine: no earlier capture of {pricing_url}', 'keenable')
         emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-        historical = first_result(prior)
-        if isinstance(historical, dict) and historical.get('url', '').rstrip('/') != pricing_url.rstrip('/'):
-            historical = None
         before_at = capture(historical)
         after_at = capture(current) or store.now()  # live fetch time is a real acquisition time
         before_text = (historical.get('content') or historical.get('snippet')) if isinstance(historical, dict) else None
@@ -342,7 +366,7 @@ async def competitor_loop(campaign_id, candidates, prefetch):
                 trigger = {'id': store.uid('trg'), 'type': change_type, 'magnitude_text': f"{change['technology']} {change_type.replace('tech_', '')}", 'effective_date': observed[:10], 'before_quote': None, 'after_quote': None, 'before_acquired_at': None, 'after_acquired_at': None, 'source_url': f'https://builtwith.com/{competitor_domain}', 'before_snapshot_url': None, 'after_snapshot_url': None}
                 triggers.append(trigger)
                 emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
-        competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
+        competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': plain_summary(after_text), 'triggers': triggers, 'history_available': bool(before_at)}
         with store.db() as c:
             existing = next((r for r in c.execute('SELECT data FROM competitors WHERE campaign_id=?', (campaign_id,)) if json.loads(r['data']).get('domain') == competitor_domain), None)
             if existing:

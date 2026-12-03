@@ -126,17 +126,18 @@ class ApiTests(unittest.TestCase):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
-    def test_agent_discovers_only_names_in_keenable_results(self):
+    def test_agent_names_known_competitors_but_not_the_product(self):
+        # Names may come from the model's knowledge; each is checked later by a pricing-page search.
         from backend import providers
         calls = []
         async def fake_request(*args, **kwargs):
             calls.append(1)
-            return {'content': [{'type': 'text', 'text': '{"names":["Paddle","InventedPay"]}'}]}
+            return {'content': [{'type': 'text', 'text': '{"names":["Paddle","Stripe","Creem","Paddle"]}'}]}
         results = [{'title': 'Paddle vs Creem', 'snippet': 'Compare merchant of record fees'}]
         with patch.dict(os.environ, {'VERDA_API_KEY': 'test'}), patch('backend.providers.verda_messages', fake_request):
             first = asyncio.run(providers.discover_competitors('https://creem.io', results))
             second = asyncio.run(providers.discover_competitors('https://creem.io', results))
-        self.assertEqual(first, ['Paddle'])
+        self.assertEqual(first, ['Paddle', 'Stripe'])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
 

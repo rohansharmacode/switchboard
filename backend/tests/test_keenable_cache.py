@@ -52,6 +52,24 @@ class KeenableCacheTests(unittest.TestCase):
             asyncio.run(providers.keenable_search('q'))
         self.assertEqual(call.await_count, 2)
 
+    def test_cached_llm_answer_reports_model_without_cost(self):
+        candidates = [{'url': 'https://paddle.com/pricing', 'title': 'Paddle', 'snippet': 'Pricing'}]
+        async def answer(*args, **kwargs):
+            providers.LAST_LLM.set({'provider': 'verda', 'region': 'DE', 'model': 'deepseek-4-1-flash-1017', 'fallback': False, 'cost_usd': 0.0001})
+            return {'indices': [0]}
+        with patch.dict(os.environ, {'VERDA_API_KEY': 'k'}), patch('backend.providers.llm_json', side_effect=answer) as llm:
+            async def twice():
+                first = await providers.select_competitors('https://creem.io/', candidates)
+                providers.take_llm_meta()
+                second = await providers.select_competitors('https://creem.io/', candidates)
+                return first, second, providers.take_llm_meta()
+            first, second, meta = asyncio.run(twice())
+        self.assertEqual(llm.await_count, 1)
+        self.assertEqual(first, second)
+        self.assertTrue(meta['cached'])
+        self.assertEqual(meta['model'], 'deepseek-4-1-flash-1017')
+        self.assertEqual(meta['cost_usd'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()
