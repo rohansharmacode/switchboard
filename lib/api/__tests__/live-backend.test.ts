@@ -13,12 +13,13 @@ const json = (status: number, body: unknown) =>
 // Answers each path with the captured body, like the FastAPI app on the same origin.
 function backendFetch(overrides: Record<string, Response> = {}) {
   const calls: string[] = [];
-  const impl = vi.fn(async (input: RequestInfo | URL) => {
+  const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push(url);
     const path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
     if (overrides[path]) return overrides[path];
     if (path === "/api/campaigns/estimate") return json(200, backend.estimate);
+    if (path === "/api/campaigns" && init?.method === "GET") return json(200, backend.campaigns);
     if (path === "/api/campaigns") return json(201, backend.campaign);
     if (path === "/api/campaigns/cmp_run") return json(200, backend.campaign);
     if (path === "/api/campaigns/cmp_run/competitors") return json(200, backend.competitors);
@@ -82,6 +83,9 @@ describe("live client against real backend payloads", () => {
     expect(campaign.roi?.pipeline_value).toBeNull();
     expect(campaign.roi?.pipeline_value_is_estimate).toBe(true);
     await expect(api.getCampaign("cmp_run")).resolves.toEqual(campaign);
+    const listed = await api.listCampaigns();
+    expect(listed.map((c) => c.id)).toEqual(["cmp_run"]);
+    expect(listed[0].roi?.credits_spent).toBe(campaign.roi?.credits_spent);
 
     const competitors = await api.getCompetitors("cmp_run");
     expect(competitors).toHaveLength(backend.competitors.length);
@@ -177,7 +181,15 @@ describe("live client against real backend payloads", () => {
   });
 
   it("accepts llm_step events from main and from draft PR #18 (claude/live-backend)", () => {
-    const mainStep = backend.events.find((e) => e.event === "llm_step")!.data;
+    const captured = backend.events.find((e) => e.data.step === "llm_step")!.data as Record<string, unknown> & { counters: Record<string, unknown> };
+    expect(RunEvent.parse(adaptRunEvent(captured)).llm?.model).toBe("deepseek-4-1-flash-1017");
+    // The same event as a backend without Verda usage sent it.
+    const { llm: _llm, ...withoutLlm } = captured;
+    const { llm_calls: _calls, llm_cost_usd: _cost, ...plainCounters } = captured.counters;
+    void _llm;
+    void _calls;
+    void _cost;
+    const mainStep = { ...withoutLlm, counters: plainCounters };
     // Shape from emit() and providers.py on claude/live-backend.
     const prStep = {
       ...mainStep,

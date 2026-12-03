@@ -75,7 +75,7 @@ function CampaignCrumb({ id }: { id: string }) {
   const demo = useDemoMode();
   return (
     <>
-      <Link href={`/c/${id}`} className="flex min-w-0 items-center gap-2 text-ink-2 hover:text-ink">
+      <Link href={`/c/${id}`} className="hidden min-w-0 items-center gap-2 text-ink-2 hover:text-ink sm:flex">
         <span className="truncate font-medium">{campaign?.product_name ?? id}</span>
       </Link>
       {campaign && (
@@ -84,8 +84,10 @@ function CampaignCrumb({ id }: { id: string }) {
           {copy.campaign.status[campaign.status]}
         </Badge>
       )}
-      {campaign?.replay && !demo && <ReplayBadge />}
-      <Sep />
+      {campaign?.replay && !demo && <ReplayBadge className="hidden sm:inline-flex" />}
+      <span className="hidden sm:inline">
+        <Sep />
+      </span>
     </>
   );
 }

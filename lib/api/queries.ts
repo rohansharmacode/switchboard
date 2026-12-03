@@ -30,6 +30,7 @@ export const STREAM_PAYMENT_SETTLE_MS = 300;
 
 export const queryKeys = {
   all: ["switchboard"] as const,
+  campaigns: () => ["switchboard", "campaigns"] as const,
   campaign: (id: string) => ["switchboard", "campaign", id] as const,
   estimate: (input: CreateCampaignInput) => ["switchboard", "estimate", input] as const,
   competitors: (campaignId: string) => ["switchboard", "campaign", campaignId, "competitors"] as const,
@@ -64,6 +65,10 @@ function usePaidQuery<T>(key: QueryKey, fn: () => Promise<T>, enabled = true) {
 }
 
 // Queries
+
+export function useCampaigns(enabled = true) {
+  return usePaidQuery(queryKeys.campaigns(), () => api.listCampaigns(), enabled);
+}
 
 export function useCampaign(id: string | undefined) {
   return usePaidQuery(queryKeys.campaign(id ?? ""), () => api.getCampaign(id ?? ""), !!id);
@@ -153,8 +158,14 @@ function usePaidMutation<TData, TVars>(
 
 const noUpdate = () => {};
 
+const refreshCampaignList = (client: QueryClient) => void client.invalidateQueries({ queryKey: queryKeys.campaigns() });
+
 export function useCreateCampaign(options?: PaidMutationOptions<Awaited<ReturnType<typeof api.createCampaign>>, CreateCampaignInput>) {
-  return usePaidMutation((input: CreateCampaignInput) => api.createCampaign(input), noUpdate, options);
+  return usePaidMutation((input: CreateCampaignInput) => api.createCampaign(input), refreshCampaignList, options);
+}
+
+export function useRerunCampaign(options?: PaidMutationOptions<Awaited<ReturnType<typeof api.rerunCampaign>>, string>) {
+  return usePaidMutation((id: string) => api.rerunCampaign(id), refreshCampaignList, options);
 }
 
 // Puts the returned draft into that campaign's cached outreach list. No refetch needed.

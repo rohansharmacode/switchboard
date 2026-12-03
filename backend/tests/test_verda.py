@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import httpx
 
-from backend import providers
+from backend.switchboard.providers import ProviderError, verda
 
 SCHEMA = {'type': 'object', 'properties': {'names': {'type': 'array'}}, 'required': ['names']}
 
@@ -32,14 +32,14 @@ class VerdaTests(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {'VERDA_API_KEY': 'k-test'})
         self.env.start()
-        providers.LAST_LLM.set(None)
+        verda.take_calls()
 
     def tearDown(self):
         self.env.stop()
-        providers.VERDA_TRANSPORT = None
+        verda.TRANSPORT = None
 
     def run_with(self, handler, coro_factory):
-        providers.VERDA_TRANSPORT = httpx.MockTransport(handler)
+        verda.TRANSPORT = httpx.MockTransport(handler)
         return asyncio.run(coro_factory())
 
     def test_streams_tool_answer_with_deepseek_and_records_cost(self):
@@ -51,8 +51,8 @@ class VerdaTests(unittest.TestCase):
             return httpx.Response(200, text=tool_stream('deepseek-4-1-flash-1017', '{"names": ["Paddle"]}', 1000, 200, 400))
 
         async def go():
-            answer = await providers.llm_json('name_competitors', 'd', 'sys', 'user', SCHEMA)
-            return answer, providers.take_llm_meta()
+            answer = await verda.structured('name_competitors', 'd', 'sys', 'user', SCHEMA)
+            return answer, verda.take_calls()[-1]
 
         answer, meta = self.run_with(handler, go)
         self.assertEqual(answer, {'names': ['Paddle']})
@@ -82,8 +82,8 @@ class VerdaTests(unittest.TestCase):
             return httpx.Response(200, text=tool_stream('glm-5-4', '{"names": []}'))
 
         async def go():
-            answer = await providers.llm_json('name_competitors', 'd', 'sys', 'user', SCHEMA)
-            return answer, providers.take_llm_meta()
+            answer = await verda.structured('name_competitors', 'd', 'sys', 'user', SCHEMA)
+            return answer, verda.take_calls()[-1]
 
         answer, meta = self.run_with(handler, go)
         self.assertEqual(models, ['deepseek-4-1-flash-1017', 'glm-5-4'])
@@ -99,8 +99,8 @@ class VerdaTests(unittest.TestCase):
             return httpx.Response(200, text=tool_stream('deepseek-4-1-flash-1017', '{"wrong": 1}  '))
 
         with patch.dict(os.environ, {'LLM_FALLBACK_MODEL': ''}):
-            with self.assertRaises(providers.ProviderError):
-                self.run_with(handler, lambda: providers.llm_json('name_competitors', 'd', 'sys', 'user', SCHEMA))
+            with self.assertRaises(ProviderError):
+                self.run_with(handler, lambda: verda.structured('name_competitors', 'd', 'sys', 'user', SCHEMA))
         self.assertEqual(len(calls), 2)
 
     def test_client_error_is_not_retried_on_fallback(self):
@@ -110,18 +110,18 @@ class VerdaTests(unittest.TestCase):
             calls.append(1)
             return httpx.Response(403, json={'type': 'error', 'error': {'type': 'permission_error'}})
 
-        with self.assertRaises(providers.ProviderError):
-            self.run_with(handler, lambda: providers.llm_json('name_competitors', 'd', 'sys', 'user', SCHEMA))
+        with self.assertRaises(ProviderError):
+            self.run_with(handler, lambda: verda.structured('name_competitors', 'd', 'sys', 'user', SCHEMA))
         self.assertEqual(len(calls), 1)
 
     def test_missing_key_is_a_provider_error(self):
         with patch.dict(os.environ, {'VERDA_API_KEY': ''}):
-            with self.assertRaises(providers.ProviderError):
-                asyncio.run(providers.llm_json('name_competitors', 'd', 'sys', 'user', SCHEMA))
+            with self.assertRaises(ProviderError):
+                asyncio.run(verda.structured('name_competitors', 'd', 'sys', 'user', SCHEMA))
 
     def test_text_json_answer_is_accepted(self):
         message = {'content': [{'type': 'text', 'text': '```json\n{"names": ["Stripe"]}\n```'}]}
-        self.assertEqual(providers.tool_answer(message, 'name_competitors', ['names']), {'names': ['Stripe']})
+        self.assertEqual(verda.tool_answer(message, 'name_competitors', ['names']), {'names': ['Stripe']})
 
 
 if __name__ == '__main__':

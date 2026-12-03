@@ -19,4 +19,7 @@ requires = ["setuptools>=70"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["main", "providers", "store", "worker"]
+py-modules = ["main", "worker"]
+
+[tool.setuptools.packages.find]
+include = ["switchboard*"]

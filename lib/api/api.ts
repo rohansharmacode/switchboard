@@ -26,6 +26,10 @@ export interface RunStreamHandlers {
 
 export interface SwitchboardApi {
   createCampaign(input: CreateCampaignInput): Promise<Campaign>;
+  // Campaigns of the web wallet, newest first.
+  listCampaigns(): Promise<Campaign[]>;
+  // Starts a new campaign with the same inputs as a finished or failed one.
+  rerunCampaign(id: string): Promise<Campaign>;
   estimate(input: CreateCampaignInput): Promise<Estimate>;
   getCampaign(id: string): Promise<Campaign>;
   getCompetitors(campaignId: string): Promise<Competitor[]>;

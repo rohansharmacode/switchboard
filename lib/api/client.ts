@@ -245,6 +245,10 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
         adapt.adaptEstimate,
         input,
       ),
+    listCampaigns: () =>
+      request("GET", "/api/campaigns?limit=100", "GET /api/campaigns", z.array(Campaign), adapt.adaptCampaigns),
+    rerunCampaign: (id: string) =>
+      request("POST", `/api/campaigns/${enc(id)}/rerun`, "POST /api/campaigns/:id/rerun", Campaign, adapt.adaptCampaign),
     getCampaign: (id: string) =>
       request("GET", `/api/campaigns/${enc(id)}`, "GET /api/campaigns/:id", Campaign, adapt.adaptCampaign),
     getCompetitors: (campaignId: string) =>

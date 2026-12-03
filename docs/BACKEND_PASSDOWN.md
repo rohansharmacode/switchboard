@@ -78,7 +78,7 @@ All timestamps ISO 8601, UTC.
 | 0 | Pre-flight balance check | Ledger | — (HTTP 402 if insufficient) | — |
 | 1 | Resolve competitors and their pricing pages | Keenable search | `step` | keenable_calls |
 | 2 | Fetch current pricing page | Keenable fetch | `step` | keenable_calls |
-| 3 | Fetch earlier version of the same page | Keenable Time Machine (search with `query_time`) | `step` | keenable_calls |
+| 3 | Fetch earlier version of the same page | Keenable Time Machine fetch with `as_of` | `step` | keenable_calls |
 | 4 | Diff before/after; create trigger if prices changed | — | `trigger` | — |
 | 5 | Find companies using the competitor's technology, with detection dates | BuiltWith | `step` | builtwith_lookups |
 | 6 | Collect evidence per prospect | BuiltWith + Keenable | `step` | both |
@@ -173,7 +173,7 @@ Creating checkouts: pass `metadata` and `request_id` too, but rely on the `Check
 
 **Keenable** (verify all of this in docs.keenable.ai)
 - Base: `https://api.keenable.ai`. Search: `POST /v1/search`. Fetch: `GET /v1/fetch`. Auth: `X-API-Key` header.
-- Time Machine: point-in-time search with `query_time`.
+- Time Machine: `POST /v1/time-machine/fetch` with `as_of`; a missing capture is treated as no historical price evidence.
 - **Verified:** search results can include `acquired_at`, but some historical results omit it. The backend creates a dated price trigger only when the historical result has that field. Fetch uses live retrieval, so the current capture time is the live fetch time.
 - Use an authenticated key. The keyless public pool is shared per IP (a shared conference network would share it too).
 

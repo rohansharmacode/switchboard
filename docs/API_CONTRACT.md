@@ -50,6 +50,12 @@ Response 201: `Campaign`
 ```
 `status`: `queued` | `running` | `done` | `failed` | `paused_payment`.
 
+### GET /api/campaigns
+Query (optional): `limit`, 1 to 100, default 20. Response: `Campaign[]`, newest first, each with `roi`.
+
+### POST /api/campaigns/:id/rerun
+Starts a new campaign with the same `product_url`, `region` and `icp`. The old campaign keeps its results. Response 201: the new `Campaign`. 402 when the wallet cannot cover a run (same body as POST /api/campaigns), 404 for an unknown campaign, 409 `campaign_running` while it is still running.
+
 ### GET /api/campaigns/:id
 Response: `Campaign`. Used on reload and for the ROI panel. Includes `roi` when known (see ROI below).
 
@@ -119,6 +125,7 @@ Response: `Prospect[]`
     "acquired_at": "2026-09-12T00:00:00Z"
   }],
   "status": "qualified",
+  "qualification_reason": "Recent competitor technology use fits the target account profile",
   "credits_refunded": 0
 }
 ```
@@ -126,6 +133,7 @@ Response: `Prospect[]`
 - `evidence.kind`: `review` | `alternatives_post` | `job_ad` | `complaint` | `social` | `other`.
 - `status`: `new` | `qualified` | `unqualified` | `offered` | `won`.
 - `credits_refunded`: credits returned when the prospect is unqualified.
+- `qualification_reason`: optional fit assessment based on the stated ICP, region, BuiltWith metadata, and cited Keenable evidence. It is an inference, not a quoted source fact.
 
 ### POST /api/prospects/:id/offer (DEFERRED)
 Response: `Offer`
@@ -186,6 +194,12 @@ Request: `{ "pack_id": "pack_500" }`. Response: `{ "checkout_url": "https://www.
 Response: `[{ "action": "keenable_search", "label": "Web search", "credits": 1 }]`.
 Also returns `packs` if the backend agrees (Q5).
 
+### GET /api/health
+Response 200: `{ "status": "ok", "database": "ok" }`. Response 503: `{ "status": "degraded", "database": "unavailable" }`.
+
+### OpenAPI
+The backend serves its OpenAPI schema at `GET /api/openapi.json` and interactive docs at `/api/docs`.
+
 ## ROI (inside Campaign, proposal)
 ```json
 "roi": {
@@ -197,6 +211,10 @@ Also returns `packs` if the backend agrees (Q5).
   "pipeline_value_is_estimate": true
 }
 ```
+`credits_spent` in `roi` is net of refunds, and `cost_per_qualified_lead` divides that net figure. Stream `counters.credits_spent` stays gross, with refunds in `counters.credits_refunded`. `llm_calls` and `llm_cost_usd` repeat the run's LLM totals.
+
+An unqualified lead is charged and refunded in one ledger transaction, but the stream shows two events: the `prospect` event with the negative charge, then a `refund_unqualified` step with the positive refund. The UI counts refunds from events with a positive `credits_delta`.
+
 If the backend does not send `roi`, the frontend computes only `credits_spent / qualified` from backend numbers and labels pipeline value "estimate".
 
 ## Open questions for the backend teammate
