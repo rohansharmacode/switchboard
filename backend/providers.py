@@ -42,7 +42,9 @@ async def cached_keenable(kind, payload, hours, endpoint):
     result = await request('POST', 'https://api.keenable.ai' + endpoint, headers={'X-API-Key': os.environ['KEENABLE_API_KEY']}, payload=payload)
     if isinstance(result, dict):
         result = {**result, '_switchboard_fetched_at': store.now()}
-        store.cache_put(cache_key, result, hours)
+        items = result.get('results') if isinstance(result.get('results'), list) else []
+        if not any(isinstance(item, dict) and item.get('error') for item in items):
+            store.cache_put(cache_key, result, hours)
     return result
 
 async def keenable_search(query):

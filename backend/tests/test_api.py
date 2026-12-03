@@ -540,6 +540,22 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['balance'], 30)
 
+    def test_failed_keenable_fetch_is_not_cached(self):
+        from backend import providers
+        calls = []
+        async def fake_request(*args, **kwargs):
+            calls.append(1)
+            return {'results': [{'url': 'https://rival.com/pricing', 'error': 'timeout'}]}
+        with patch('backend.providers.request', fake_request):
+            asyncio.run(providers.keenable_fetch('https://rival.com/pricing'))
+            asyncio.run(providers.keenable_fetch('https://rival.com/pricing'))
+        self.assertEqual(len(calls), 2)
+
+    def test_invalid_query_time_is_a_provider_error(self):
+        from backend import providers
+        with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': 'last spring'}), self.assertRaises(providers.ProviderError):
+            historical_as_of()
+
     def test_ledger_is_append_only_at_database_layer(self):
         mutation_error = psycopg.DatabaseError if store.is_postgres() else sqlite3.IntegrityError
         with store.db() as c:

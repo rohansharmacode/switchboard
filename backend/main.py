@@ -200,7 +200,10 @@ def capture(item):
 def historical_as_of():
     configured = os.getenv('KEENABLE_QUERY_TIME')
     if configured:
-        value = datetime.fromisoformat(configured.replace('Z', '+00:00'))
+        try:
+            value = datetime.fromisoformat(configured.replace('Z', '+00:00'))
+        except ValueError as exc:
+            raise providers.ProviderError('KEENABLE_QUERY_TIME is not an ISO date') from exc
         if value.tzinfo is None:
             value = value.replace(tzinfo=timezone.utc)
     else:
