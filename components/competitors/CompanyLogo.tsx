@@ -5,7 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { initialsOf } from "@/components/competitors/meta";
 import { BRAND_ICONS } from "@/components/competitors/brandIcons";
 
-const SIZE = { xs: 20, sm: 24, md: 32, lg: 48 } as const;
+const SIZE = { xs: 18, sm: 21, md: 28, lg: 43 } as const;
 export type LogoSize = keyof typeof SIZE | number;
 
 function hostOf(domain: string) {

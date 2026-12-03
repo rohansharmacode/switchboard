@@ -15,7 +15,7 @@ import { WINDOW_DAYS, type CompetitorSummary, type WindowStatus } from "./derive
 const h = copy.home;
 
 /** Company logo for the console cards. */
-export function LogoSlot({ name, domain = "", size = 40, className }: { name: string; domain?: string; size?: number; className?: string }) {
+export function LogoSlot({ name, domain = "", size = 36, className }: { name: string; domain?: string; size?: number; className?: string }) {
   return <CompanyLogo domain={domain} name={name} size={size} className={className} />;
 }
 
@@ -123,7 +123,7 @@ export function CompetitorCard({ s, href, index }: { s: CompetitorSummary; href:
           {customers.slice(0, 4).map((p) => (
             <Tip key={p.id} content={`${p.company}: ${p.intent_score}`} focusable={false}>
               <span className="rounded-[var(--radius)] ring-2 ring-panel">
-                <LogoSlot name={p.company} domain={p.domain} size={26} />
+                <LogoSlot name={p.company} domain={p.domain} size={23} />
               </span>
             </Tip>
           ))}
