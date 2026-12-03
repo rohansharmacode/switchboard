@@ -385,7 +385,7 @@ async def reconcile_test_checkouts():
     if os.getenv('CREEM_TEST_MODE') != 'true':
         return
     with store.db() as c:
-        pending = [dict(r) for r in c.execute("SELECT cl.* FROM checkout_links cl LEFT JOIN settled_checkouts sc ON sc.checkout_id=cl.id WHERE cl.kind='topup' AND sc.checkout_id IS NULL ORDER BY cl.rowid DESC LIMIT 10")]
+        pending = [dict(r) for r in c.execute("SELECT cl.* FROM checkout_links cl LEFT JOIN settled_checkouts sc ON sc.checkout_id=cl.id WHERE cl.kind='topup' AND sc.checkout_id IS NULL ORDER BY cl.rowid DESC")]
     for link in pending:
         try:
             checkout_data = await providers.creem_get_checkout(link['id'])
