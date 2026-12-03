@@ -9,6 +9,7 @@ import { Breadcrumb } from "./Breadcrumb";
 import { openPalette } from "./CommandPalette";
 import { LogoMark } from "./Logo";
 import { ReplayBadge } from "./ReplayBadge";
+import { ThemeToggle } from "./ThemeToggle";
 import { WalletBadge } from "./WalletBadge";
 
 type HeaderProps = {
@@ -40,6 +41,7 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
             <Search aria-hidden className="size-4" />
             <Kbd>⌘K</Kbd>
           </button>
+          <ThemeToggle />
           <WalletBadge balance={live} low={lowBalance} unavailable={wallet.isError && live === undefined} />
         </div>
       </div>
