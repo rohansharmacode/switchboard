@@ -1,4 +1,5 @@
 import asyncio
+import contextvars
 import hashlib
 import hmac
 import json
@@ -52,16 +53,26 @@ def self_base_url():
     host = os.getenv('VERCEL_PROJECT_PRODUCTION_URL') or os.getenv('VERCEL_URL')
     return f'https://{host}' if host else ''
 
+# On a preview deployment the run must start on that same deployment, which sits behind
+# Vercel login: call it back on the host the person is using, with their own cookie.
+PREVIEW_CALLER = contextvars.ContextVar('switchboard_preview_caller', default=None)
+
 async def schedule_run(campaign_id, reason='start'):
     if on_vercel():
         # The deployment registers no queue consumer, so start the run with a direct call to
         # this backend. That request runs the campaign to completion (maxDuration 300 s);
         # we only wait long enough for it to be accepted.
         import httpx
-        url = f'{self_base_url()}/api/internal/run/{campaign_id}'
+        base, headers = self_base_url(), {'X-Run-Token': run_token(campaign_id)}
+        caller = PREVIEW_CALLER.get()
+        if caller:
+            base = caller['base']
+            if caller.get('cookie'):
+                headers['Cookie'] = caller['cookie']
+        url = f'{base}/api/internal/run/{campaign_id}'
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(3, connect=5)) as client:
-                await client.post(url, headers={'X-Run-Token': run_token(campaign_id)})
+                await client.post(url, headers=headers)
         except httpx.TimeoutException:
             pass  # expected: the run keeps going in its own request
     elif campaign_id not in RUNS or RUNS[campaign_id].done():
@@ -80,6 +91,13 @@ async def lifespan(app):
         task.cancel()
 
 app = FastAPI(lifespan=lifespan)
+
+@app.middleware('http')
+async def remember_preview_caller(request: Request, call_next):
+    host = request.headers.get('x-forwarded-host') or request.headers.get('host')
+    if on_vercel() and os.getenv('VERCEL_ENV') == 'preview' and host:
+        PREVIEW_CALLER.set({'base': f'https://{host}', 'cookie': request.headers.get('cookie')})
+    return await call_next(request)
 origins = [s.strip() for s in os.getenv('FRONTEND_ORIGINS', 'http://localhost:3000').split(',') if s.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=['GET','POST','PATCH'], allow_headers=['*'])
 

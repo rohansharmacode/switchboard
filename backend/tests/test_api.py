@@ -445,3 +445,21 @@ class DirectRunTests(unittest.TestCase):
             expected = main.run_token('cmp_abc')
         self.assertEqual(sent['url'], 'https://sb.example/api/internal/run/cmp_abc')
         self.assertEqual(sent['token'], expected)
+
+    def test_preview_run_calls_back_its_own_host_with_the_callers_cookie(self):
+        from backend import main
+        sent = {}
+        class FakeClient:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def post(self, url, headers=None):
+                sent['url'] = url
+                sent['cookie'] = headers.get('Cookie')
+        async def from_preview():
+            main.PREVIEW_CALLER.set({'base': 'https://sb-git-branch.vercel.app', 'cookie': '_vercel_jwt=x'})
+            await main.schedule_run('cmp_abc')
+        with patch.dict(os.environ, {'VERCEL': '1', 'FRONTEND_ORIGINS': 'https://sb.example', 'RUN_SECRET': 's'}), patch('httpx.AsyncClient', FakeClient):
+            asyncio.run(from_preview())
+        self.assertEqual(sent['url'], 'https://sb-git-branch.vercel.app/api/internal/run/cmp_abc')
+        self.assertEqual(sent['cookie'], '_vercel_jwt=x')
