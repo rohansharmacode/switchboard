@@ -157,9 +157,10 @@
   --dur-tick: 700ms;
 
   /* Layout */
-  --sidenav-w: 272px;
-  --header-h: 64px;
-  --content-max: 1360px;
+  /* In rem so the whole shell scales with the root size. */
+  --sidenav-w: 15.1111rem; /* 204px */
+  --header-h: 3.5556rem; /* 48px */
+  --content-max: 75.5556rem; /* 1020px */
 }
 
 :root[data-theme="dark"] {
@@ -250,7 +251,7 @@
   --radius-input: var(--radius);
   --radius-chip: var(--radius);
 
-  /* Type scale on an 18px root. Projector readable from 3 m. */
+  /* Type scale in rem. The px notes assume the old 18px root; the root is now 13.5px (x0.75). */
   --text-micro: 0.6875rem; /* 12.4px, mono labels only */
   --text-micro--line-height: 1.3;
   --text-micro--letter-spacing: 0.06em;
@@ -277,7 +278,8 @@
 }
 
 html {
-  font-size: 18px;
+  /* 75% of the original 18px root: the whole UI is one step smaller, like 75% browser zoom. */
+  font-size: 13.5px;
   background: var(--page);
   -webkit-font-smoothing: antialiased;
 }

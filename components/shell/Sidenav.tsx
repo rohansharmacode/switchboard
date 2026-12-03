@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -18,7 +18,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { Kbd } from "@/components/ui/kbd";
 import { buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { StatusDot, type DotTone } from "@/components/ui/status-dot";
@@ -30,6 +29,7 @@ import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 import { openPalette } from "./CommandPalette";
 import { Logo } from "./Logo";
 import { recordVisit, useKnownCampaignIds } from "./recent";
+import { useApiMode, useDemoMode } from "@/lib/api/useMode";
 
 type Item = {
   label: string;
@@ -69,7 +69,6 @@ function visitLabel(pathname: string): { label: string; campaignId?: string } | 
   return null;
 }
 
-export const API_MODE = process.env.NEXT_PUBLIC_API_MODE === "live" ? "live" : "mock";
 
 const STATUS_TONE: Record<Campaign["status"], DotTone> = {
   queued: "idle",
@@ -80,15 +79,6 @@ const STATUS_TONE: Record<Campaign["status"], DotTone> = {
 };
 
 const timeFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-
-/** "⌘" on Apple devices, "Ctrl" elsewhere. Starts as ⌘ on the server so the markup matches, then corrects. */
-function useModKey(): string {
-  return useSyncExternalStore(
-    () => () => {},
-    () => (/Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘" : "Ctrl"),
-    () => "⌘",
-  );
-}
 
 /** Desktop sidebar. Below the lg breakpoint the same content opens from the header menu button. */
 export function Sidenav() {
@@ -170,7 +160,7 @@ function CompetitorList({ campaignId, pathname, onNavigate }: { campaignId: stri
               aria-current={active ? "page" : undefined}
               className={cn(ROW, "h-9", active ? ROW_ACTIVE : ROW_IDLE)}
             >
-              <CompanyLogo domain={c.domain} name={c.name} size={20} />
+              <CompanyLogo domain={c.domain} name={c.name} size={15} />
               <span className="truncate">{c.name}</span>
             </Link>
           </li>
@@ -295,7 +285,8 @@ function NavContent({
   recentIds?: string[];
   onNavigate?: () => void;
 }) {
-  const mod = useModKey();
+  const mode = useApiMode();
+  const demo = useDemoMode();
   const recent = recentIds.filter((id) => id !== campaignId).slice(0, RECENT_MAX);
   const home: Item = { label: n.home, icon: Home, href: "/" };
   const onNew = pathname === "/new";
@@ -325,10 +316,6 @@ function NavContent({
       >
         <Search aria-hidden className="size-4" />
         <span className="flex-1">{copy.shell.search}</span>
-        <span className="flex gap-1" aria-label={n.shortcut(mod)}>
-          <Kbd>{mod}</Kbd>
-          <Kbd>K</Kbd>
-        </span>
       </button>
 
       <nav aria-label={n.main} className="mt-5 flex flex-col gap-6">
@@ -350,11 +337,12 @@ function NavContent({
         </div>
       </nav>
 
-      <div className="mt-auto px-2.5 pt-4">
+      {/* In demo mode the header Demo badge says where the data comes from. */}
+      <div className={cn("mt-auto px-2.5 pt-4", demo && "invisible")}>
         <Tip content={copy.shell.apiModeTooltip} side="right">
           <span className="inline-flex items-center gap-2 font-mono text-micro text-ink-2">
-            <StatusDot tone={API_MODE === "live" ? "good" : "warn"} />
-            {copy.shell.apiMode[API_MODE]}
+            <StatusDot tone={mode === "live" ? "good" : "warn"} />
+            {copy.shell.apiMode[mode]}
           </span>
         </Tip>
       </div>
