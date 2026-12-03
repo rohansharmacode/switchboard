@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { notFound } from "next/navigation";
 import type { Competitor, Counters, PaymentRequired, RunEvent } from "@/lib/api/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,9 @@ export default function DevPage() {
   const [counters, setCounters] = useState<Counters>(EVENTS[EVENTS.length - 1].counters);
   const [open, setOpen] = useState(false);
   const [waiting, setWaiting] = useState(false);
+
+  // Hidden in production unless NEXT_PUBLIC_SHOW_DEV=1.
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SHOW_DEV !== "1") notFound();
 
   return (
     <div className="flex flex-col gap-12">

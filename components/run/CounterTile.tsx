@@ -54,8 +54,11 @@ export function CounterTile({ label, value, source, from, className }: CounterTi
         <span className="label">{label}</span>
         <span className={cn("label", SOURCE_TEXT[source])}>{SOURCE_LABEL[source]}</span>
       </div>
-      <span className="num text-hero font-semibold tracking-tight" aria-live="polite">
+      <span className="num text-hero font-semibold tracking-tight" aria-hidden>
         {nf.format(shown)}
+      </span>
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {label}: {nf.format(value)}
       </span>
     </div>
   );
