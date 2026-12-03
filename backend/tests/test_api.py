@@ -507,6 +507,39 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()['error'], 'validation_error')
 
+    def test_unknown_route_uses_contract_error_shape(self):
+        response = self.client.post('/api/outreach/drf_1/approve')
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()['error'], 'not_found')
+
+    def test_oversized_campaign_input_is_rejected(self):
+        response = self.client.post('/api/campaigns/estimate', json={'product_url': 'https://demo.com', 'icp': 'x' * 5000})
+        self.assertEqual(response.status_code, 422)
+        response = self.client.post('/api/campaigns/estimate', json={'product_url': 'https://demo.com', 'preset': 'unknown'})
+        self.assertEqual(response.status_code, 422)
+
+    def test_product_name_ignores_www(self):
+        sent = []
+        async def fake_send(topic, payload, **options):
+            sent.append(payload)
+        with store.db() as c:
+            store.ledger(c, 'topup', 100, 'topup:name')
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('vercel.queue.send', fake_send):
+            response = self.client.post('/api/campaigns', json={'product_url': 'https://www.creem.io/'})
+        self.assertEqual(response.json()['product_name'], 'Creem')
+
+    def test_wallet_survives_creem_lookup_failure(self):
+        from backend import providers
+        with store.db() as c:
+            c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_down', 'topup', None, None, 'demo', 500, 'https://creem.io/test/checkout/ch_down'))
+            store.ledger(c, 'topup', 30, 'topup:existing')
+        async def down(checkout_id):
+            raise providers.ProviderError('Creem unavailable')
+        with patch('backend.providers.creem_get_checkout', down):
+            response = self.client.get('/api/wallet')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['balance'], 30)
+
     def test_ledger_is_append_only_at_database_layer(self):
         mutation_error = psycopg.DatabaseError if store.is_postgres() else sqlite3.IntegrityError
         with store.db() as c:

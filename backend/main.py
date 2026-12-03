@@ -15,7 +15,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from typing import Literal
 
 if __package__:
     from . import providers, store
@@ -67,9 +69,9 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True
 
 class CampaignInput(BaseModel):
     product_url: HttpUrl
-    region: str | None = None
-    icp: str | None = None
-    preset: str | None = None
+    region: str | None = Field(None, max_length=120)
+    icp: str | None = Field(None, max_length=1000)
+    preset: Literal['creem', 'keenable', 'verda'] | None = None
 
 class TopupInput(BaseModel):
     pack_id: str
@@ -80,9 +82,12 @@ def require_campaign(c, campaign_id):
         raise HTTPException(404, detail={'error': 'not_found', 'message': f'Campaign {campaign_id} not found'})
     return row
 
-@app.exception_handler(HTTPException)
+ERROR_CODES = {404: 'not_found', 405: 'method_not_allowed'}
+
+@app.exception_handler(StarletteHTTPException)
 async def http_error(request, exc):
-    return JSONResponse(exc.detail if isinstance(exc.detail, dict) else {'error': 'request_failed', 'message': str(exc.detail)}, status_code=exc.status_code)
+    body = exc.detail if isinstance(exc.detail, dict) else {'error': ERROR_CODES.get(exc.status_code, 'request_failed'), 'message': str(exc.detail)}
+    return JSONResponse(body, status_code=exc.status_code)
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
@@ -90,6 +95,7 @@ async def validation_error(request, exc):
 
 @app.exception_handler(Exception)
 async def unexpected_error(request, exc):
+    log.exception('Unhandled error on %s %s', request.method, request.url.path)
     return JSONResponse({'error': 'internal_error', 'message': 'An unexpected error occurred'}, status_code=500)
 
 async def checkout(credits, campaign_id=None):
@@ -471,7 +477,7 @@ async def create_campaign(body: CampaignInput):
     if not enough:
         return JSONResponse(await payment(RUN_CREDITS), status_code=402)
     campaign_id = store.uid('cmp')
-    domain = urlparse(str(body.product_url)).hostname or ''
+    domain = (urlparse(str(body.product_url)).hostname or '').removeprefix('www.')
     with store.db() as c:
         c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', (campaign_id, domain.split('.')[0].title(), str(body.product_url), body.region, body.icp, 'running', store.now()))
     try:
@@ -573,8 +579,10 @@ async def reconcile_test_checkouts():
     for link in pending:
         try:
             checkout_data = await providers.creem_get_checkout(link['id'])
-        except providers.ProviderError as exc:
-            raise HTTPException(502, detail={'error': 'provider_error', 'message': str(exc)}) from exc
+        except providers.ProviderError:
+            # The wallet stays readable; the checkout is checked again on the next poll.
+            log.warning('Could not reconcile Creem checkout %s', link['id'], exc_info=True)
+            continue
         if checkout_data.get('status') != 'completed' or checkout_data.get('mode') != 'test':
             continue
         order = checkout_data.get('order') or {}
