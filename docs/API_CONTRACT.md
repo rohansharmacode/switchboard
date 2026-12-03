@@ -208,3 +208,12 @@ If the backend does not send `roi`, the frontend computes only `credits_spent / 
 - Q6. Does the backend expose the Time Machine snapshot URLs (`before_snapshot_url`, `after_snapshot_url`)?
 - Q7. How does the backend mark replayed or stored data? Proposed: a `replay: true` field on Campaign.
 - Q8. Is `effective_date` on Trigger known, or only the two snapshot dates?
+
+## Backend passdown adjustments (3 Dec)
+
+- Mid-run credit exhaustion emits `payment_required` on the campaign stream with the existing 402 body in `payment`. HTTP 402 is used only before a request starts. `paid` is a normalized event from a verified Creem webhook.
+- Counters include `credits_refunded`; `credits_spent` remains gross charges.
+- Triggers also permit `price_change`, `tech_removed`, and `tech_installed`. For technology triggers, quotes and their acquisition times may be `null`.
+- Evidence includes `source: keenable | builtwith`; a BuiltWith evidence quote is `null`.
+- `paid` events can include `simulated: true` when emitted from the test-only fallback.
+- SSE `id` and JSON event `id` are the same per-campaign sequence number.

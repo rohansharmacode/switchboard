@@ -125,7 +125,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                     <TableCell className={cn("max-w-[420px] whitespace-normal", dimCls)}>
                       {top ? (
                         <>
-                          <div className="text-body">&ldquo;{truncate(top.quote)}&rdquo;</div>
+                          <div className="text-body">&ldquo;{truncate(top.quote ?? "Technology detected by BuiltWith")}&rdquo;</div>
                           <div className="font-mono text-small text-ink-2">{formatDate(top.acquired_at)}</div>
                         </>
                       ) : (

@@ -53,6 +53,7 @@ export class StreamClosedError extends Error {
 export interface StreamSource {
   onopen: (() => void) | null;
   onmessage: ((event: { data: string }) => void) | null;
+  addEventListener?: (type: string, listener: (event: { data: string }) => void) => void;
   onerror: (() => void) | null;
   close(): void;
 }
@@ -173,7 +174,7 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
         handlers.onOpen?.();
       };
 
-      current.onmessage = (message) => {
+      const handleMessage = (message: { data: string }) => {
         let raw: unknown;
         try {
           raw = JSON.parse(message.data);
@@ -207,6 +208,14 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
           current.close();
         }
       };
+
+      if (current.addEventListener) {
+        for (const type of ["step", "counters", "trigger", "prospect", "offer", "payment_required", "paid", "error", "done", "search", "fetch", "timemachine_snapshot", "builtwith_lookup"]) {
+          current.addEventListener(type, handleMessage);
+        }
+      } else {
+        current.onmessage = handleMessage;
+      }
 
       current.onerror = () => {
         current.close();

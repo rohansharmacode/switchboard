@@ -13,7 +13,7 @@ import { cn } from "@/components/ui/cn";
 import { isPaymentEvent, useCampaign } from "@/lib/api/queries";
 import { copy } from "@/lib/copy";
 
-const ZERO = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0 };
+const ZERO = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0, credits_refunded: 0 };
 
 export function RunView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);

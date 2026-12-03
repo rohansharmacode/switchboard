@@ -29,7 +29,7 @@ const event = (id: string, overrides: Partial<RunEvent> = {}): RunEvent => ({
   message: "Fetched stripe.com/pricing",
   source: "keenable",
   credits_delta: -2,
-  counters: { keenable_calls: 1, builtwith_lookups: 0, credits_spent: 2 },
+  counters: { keenable_calls: 1, builtwith_lookups: 0, credits_spent: 2, credits_refunded: 0 },
   ...overrides,
 });
 

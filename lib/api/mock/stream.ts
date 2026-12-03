@@ -70,8 +70,8 @@ export function buildPlan(rec: CampaignRecord): Step[] {
     }
     c.triggers.forEach((t, ti) => {
       const big = c.name === ds.competitors[0].name && ti === 0;
-      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${t.before_acquired_at.slice(0, 10)}`, "timemachine_snapshot"));
-      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${t.after_acquired_at.slice(0, 10)}`, "timemachine_snapshot"));
+      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${(t.before_acquired_at ?? "unknown").slice(0, 10)}`, "timemachine_snapshot"));
+      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${(t.after_acquired_at ?? "unknown").slice(0, 10)}`, "timemachine_snapshot"));
       steps.push(id("triggers", "llm_step",
         big ? `PRICE INCREASE FOUND at ${c.name}: ${t.magnitude_text}` : `Trigger at ${c.name}: ${t.magnitude_text}`,
         "llm_step",
@@ -134,7 +134,7 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
   const plan = buildPlan(rec);
   const totalWeight = plan.reduce((n, s) => n + s.weight, 0);
   const msPerWeight = (TARGET_MS * getTimeScale()) / totalWeight;
-  const counters: Counters = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0 };
+  const counters: Counters = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0, credits_refunded: 0 };
   const cid = rec.campaign.id;
   rec.campaign.status = "running";
 
@@ -216,7 +216,7 @@ function finish(rec: CampaignRecord, counters: Counters): void {
 
 // Stored history for replay campaigns: the same plan, no waiting and no wallet changes.
 function synthesizeHistory(rec: CampaignRecord): void {
-  const counters: Counters = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0 };
+  const counters: Counters = { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0, credits_refunded: 0 };
   for (const s of buildPlan(rec)) {
     let delta = 0;
     if (s.action) {

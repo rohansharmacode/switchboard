@@ -41,3 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .claude/worktrees/
+
+# Python backend
+.venv/
+__pycache__/
+*.pyc
+backend/*.sqlite3*

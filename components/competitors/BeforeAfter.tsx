@@ -11,20 +11,20 @@ function Side({
   changed,
 }: {
   label: string;
-  quote: string;
-  acquiredAt: string;
+  quote: string | null;
+  acquiredAt: string | null;
   href: string;
   changed?: boolean;
 }) {
   return (
     <figure className={cn("flex flex-col gap-4 p-6", changed && "border-t-4 border-bad")}>
       <span className={cn("label", changed && "text-bad")}>{label}</span>
-      <blockquote className="flex-1 text-lead leading-snug">&ldquo;{quote}&rdquo;</blockquote>
+      <blockquote className="flex-1 text-lead leading-snug">{quote ? <>“{quote}”</> : "No quote available"}</blockquote>
       <figcaption className="flex flex-wrap items-baseline justify-between gap-3 border-t border-rule-soft pt-3">
         <span className="flex items-baseline gap-2">
           <span className="label">Captured</span>
-          <time dateTime={acquiredAt} className="font-serif text-lead">
-            {formatDate(acquiredAt)}
+          <time dateTime={acquiredAt ?? undefined} className="font-serif text-lead">
+            {acquiredAt ? formatDate(acquiredAt) : "Unknown"}
           </time>
         </span>
         <a
