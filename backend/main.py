@@ -58,8 +58,8 @@ async def http_error(request, exc):
 
 async def checkout(credits, campaign_id=None):
     product_id = os.getenv('CREEM_TOPUP_PRODUCT_ID')
-    if not product_id:
-        raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'CREEM_TOPUP_PRODUCT_ID is missing'})
+    if not product_id or not os.getenv('CREEM_WEBHOOK_SECRET'):
+        raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Creem top-up product and webhook secret are required'})
     request_id = store.uid('req')
     try:
         result = await providers.creem_checkout(product_id, request_id, {'kind': 'topup', 'campaign_id': campaign_id or ''})
@@ -235,7 +235,7 @@ async def run(campaign_id):
                 if not recent:
                     store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
                 c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
-            emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -40, event_type='prospect')
+            emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -LEAD_CREDITS, event_type='prospect')
             emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
         with store.db() as c:
             c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))
@@ -253,6 +253,9 @@ async def estimate(body: CampaignInput):
 
 @app.post('/api/campaigns', status_code=201)
 async def create_campaign(body: CampaignInput):
+    missing = [key for key in ('KEENABLE_API_KEY', 'BUILTWITH_API_KEY') if not os.getenv(key)]
+    if missing:
+        raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Missing provider configuration: ' + ', '.join(missing)})
     with store.db() as c:
         enough = store.balance(c) >= RUN_CREDITS
     if not enough:

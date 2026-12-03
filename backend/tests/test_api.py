@@ -16,7 +16,7 @@ class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         store.DB_PATH = self.temp.name + '/test.sqlite3'
-        self.env = patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true'})
+        self.env = patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
@@ -101,6 +101,13 @@ class ApiTests(unittest.TestCase):
         with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example'}), patch('backend.providers.request', fake_request):
             asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
+
+    def test_missing_provider_configuration_does_not_charge(self):
+        with patch.dict(os.environ, {'BUILTWITH_API_KEY': ''}):
+            response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('BUILTWITH_API_KEY', response.json()['message'])
+        self.assertEqual(self.client.get('/api/wallet').json()['balance'], 0)
 
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post('/api/webhooks/creem', content=b'{}', headers={'creem-signature': 'bad'})
