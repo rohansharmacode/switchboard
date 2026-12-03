@@ -82,7 +82,7 @@ function BalanceHero({ wallet }: { wallet: ReturnType<typeof useWallet> }) {
             <span className="mono-label" id="packs-title">
               {w.packsTitle}
             </span>
-            <div role="radiogroup" aria-labelledby="packs-title" className="grid overflow-hidden rounded-[var(--radius,8px)] border border-rule-soft"
+            <div role="radiogroup" aria-labelledby="packs-title" className="grid gap-2"
               style={{ gridTemplateColumns: `repeat(${Math.min(packs.length, 3)}, minmax(0, 1fr))` }}
             >
               {packs.slice(0, 3).map((p) => {
@@ -95,8 +95,8 @@ function BalanceHero({ wallet }: { wallet: ReturnType<typeof useWallet> }) {
                     aria-checked={on}
                     onClick={() => setPackId(p.id)}
                     className={cn(
-                      "relative flex flex-col items-start gap-0.5 border-r border-rule-soft px-3 py-2.5 text-left last:border-r-0",
-                      on ? "bg-accent-soft outline-2 -outline-offset-2 outline-accent" : "bg-paper hover:bg-paper-2",
+                      "relative flex flex-col items-start gap-0.5 rounded-[var(--radius,8px)] border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                      on ? "border-accent bg-accent-soft" : "border-rule-soft bg-paper hover:border-line-strong hover:bg-paper-2",
                     )}
                   >
                     {on && <Check aria-hidden className="absolute top-2 right-2 size-3.5 text-accent" strokeWidth={3} />}
