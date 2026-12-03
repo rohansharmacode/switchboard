@@ -92,7 +92,7 @@ describe("mock api", () => {
     expect(refunds).toHaveLength(2);
     refunds.forEach((e) => expect(e.source).toBe("system"));
     expect(events.some((e) => e.message.includes("PRICE INCREASE"))).toBe(true);
-    events.filter((e) => !e.payment).forEach((e) => RunEvent.parse(e));
+    events.forEach((e) => RunEvent.parse(e));
 
     const done = await mockApi.getCampaign(c.id);
     expect(done.status).toBe("done");
@@ -114,8 +114,10 @@ describe("mock api", () => {
 
   it("approves, rejects and patches drafts, and reruns checks", async () => {
     const drafts = await mockApi.getOutreach("cmp_creem_replay");
+    const other = await mockApi.createCampaign({ product_url: "https://creem.io" });
     expect(drafts.length).toBeGreaterThanOrEqual(4);
     expect((await mockApi.approveDraft(drafts[0].id)).status).toBe("approved");
+    expect((await mockApi.getOutreach(other.id)).every((d) => d.status === "pending")).toBe(true);
     expect((await mockApi.rejectDraft(drafts[1].id)).status).toBe("rejected");
     const bad = drafts.find((d) => !d.checks.opt_out_link)!;
     const fixed = await mockApi.patchDraft(bad.id, {
@@ -123,6 +125,31 @@ describe("mock api", () => {
       body: `${bad.body}\nUnsubscribe: https://example.com/unsubscribe`,
     });
     expect(fixed.checks.opt_out_link).toBe(true);
+  });
+
+  it("blocks createCampaign when balance is below the estimate", async () => {
+    for (let i = 0; i < 24; i++) debit("qualify_prospect", null);
+    await expect(mockApi.createCampaign({ product_url: "https://creem.io" })).rejects.toBeInstanceOf(PaymentRequiredError);
+  });
+
+  it("replays stored history for replay campaigns and keeps ids unique after reset", async () => {
+    const events: RunEvent[] = [];
+    await new Promise<void>((resolve) => {
+      mockApi.subscribeRun("cmp_keenable_replay", { onEvent: (e) => { events.push(e); if (e.stage === "done") resolve(); } });
+    });
+    expect(events.length).toBeGreaterThan(20);
+    expect((await mockApi.getCampaign("cmp_keenable_replay")).roi?.pipeline_value).toBeNull();
+    const a = await mockApi.createCampaign({ product_url: "https://creem.io" });
+    mockControls.reset();
+    const b = await mockApi.createCampaign({ product_url: "https://creem.io" });
+    expect(a.id).not.toBe(b.id);
+  });
+
+  it("reports 404 on unknown campaign stream", async () => {
+    const err = await new Promise<unknown>((resolve) => {
+      mockApi.subscribeRun("nope", { onEvent: () => {}, onError: resolve });
+    });
+    expect(err).toMatchObject({ status: 404, code: "not_found" });
   });
 
   it("reset restores the starting balance", async () => {
