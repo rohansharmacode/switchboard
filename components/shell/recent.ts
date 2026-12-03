@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { REPLAY_ID } from "@/components/start/presets";
 import { apiMode } from "@/lib/api";
+import { useCampaigns } from "@/lib/api/queries";
 
 /** Recently visited pages, kept in localStorage like a console's history. */
 export type RecentEntry = { href: string; label: string; campaignId?: string };
@@ -46,11 +47,13 @@ export function useRecent(): RecentEntry[] {
 }
 
 /**
- * Campaign ids seen in this browser, newest first. Mock mode always ends with the replay
- * campaign. The live backend has no replay campaign, so live mode never offers it.
+ * Campaign ids, most recently visited first. Live mode also lists the backend's campaigns, so
+ * another browser sees them too, and drops visited ids the backend no longer has. Mock mode
+ * always ends with the replay campaign; the live backend has none, so live mode never offers it.
  */
 export function useKnownCampaignIds(): string[] {
   const recent = useRecent();
+  const server = useCampaigns(apiMode === "live").data;
   const ids: string[] = [];
   for (const e of recent) {
     if (!e.campaignId || ids.includes(e.campaignId)) continue;
@@ -58,7 +61,9 @@ export function useKnownCampaignIds(): string[] {
     ids.push(e.campaignId);
   }
   if (apiMode === "mock" && !ids.includes(REPLAY_ID)) ids.push(REPLAY_ID);
-  return ids;
+  if (!server) return ids;
+  const onServer = server.map((c) => c.id);
+  return [...ids.filter((id) => onServer.includes(id)), ...onServer.filter((id) => !ids.includes(id))];
 }
 
 /** The campaign the console widgets read: the last one opened, else the replay (mock only). */

@@ -49,7 +49,7 @@
     "product_name": "Demo",
     "product_url": "https://demo.com/",
     "status": "done",
-    "created_at": "2026-12-03T14:58:29.184587Z",
+    "created_at": "2026-12-03T15:01:37.519425Z",
     "roi": {
       "credits_spent": 60,
       "qualified_leads": 1,
@@ -61,6 +61,25 @@
       "llm_cost_usd": 0.000468
     }
   },
+  "campaigns": [
+    {
+      "id": "cmp_run",
+      "product_name": "Demo",
+      "product_url": "https://demo.com/",
+      "status": "done",
+      "created_at": "2026-12-03T15:01:37.519425Z",
+      "roi": {
+        "credits_spent": 60,
+        "qualified_leads": 1,
+        "cost_per_qualified_lead": 60.0,
+        "offers_sent": 0,
+        "pipeline_value": null,
+        "pipeline_value_is_estimate": true,
+        "llm_calls": 4,
+        "llm_cost_usd": 0.000468
+      }
+    }
+  ],
   "competitors": [
     {
       "name": "Rival",
@@ -68,20 +87,20 @@
       "pricing_summary": "Plan $20",
       "triggers": [
         {
-          "id": "trg_b30a079eb86a449d",
+          "id": "trg_0ce58d4571854038",
           "type": "price_change",
           "magnitude_text": "$10 to $20",
           "effective_date": null,
           "before_quote": "$10",
           "after_quote": "$20",
           "before_acquired_at": "2026-01-01T00:00:00Z",
-          "after_acquired_at": "2026-12-03T14:58:29.195166Z",
+          "after_acquired_at": "2026-12-03T15:01:37.536406Z",
           "source_url": "https://rival.com/pricing",
           "before_snapshot_url": null,
           "after_snapshot_url": null
         },
         {
-          "id": "trg_b31ae4e0256b43d1",
+          "id": "trg_dc43c4e9b9b24c05",
           "type": "tech_removed",
           "magnitude_text": "Legacy CRM removed",
           "effective_date": "2026-11-01",
@@ -103,7 +122,7 @@
       "company": "Recent",
       "domain": "recent.com",
       "competitor_used": "rival.com",
-      "trigger_id": "trg_b30a079eb86a449d",
+      "trigger_id": "trg_0ce58d4571854038",
       "tech": [
         {
           "name": "Rival",
@@ -114,15 +133,15 @@
       "intent_score": 72,
       "evidence": [
         {
-          "id": "evd_21955b762aaf4c5b",
+          "id": "evd_dce7ad6d9f7e46b3",
           "kind": "other",
           "quote": null,
           "source": "builtwith",
           "url": "https://builtwith.com/recent.com",
-          "acquired_at": "2026-12-03T14:58:29Z"
+          "acquired_at": "2026-12-03T15:01:37Z"
         },
         {
-          "id": "evd_4350a0cfcb214771",
+          "id": "evd_77fab9a8b9ff4095",
           "kind": "other",
           "quote": "recent.com says Rival is expensive",
           "source": "keenable",
@@ -141,7 +160,7 @@
       "company": "Stale",
       "domain": "stale.com",
       "competitor_used": "rival.com",
-      "trigger_id": "trg_b30a079eb86a449d",
+      "trigger_id": "trg_0ce58d4571854038",
       "tech": [
         {
           "name": "Rival",
@@ -152,7 +171,7 @@
       "intent_score": 0,
       "evidence": [
         {
-          "id": "evd_969ccdd4f75f4578",
+          "id": "evd_7695fb28a2c242bf",
           "kind": "other",
           "quote": null,
           "source": "builtwith",
@@ -182,8 +201,8 @@
     ],
     "ledger": [
       {
-        "id": "led_1c867ed81f2a473c",
-        "ts": "2026-12-03T14:58:31.217990Z",
+        "id": "led_c674b6df8f6f473a",
+        "ts": "2026-12-03T15:01:39.561546Z",
         "action": "lead_refund",
         "credits": 40,
         "kind": "refund",
@@ -191,8 +210,8 @@
         "prospect_id": "pro_f2ac92fc7612518b"
       },
       {
-        "id": "led_b4dc585cb684471e",
-        "ts": "2026-12-03T14:58:31.217937Z",
+        "id": "led_2f0cc16cb52f48a0",
+        "ts": "2026-12-03T15:01:39.561486Z",
         "action": "lead",
         "credits": -40,
         "kind": "debit",
@@ -200,8 +219,8 @@
         "prospect_id": "pro_f2ac92fc7612518b"
       },
       {
-        "id": "led_97d84ca88e24458a",
-        "ts": "2026-12-03T14:58:29.240589Z",
+        "id": "led_2e6c1cff9e53443c",
+        "ts": "2026-12-03T15:01:37.577030Z",
         "action": "topup",
         "credits": 500,
         "kind": "topup",
@@ -209,8 +228,8 @@
         "prospect_id": null
       },
       {
-        "id": "led_b8d3f7c5bcaa4b20",
-        "ts": "2026-12-03T14:58:29.206807Z",
+        "id": "led_db6774d056e8460b",
+        "ts": "2026-12-03T15:01:37.549596Z",
         "action": "lead",
         "credits": -40,
         "kind": "debit",
@@ -218,8 +237,8 @@
         "prospect_id": "pro_91b7a3e1556c546c"
       },
       {
-        "id": "led_370288d623bc4155",
-        "ts": "2026-12-03T14:58:29.187549Z",
+        "id": "led_6721de31ee9e470f",
+        "ts": "2026-12-03T15:01:37.523750Z",
         "action": "run",
         "credits": -20,
         "kind": "debit",
@@ -227,8 +246,8 @@
         "prospect_id": null
       },
       {
-        "id": "led_013e7b2f997742cc",
-        "ts": "2026-12-03T14:58:29.184630Z",
+        "id": "led_5544c8c9a9ac4a97",
+        "ts": "2026-12-03T15:01:37.519473Z",
         "action": "topup",
         "credits": 60,
         "kind": "topup",
@@ -243,7 +262,7 @@
       "event": "counters",
       "data": {
         "id": "1",
-        "ts": "2026-12-03T14:58:29.188385Z",
+        "ts": "2026-12-03T15:01:37.524992Z",
         "stage": "competitors",
         "step": "counters",
         "message": "Run credits charged",
@@ -264,7 +283,7 @@
       "event": "step",
       "data": {
         "id": "2",
-        "ts": "2026-12-03T14:58:29.189154Z",
+        "ts": "2026-12-03T15:01:37.526437Z",
         "stage": "competitors",
         "step": "search",
         "message": "Searched competitor pricing pages",
@@ -285,7 +304,7 @@
       "event": "counters",
       "data": {
         "id": "3",
-        "ts": "2026-12-03T14:58:29.189895Z",
+        "ts": "2026-12-03T15:01:37.527800Z",
         "stage": "competitors",
         "step": "counters",
         "message": "Integration counters updated",
@@ -306,7 +325,7 @@
       "event": "step",
       "data": {
         "id": "4",
-        "ts": "2026-12-03T14:58:29.190711Z",
+        "ts": "2026-12-03T15:01:37.528945Z",
         "stage": "competitors",
         "step": "llm_step",
         "message": "Selected direct competitors from pricing results",
@@ -339,7 +358,7 @@
       "event": "step",
       "data": {
         "id": "5",
-        "ts": "2026-12-03T14:58:29.192583Z",
+        "ts": "2026-12-03T15:01:37.532169Z",
         "stage": "triggers",
         "step": "fetch",
         "message": "Fetched https://rival.com/pricing",
@@ -360,7 +379,7 @@
       "event": "counters",
       "data": {
         "id": "6",
-        "ts": "2026-12-03T14:58:29.193293Z",
+        "ts": "2026-12-03T15:01:37.533146Z",
         "stage": "triggers",
         "step": "counters",
         "message": "Integration counters updated",
@@ -381,7 +400,7 @@
       "event": "step",
       "data": {
         "id": "7",
-        "ts": "2026-12-03T14:58:29.193990Z",
+        "ts": "2026-12-03T15:01:37.534978Z",
         "stage": "triggers",
         "step": "timemachine_snapshot",
         "message": "Time Machine: https://rival.com/pricing as of 2026-01-01",
@@ -402,7 +421,7 @@
       "event": "counters",
       "data": {
         "id": "8",
-        "ts": "2026-12-03T14:58:29.194721Z",
+        "ts": "2026-12-03T15:01:37.536028Z",
         "stage": "triggers",
         "step": "counters",
         "message": "Integration counters updated",
@@ -423,7 +442,7 @@
       "event": "step",
       "data": {
         "id": "9",
-        "ts": "2026-12-03T14:58:29.195648Z",
+        "ts": "2026-12-03T15:01:37.536763Z",
         "stage": "triggers",
         "step": "llm_step",
         "message": "Compared historical and current prices",
@@ -456,7 +475,7 @@
       "event": "trigger",
       "data": {
         "id": "10",
-        "ts": "2026-12-03T14:58:29.196462Z",
+        "ts": "2026-12-03T15:01:37.537771Z",
         "stage": "triggers",
         "step": "trigger",
         "message": "$10 to $20",
@@ -477,7 +496,7 @@
       "event": "step",
       "data": {
         "id": "11",
-        "ts": "2026-12-03T14:58:29.197349Z",
+        "ts": "2026-12-03T15:01:37.538584Z",
         "stage": "triggers",
         "step": "builtwith_change_lookup",
         "message": "Checked technology changes for rival.com",
@@ -498,7 +517,7 @@
       "event": "counters",
       "data": {
         "id": "12",
-        "ts": "2026-12-03T14:58:29.198099Z",
+        "ts": "2026-12-03T15:01:37.539455Z",
         "stage": "triggers",
         "step": "counters",
         "message": "Integration counters updated",
@@ -519,7 +538,7 @@
       "event": "trigger",
       "data": {
         "id": "13",
-        "ts": "2026-12-03T14:58:29.198942Z",
+        "ts": "2026-12-03T15:01:37.540243Z",
         "stage": "triggers",
         "step": "trigger",
         "message": "Legacy CRM removed",
@@ -540,7 +559,7 @@
       "event": "step",
       "data": {
         "id": "14",
-        "ts": "2026-12-03T14:58:29.200659Z",
+        "ts": "2026-12-03T15:01:37.541932Z",
         "stage": "prospects",
         "step": "builtwith_lookup",
         "message": "Looked up Rival installations",
@@ -561,7 +580,7 @@
       "event": "counters",
       "data": {
         "id": "15",
-        "ts": "2026-12-03T14:58:29.201417Z",
+        "ts": "2026-12-03T15:01:37.543001Z",
         "stage": "prospects",
         "step": "counters",
         "message": "Integration counters updated",
@@ -582,7 +601,7 @@
       "event": "step",
       "data": {
         "id": "16",
-        "ts": "2026-12-03T14:58:29.202712Z",
+        "ts": "2026-12-03T15:01:37.545375Z",
         "stage": "prospects",
         "step": "llm_step",
         "message": "Selected 2 accounts from 2 BuiltWith detections",
@@ -615,7 +634,7 @@
       "event": "step",
       "data": {
         "id": "17",
-        "ts": "2026-12-03T14:58:29.204151Z",
+        "ts": "2026-12-03T15:01:37.546775Z",
         "stage": "evidence",
         "step": "evidence_search",
         "message": "Searched evidence for recent.com",
@@ -636,7 +655,7 @@
       "event": "counters",
       "data": {
         "id": "18",
-        "ts": "2026-12-03T14:58:29.204886Z",
+        "ts": "2026-12-03T15:01:37.547525Z",
         "stage": "evidence",
         "step": "counters",
         "message": "Integration counters updated",
@@ -657,7 +676,7 @@
       "event": "step",
       "data": {
         "id": "19",
-        "ts": "2026-12-03T14:58:29.205785Z",
+        "ts": "2026-12-03T15:01:37.548254Z",
         "stage": "prospects",
         "step": "llm_step",
         "message": "Assessed fit for recent.com",
@@ -690,7 +709,7 @@
       "event": "prospect",
       "data": {
         "id": "20",
-        "ts": "2026-12-03T14:58:29.207665Z",
+        "ts": "2026-12-03T15:01:37.550590Z",
         "stage": "prospects",
         "step": "prospect",
         "message": "Qualified recent.com",
@@ -711,7 +730,7 @@
       "event": "counters",
       "data": {
         "id": "21",
-        "ts": "2026-12-03T14:58:29.208377Z",
+        "ts": "2026-12-03T15:01:37.551411Z",
         "stage": "prospects",
         "step": "counters",
         "message": "Credit ledger updated",
@@ -732,7 +751,7 @@
       "event": "payment_required",
       "data": {
         "id": "22",
-        "ts": "2026-12-03T14:58:29.212010Z",
+        "ts": "2026-12-03T15:01:37.555091Z",
         "stage": "prospects",
         "step": "payment_required",
         "message": "Add credits to continue",
@@ -771,7 +790,7 @@
       "event": "paid",
       "data": {
         "id": "23",
-        "ts": "2026-12-03T14:58:29.241056Z",
+        "ts": "2026-12-03T15:01:37.577464Z",
         "stage": "prospects",
         "step": "paid",
         "message": "Top-up paid",
@@ -792,7 +811,7 @@
       "event": "prospect",
       "data": {
         "id": "24",
-        "ts": "2026-12-03T14:58:31.219296Z",
+        "ts": "2026-12-03T15:01:39.563093Z",
         "stage": "prospects",
         "step": "prospect",
         "message": "Not qualified: stale.com",
@@ -813,7 +832,7 @@
       "event": "step",
       "data": {
         "id": "25",
-        "ts": "2026-12-03T14:58:31.220463Z",
+        "ts": "2026-12-03T15:01:39.564269Z",
         "stage": "prospects",
         "step": "refund_unqualified",
         "message": "Refunded 40 credits, Stale is unqualified",
@@ -834,7 +853,7 @@
       "event": "counters",
       "data": {
         "id": "26",
-        "ts": "2026-12-03T14:58:31.221675Z",
+        "ts": "2026-12-03T15:01:39.565472Z",
         "stage": "prospects",
         "step": "counters",
         "message": "Credit ledger updated",
@@ -855,7 +874,7 @@
       "event": "done",
       "data": {
         "id": "27",
-        "ts": "2026-12-03T14:58:31.222812Z",
+        "ts": "2026-12-03T15:01:39.566709Z",
         "stage": "done",
         "step": "done",
         "message": "Campaign complete",

@@ -13,12 +13,13 @@ const json = (status: number, body: unknown) =>
 // Answers each path with the captured body, like the FastAPI app on the same origin.
 function backendFetch(overrides: Record<string, Response> = {}) {
   const calls: string[] = [];
-  const impl = vi.fn(async (input: RequestInfo | URL) => {
+  const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push(url);
     const path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
     if (overrides[path]) return overrides[path];
     if (path === "/api/campaigns/estimate") return json(200, backend.estimate);
+    if (path === "/api/campaigns" && init?.method === "GET") return json(200, backend.campaigns);
     if (path === "/api/campaigns") return json(201, backend.campaign);
     if (path === "/api/campaigns/cmp_run") return json(200, backend.campaign);
     if (path === "/api/campaigns/cmp_run/competitors") return json(200, backend.competitors);
@@ -82,6 +83,9 @@ describe("live client against real backend payloads", () => {
     expect(campaign.roi?.pipeline_value).toBeNull();
     expect(campaign.roi?.pipeline_value_is_estimate).toBe(true);
     await expect(api.getCampaign("cmp_run")).resolves.toEqual(campaign);
+    const listed = await api.listCampaigns();
+    expect(listed.map((c) => c.id)).toEqual(["cmp_run"]);
+    expect(listed[0].roi?.credits_spent).toBe(campaign.roi?.credits_spent);
 
     const competitors = await api.getCompetitors("cmp_run");
     expect(competitors).toHaveLength(backend.competitors.length);

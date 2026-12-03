@@ -142,6 +142,7 @@ def main():
             ledger.record(c, 'topup', 60, 'topup:capture-seed', action='topup')
         asyncio.run(run_with_mid_run_topup(client, 'cmp_run'))
         capture['campaign'] = client.get('/api/campaigns/cmp_run').json()
+        capture['campaigns'] = client.get('/api/campaigns?limit=100').json()
         capture['competitors'] = client.get('/api/campaigns/cmp_run/competitors').json()
         capture['prospects'] = client.get('/api/campaigns/cmp_run/prospects').json()
         capture['outreach'] = client.get('/api/campaigns/cmp_run/outreach').json()
