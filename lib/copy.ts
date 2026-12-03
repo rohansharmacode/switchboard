@@ -53,7 +53,7 @@ export const copy = {
       creditsSpent: "Credits spent",
     },
     reconnecting: "Connection lost. Reconnecting and picking up where we left off.",
-    tiles: { searches: "Searches", techLookups: "Tech lookups", creditsSpent: "Credits spent" },
+    tiles: { searches: "Searches", techLookups: "Tech lookups", creditsSpent: "Credits used" },
     logEmptyTitle: "Waiting for the first step",
     logEmptyBody: "Steps appear here as the run reports them.",
   },
@@ -232,7 +232,7 @@ export const copy = {
   },
   roi: {
     title: "Return on credits",
-    creditsSpent: "Credits spent",
+    creditsSpent: "Credits spent, net of refunds",
     costPerQualifiedLead: "Cost per qualified lead",
     offers: "Offers",
     pipelineValue: "Pipeline value",
