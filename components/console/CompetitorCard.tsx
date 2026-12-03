@@ -4,26 +4,19 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, Users } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 import { cn } from "@/components/ui/cn";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Tip } from "@/components/ui/tooltip";
 import { useTickUp } from "@/components/ui/use-tick-up";
 import { copy } from "@/lib/copy";
-import { WINDOW_DAYS, initials, type CompetitorSummary, type WindowStatus } from "./derive";
+import { WINDOW_DAYS, type CompetitorSummary, type WindowStatus } from "./derive";
 
 const h = copy.home;
 
-/** Placeholder logo square until components/competitors/CompanyLogo lands: initials monogram. */
-export function LogoSlot({ name, size = 40, className }: { name: string; size?: number; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn("grid shrink-0 place-items-center rounded-[var(--radius)] border border-line bg-panel-2 font-mono font-semibold text-ink-2", className)}
-      style={{ width: size, height: size, fontSize: size * 0.34 }}
-    >
-      {initials(name)}
-    </span>
-  );
+/** Company logo for the console cards. */
+export function LogoSlot({ name, domain = "", size = 40, className }: { name: string; domain?: string; size?: number; className?: string }) {
+  return <CompanyLogo domain={domain} name={name} size={size} className={className} />;
 }
 
 const BADGE: Record<WindowStatus, string> = {
@@ -63,7 +56,7 @@ export function CompetitorCard({ s, href, index }: { s: CompetitorSummary; href:
       className="card-hover flex flex-col rounded-[var(--radius)] border border-line bg-panel"
     >
       <header className="flex items-center gap-3 px-4 pt-4">
-        <LogoSlot name={c.name} />
+        <LogoSlot name={c.name} domain={c.domain} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-body leading-tight font-semibold text-ink">{c.name}</h2>
           <span className="truncate font-mono text-label text-ink-3">
@@ -130,7 +123,7 @@ export function CompetitorCard({ s, href, index }: { s: CompetitorSummary; href:
           {customers.slice(0, 4).map((p) => (
             <Tip key={p.id} content={`${p.company}: ${p.intent_score}`} focusable={false}>
               <span className="rounded-[var(--radius)] ring-2 ring-panel">
-                <LogoSlot name={p.company} size={26} />
+                <LogoSlot name={p.company} domain={p.domain} size={26} />
               </span>
             </Tip>
           ))}

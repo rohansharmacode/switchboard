@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, Cpu, CreditCard, Globe, Loader2, Search, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, Globe, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -17,10 +17,10 @@ import { PaymentRequiredError, SchemaMismatchError } from "@/lib/api/errors";
 import type { CreateCampaignInput, Estimate, Preset } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
 import { PRESET_ORDER, PRESET_URLS } from "./presets";
+import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 
 const DEBOUNCE_MS = 400;
 
-const PRESET_ICON: Record<Preset, LucideIcon> = { creem: CreditCard, keenable: Search, verda: Cpu };
 
 function isUrl(value: string): boolean {
   try {
@@ -52,7 +52,6 @@ function PanelHead({ id, title, aside }: { id?: string; title: string; aside?: R
 
 /** One preset as a card: name, category and what the run looks for. */
 function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: boolean; onPick: () => void }) {
-  const Icon = PRESET_ICON[preset];
   const info = copy.start.presetCards[preset];
   const descId = `preset-${preset}-desc`;
   return (
@@ -73,15 +72,7 @@ function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: bo
       )}
     >
       <div className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-box border",
-            selected ? "border-accent/40 bg-panel text-accent" : "border-line bg-panel-2 text-ink-2",
-          )}
-        >
-          <Icon className="size-4" />
-        </span>
+        <CompanyLogo domain={PRESET_URLS[preset]} name={copy.start.presets[preset]} size={36} />
         <div className="min-w-0 flex-1">
           <p className="text-small font-semibold text-ink">{copy.start.presets[preset]}</p>
           <p className="text-label text-ink-3">{info.category}</p>
