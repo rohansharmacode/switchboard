@@ -21,11 +21,11 @@ export function SectionHeader({ label, count, aside, as: H = "h2", className, id
         {label}
       </H>
       {count !== undefined && (
-        <span className="num rounded-chip border border-rule-soft bg-paper px-1.5 font-mono text-micro leading-5 text-ink-2">
+        <span className="num rounded-chip border border-line bg-panel px-1.5 font-mono text-micro leading-5 text-ink-2">
           {count}
         </span>
       )}
-      <span aria-hidden className="h-px flex-1 bg-rule-soft" />
+      <span aria-hidden className="h-px flex-1 bg-line" />
       {aside}
     </div>
   );
