@@ -107,6 +107,28 @@ export const copy = {
     pipelineValue: "Pipeline value",
     estimate: "estimate",
   },
+  campaign: {
+    tabs: { run: "Run", competitors: "Competitors", prospects: "Prospects", outreach: "Outreach" },
+    status: {
+      queued: "Queued",
+      running: "Running",
+      done: "Done",
+      failed: "Failed",
+      paused_payment: "Paused for payment",
+    },
+    stream: {
+      connecting: "Connecting to the run",
+      open: "Run in progress",
+      done: "Run complete",
+      error: "The run stream could not open",
+    },
+    savedRunTitle: "This is a saved run",
+    savedRunBody: "The step log was not kept. The results are ready to read.",
+    paused: "Run paused. Waiting for a credit top up.",
+    seeTriggers: "See switch triggers",
+    roiNotReady: "Not reported yet",
+    roiFallbackNote: "Live total from the run. Final figures arrive when the run ends.",
+  },
   states: {
     empty: {
       title: "Nothing here yet",
