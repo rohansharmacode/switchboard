@@ -95,6 +95,23 @@ class ApiTests(unittest.TestCase):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
+    def test_builtwith_responses_are_cached_without_extra_provider_calls(self):
+        from backend import providers
+        calls = []
+        async def fake_request(method, url, **kwargs):
+            calls.append(url)
+            return {'Results': []}
+        with patch('backend.providers.request', fake_request):
+            first = asyncio.run(providers.builtwith_list('Rival'))
+            second = asyncio.run(providers.builtwith_list('Rival'))
+            third = asyncio.run(providers.builtwith_changes('rival.com'))
+            fourth = asyncio.run(providers.builtwith_changes('rival.com'))
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(first.get('_switchboard_cache_hit', False))
+        self.assertTrue(second['_switchboard_cache_hit'])
+        self.assertFalse(third.get('_switchboard_cache_hit', False))
+        self.assertTrue(fourth['_switchboard_cache_hit'])
+
     def test_anthropic_analysis_rejects_ungrounded_price_claim(self):
         from backend import providers
         async def fake_request(*args, **kwargs):

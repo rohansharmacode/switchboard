@@ -207,7 +207,8 @@ async def run(campaign_id):
                     triggers.append(trigger)
                     emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'llm', event_type='trigger')
             changes = await providers.builtwith_changes(competitor_domain)
-            emit(campaign_id, 'triggers', 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith')
+            change_cached = changes.get('_switchboard_cache_hit', False)
+            emit(campaign_id, 'triggers', 'builtwith_change_cache_hit' if change_cached else 'builtwith_change_lookup', f'Checked technology changes for {competitor_domain}', 'builtwith', event_type='step' if change_cached else None)
             emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
             for result in changes.get('Results', []):
                 if not isinstance(result, dict) or result.get('Lookup') != competitor_domain:
@@ -229,7 +230,8 @@ async def run(campaign_id):
                 else:
                     c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
             listing = await providers.builtwith_list(name)
-            emit(campaign_id, 'prospects', 'builtwith_lookup', f'Looked up {name} installations', 'builtwith')
+            list_cached = listing.get('_switchboard_cache_hit', False)
+            emit(campaign_id, 'prospects', 'builtwith_cache_hit' if list_cached else 'builtwith_lookup', f'Looked up {name} installations', 'builtwith', event_type='step' if list_cached else None)
             emit(campaign_id, 'prospects', 'counters', 'Integration counters updated')
             records = listing.get('Results') or []
             if isinstance(records, dict):

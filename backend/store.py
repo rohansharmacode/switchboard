@@ -4,7 +4,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 DB_PATH = os.getenv('SWITCHBOARD_DB', 'backend/switchboard.sqlite3')
 
@@ -41,6 +41,7 @@ def init():
         CREATE TABLE IF NOT EXISTS processed_webhooks(event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS purchases(purchase_id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS settled_checkouts(checkout_id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL, settled_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS provider_cache(cache_key TEXT PRIMARY KEY, response TEXT NOT NULL, expires_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS stream_events(campaign_id TEXT NOT NULL, seq INTEGER NOT NULL, event TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(campaign_id, seq));
         CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END;
         CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END;
@@ -65,3 +66,14 @@ def publish(c, campaign_id, event, data):
     data['id'] = str(seq)
     c.execute('INSERT INTO stream_events VALUES(?,?,?,?,?)', (campaign_id, seq, event, json.dumps(data), now()))
     return seq
+
+
+def cache_get(cache_key):
+    with db() as c:
+        row = c.execute('SELECT response FROM provider_cache WHERE cache_key=? AND expires_at>?', (cache_key, now())).fetchone()
+    return json.loads(row['response']) if row else None
+
+def cache_put(cache_key, response, hours):
+    expires = (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat().replace('+00:00', 'Z')
+    with db() as c:
+        c.execute('INSERT OR REPLACE INTO provider_cache VALUES(?,?,?)', (cache_key, json.dumps(response), expires))

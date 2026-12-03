@@ -1,6 +1,7 @@
 """Thin provider clients. Provider failures never become Switchboard payment errors."""
 import os
 import httpx
+from . import store
 
 class ProviderError(Exception):
     pass
@@ -30,10 +31,18 @@ async def keenable_fetch(url):
     return await request('POST', 'https://api.keenable.ai/v1/fetch', headers={'X-API-Key': key}, payload={'urls': [url], 'retrieval': {'max_age_hours': 0}})
 
 async def builtwith_list(technology):
+    cache_key = 'builtwith:list:' + technology.lower()
+    cached = store.cache_get(cache_key)
+    if cached is not None:
+        return {**cached, '_switchboard_cache_hit': True}
     key = os.getenv('BUILTWITH_API_KEY')
     if not key:
         raise ProviderError('BUILTWITH_API_KEY is missing')
-    return await request('GET', 'https://api.builtwith.com/lists13/api.json', params={'KEY': key, 'TECH': technology, 'META': 'yes'})
+    result = await request('GET', 'https://api.builtwith.com/lists13/api.json', params={'KEY': key, 'TECH': technology, 'META': 'yes'})
+    if result.get('Errors'):
+        raise ProviderError('BuiltWith list lookup returned an error')
+    store.cache_put(cache_key, result, int(os.getenv('BUILTWITH_CACHE_HOURS', '168')))
+    return result
 
 async def creem_checkout(product_id, request_id, metadata):
     key = os.getenv('CREEM_API_KEY')
@@ -50,10 +59,18 @@ async def creem_checkout(product_id, request_id, metadata):
     return result
 
 async def builtwith_changes(domain):
+    cache_key = 'builtwith:changes:' + domain.lower()
+    cached = store.cache_get(cache_key)
+    if cached is not None:
+        return {**cached, '_switchboard_cache_hit': True}
     key = os.getenv('BUILTWITH_API_KEY')
     if not key:
         raise ProviderError('BUILTWITH_API_KEY is missing')
-    return await request('GET', 'https://api.builtwith.com/change1/api.json', params={'KEY': key, 'LOOKUP': domain})
+    result = await request('GET', 'https://api.builtwith.com/change1/api.json', params={'KEY': key, 'LOOKUP': domain})
+    if result.get('Errors'):
+        raise ProviderError('BuiltWith change lookup returned an error')
+    store.cache_put(cache_key, result, int(os.getenv('BUILTWITH_CACHE_HOURS', '168')))
+    return result
 
 async def creem_get_checkout(checkout_id):
     key = os.getenv('CREEM_API_KEY')
