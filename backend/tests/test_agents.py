@@ -15,10 +15,14 @@ from backend.switchboard.config import settings
 from backend.switchboard.pipeline.billing import charge as charge_with
 
 
+# Never touch the database in backend/.env (production Supabase): tests use a temp SQLite
+# file unless SWITCHBOARD_TEST_DATABASE_URL names a disposable PostgreSQL database.
+TEST_DATABASE = {'DATABASE_URL': os.getenv('SWITCHBOARD_TEST_DATABASE_URL', ''), 'POSTGRES_URL': ''}
+
 class AgentApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.env = patch.dict(os.environ, {'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3', 'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'VERDA_API_KEY': 'test'})
+        self.env = patch.dict(os.environ, {**TEST_DATABASE, 'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3', 'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'VERDA_API_KEY': 'test'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()

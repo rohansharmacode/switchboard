@@ -8,7 +8,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn backend.main:app --reload --port 8000
 ```
 
-Run the tests from the repository root with `.venv/bin/python -m unittest discover -s backend/tests -q`. With the server running, the OpenAPI docs are at `http://localhost:8000/api/docs` (`/api/openapi.json` for the schema) and `GET /api/health` reports database reachability.
+Run the tests from the repository root with `.venv/bin/python -m unittest discover -s backend/tests -q`. They always use a temporary SQLite file, never the `DATABASE_URL` in `backend/.env`; set `SWITCHBOARD_TEST_DATABASE_URL` to run them against a disposable PostgreSQL database. With the server running, the OpenAPI docs are at `http://localhost:8000/api/docs` (`/api/openapi.json` for the schema) and `GET /api/health` reports database reachability.
 
 ## Layout
 

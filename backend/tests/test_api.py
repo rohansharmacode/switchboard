@@ -19,6 +19,10 @@ from backend.switchboard.pipeline.parsing import historical_as_of, real_company_
 from backend.switchboard.pipeline.runner import run
 from backend.switchboard.providers import ProviderError, builtwith, creem, http, keenable, llm, verda
 
+# Never touch the database in backend/.env (production Supabase): tests use a temp SQLite
+# file unless SWITCHBOARD_TEST_DATABASE_URL names a disposable PostgreSQL database.
+TEST_DATABASE = {'DATABASE_URL': os.getenv('SWITCHBOARD_TEST_DATABASE_URL', ''), 'POSTGRES_URL': ''}
+
 async def select_all(product_url, candidates):
     return list(range(min(3, len(candidates))))
 
@@ -34,7 +38,7 @@ async def select_all_prospects(product_url, icp, region, competitor, candidates,
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.env = patch.dict(os.environ, {'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3', 'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'VERDA_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
+        self.env = patch.dict(os.environ, {**TEST_DATABASE, 'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3', 'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'VERDA_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
@@ -599,7 +603,7 @@ class ApiTests(unittest.TestCase):
 class LlmEventTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.env = patch.dict(os.environ, {'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3'})
+        self.env = patch.dict(os.environ, {**TEST_DATABASE, 'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3'})
         self.env.start()
         db.init()
         with db.connect() as c:
