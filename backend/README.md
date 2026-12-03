@@ -8,6 +8,21 @@ python3 -m venv .venv
 .venv/bin/uvicorn backend.main:app --reload --port 8000
 ```
 
+Run the tests from the repository root with `.venv/bin/python -m unittest discover -s backend/tests -q`. With the server running, the OpenAPI docs are at `http://localhost:8000/api/docs` (`/api/openapi.json` for the schema) and `GET /api/health` reports database reachability.
+
+## Layout
+
+`main.py` (ASGI app) and `worker.py` (Vercel Queues subscriber) are thin entrypoints; everything else is in the `switchboard` package. Dependencies point downwards only.
+
+| Module | Responsibility |
+|---|---|
+| `api/` | Routers (`campaigns`, `wallet`, `webhooks`, `system`), request and response schemas, error handlers. No business logic. |
+| `campaigns.py`, `payments.py`, `scheduler.py` | Campaign records and start; Creem top-ups, settlement and the webhook; where runs execute (Vercel Queues or local tasks) and run leases. |
+| `pipeline/` | The run: `runner` orchestrates `competitors` (pricing pages, triggers) and `prospects` (BuiltWith leads, evidence, qualification); `billing` charges credits and pauses for top-ups; `parsing` holds pure payload helpers. |
+| `providers/` | Keenable, BuiltWith, Creem and Claude clients over a shared `http` transport. All Claude calls go through `claude.structured()`. |
+| `events.py`, `ledger.py`, `cache.py` | Run events and the SSE stream; the append-only credit ledger; the provider response cache. |
+| `db.py`, `config.py`, `errors.py` | SQLite/PostgreSQL connections and schema; settings from the environment; errors that map to the API error body. |
+
 Set the variables in `backend/.env.example` in the process environment. `FRONTEND_ORIGINS` includes the current Vercel production origin; add each preview origin as needed. Local development uses SQLite. Set `DATABASE_URL` to a hosted PostgreSQL connection string for serverless deployments; schema and append-only ledger triggers initialize at startup. The API uses a single demo account with no authentication, so protect any public demo deployment. Set `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` in the frontend.
 
 Create one Creem test product for credit top-ups. In test mode, `GET /api/wallet` checks pending checkout IDs with Creem's authenticated API and grants credits only after Creem reports `completed`. The frontend already polls this route after checkout, so no webhook secret or public backend URL is needed for the test demo. `POST /api/webhooks/creem` remains available for a later hosted deployment; configure `CREEM_WEBHOOK_SECRET` before enabling that route. Start with zero credits, create a top-up checkout, and pay it to fund a campaign.
