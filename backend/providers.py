@@ -160,7 +160,7 @@ async def assess_prospect(product_url, icp, region, competitor, candidate, evide
         'type': 'object',
         'properties': {
             'qualified': {'type': 'boolean'},
-            'intent_score': {'type': 'integer', 'minimum': 0, 'maximum': 100},
+            'intent_score': {'type': 'integer'},
             'reason': {'type': 'string'},
         },
         'required': ['qualified', 'intent_score', 'reason'],
@@ -189,6 +189,44 @@ async def assess_prospect(product_url, icp, region, competitor, candidate, evide
     assessment['reason'] = assessment['reason'].strip()[:240]
     store.cache_put(cache_key, assessment, int(os.getenv('PROSPECT_ASSESSMENT_CACHE_HOURS', '168')))
     return assessment
+
+async def select_prospects(product_url, icp, region, competitor, candidates, limit):
+    """Use source-backed BuiltWith metadata to choose accounts worth researching."""
+    key = os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')
+    if not key:
+        raise ProviderError('ANTHROPIC_API_KEY is missing')
+    facts = {'product_url': product_url, 'icp': icp or '', 'region': region or '', 'competitor': competitor, 'limit': limit, 'candidates': candidates}
+    cache_key = 'anthropic:prospect-shortlist:' + hashlib.sha256(json.dumps(facts, sort_keys=True).encode()).hexdigest()
+    cached = store.cache_get(cache_key)
+    if isinstance(cached, dict) and isinstance(cached.get('indices'), list):
+        return cached['indices']
+    schema = {'type': 'object', 'properties': {'indices': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['indices'], 'additionalProperties': False}
+    result = await request(
+        'POST', 'https://api.anthropic.com/v1/messages',
+        headers={'Authorization': 'Bearer ' + key, 'anthropic-version': '2026-10-21'},
+        payload={
+            'model': os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+            'max_tokens': 300,
+            'system': 'Choose up to the requested limit of real company accounts for GTM research. The candidate list is from BuiltWith technology detections. Use only its domains, dates, and metadata. Prefer recently detected technology users that fit the product, ICP, and region. Unknown metadata is not evidence of a match. Do not invent companies or contacts. Return indices in priority order, or an empty array if none have enough fit evidence.',
+            'messages': [{'role': 'user', 'content': json.dumps(facts)}],
+            'output_config': {'format': {'type': 'json_schema', 'schema': schema}},
+        },
+    )
+    try:
+        text = next(block['text'] for block in result['content'] if block['type'] == 'text')
+        indices = json.loads(text)['indices']
+    except (KeyError, StopIteration, ValueError, TypeError) as exc:
+        raise ProviderError('Anthropic returned an invalid prospect shortlist') from exc
+    if not isinstance(indices, list):
+        raise ProviderError('Anthropic prospect shortlist failed validation')
+    selected = []
+    for index in indices:
+        if type(index) is int and 0 <= index < len(candidates) and index not in selected:
+            selected.append(index)
+        if len(selected) == limit:
+            break
+    store.cache_put(cache_key, {'indices': selected}, int(os.getenv('PROSPECT_ASSESSMENT_CACHE_HOURS', '168')))
+    return selected
 
 async def select_competitors(product_url, candidates):
     """Choose source-backed pricing pages before spending BuiltWith credits."""

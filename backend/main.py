@@ -365,13 +365,30 @@ async def run(campaign_id):
                 if first_epoch <= 0 or last_epoch < first_epoch or last_epoch > now_epoch + 86400:
                     continue
                 valid_records.append((last_epoch, first_epoch, item))
+            with store.db() as c:
+                remaining = max_leads() - c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0]
+                existing_domains = {json.loads(row['data']).get('domain') for row in c.execute('SELECT data FROM prospects WHERE campaign_id=?', (campaign_id,))}
+            shortlist_rows = []
+            seen_domains = set()
             for last_epoch, first_epoch, item in sorted(valid_records, reverse=True, key=lambda row: row[0]):
+                domain = real_company_domain(item.get('D'))
+                if not domain or domain in seen_domains or domain in existing_domains or domain in (urlparse(product_url).hostname, competitor_domain):
+                    continue
+                seen_domains.add(domain)
+                metadata = item.get('META') if isinstance(item.get('META'), dict) else {}
+                shortlist_rows.append((last_epoch, first_epoch, item, domain, metadata))
+                if len(shortlist_rows) >= 25:
+                    break
+            selected_rows = []
+            if remaining > 0 and shortlist_rows:
+                summaries = [{'domain': domain, 'company_name': metadata.get('CompanyName'), 'country': metadata.get('Country'), 'industry': metadata.get('Vertical'), 'employees': item.get('E'), 'first_seen': datetime.fromtimestamp(first_epoch, timezone.utc).date().isoformat(), 'last_seen': datetime.fromtimestamp(last_epoch, timezone.utc).date().isoformat()} for last_epoch, first_epoch, item, domain, metadata in shortlist_rows]
+                selected = await providers.select_prospects(product_url, campaign['icp'], campaign['region'], name, summaries, remaining)
+                selected_rows = [shortlist_rows[index] for index in selected]
+                emit(campaign_id, 'prospects', 'llm_step', f'Selected {len(selected_rows)} accounts from {len(shortlist_rows)} BuiltWith detections', 'llm', event_type='step')
+            for last_epoch, first_epoch, item, domain, metadata in selected_rows:
                 with store.db() as c:
                     if c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0] >= max_leads():
                         break
-                domain = real_company_domain(item.get('D'))
-                if not domain or domain in (urlparse(product_url).hostname, competitor_domain):
-                    continue
                 prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
                 with store.db() as c:
                     if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
@@ -382,7 +399,6 @@ async def run(campaign_id):
                 age_days = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days
                 recent = 0 <= age_days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
                 evidence_items = [evidence]
-                metadata = item.get('META') if isinstance(item.get('META'), dict) else {}
                 company = metadata.get('CompanyName') if isinstance(metadata.get('CompanyName'), str) and metadata['CompanyName'].strip() else domain.split('.')[0].replace('-', ' ').title()
                 if recent:
                     evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
