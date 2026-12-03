@@ -70,7 +70,7 @@ function SortHead({
         onClick={() => onSort(k)}
         aria-label={c.table.sortBy(label)}
         className={cn(
-          "inline-flex h-9 items-center gap-1.5 text-label font-medium whitespace-nowrap",
+          "inline-flex h-8 items-center gap-1.5 font-mono text-micro font-medium tracking-wide uppercase whitespace-nowrap",
           on ? "text-ink" : "text-ink-2 hover:text-ink",
         )}
       >
@@ -209,8 +209,8 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
         />
       ) : (
         <div className="overflow-hidden rounded-card border border-rule-soft bg-paper">
-          <div className="max-h-[calc(100vh-260px)] min-h-[360px] overflow-auto">
-            <table className="w-full border-separate border-spacing-0 text-body">
+          <div className="max-h-[calc(100vh-200px)] min-h-[360px] overflow-auto">
+            <table className="w-full border-separate border-spacing-0 text-small">
               <thead>
                 <tr>
                   <SortHead label={c.columns.company} k="company" sort={sort} onSort={onSort} className="pl-5" />
@@ -226,7 +226,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                   const top = p.evidence[0];
                   const dim = p.status === "unqualified";
                   const active = p.id === activeId;
-                  const cell = "border-b border-rule-soft px-4 py-2 align-middle";
+                  const cell = "border-b border-rule-soft px-3 py-1.5 align-middle";
                   return (
                     <tr
                       key={p.id}
@@ -259,7 +259,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                         <div className={cn("flex max-w-[240px] items-center gap-3", dim && "opacity-55")}>
                           <Initials name={p.company} size="sm" />
                           <div className="min-w-0">
-                            <div className="truncate text-body font-semibold">{p.company}</div>
+                            <div className="truncate text-small font-semibold">{p.company}</div>
                             <div className="truncate font-mono text-label text-ink-3">{p.domain}</div>
                           </div>
                         </div>

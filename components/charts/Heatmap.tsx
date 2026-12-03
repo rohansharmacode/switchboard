@@ -18,7 +18,8 @@ export function Heatmap({
 }: {
   title: string;
   rows: { key: string; label: string }[];
-  cols: { key: string; label: string }[];
+  /** title is the full name for tooltips and screen readers; label is the short axis text. */
+  cols: { key: string; label: string; title?: string }[];
   /** values[row][col] */
   values: number[][];
   color?: string;
@@ -36,7 +37,7 @@ export function Heatmap({
       >
         <span />
         {cols.map((c) => (
-          <span key={c.key} className="num truncate px-0.5 text-center font-mono text-micro text-ink-3">
+          <span key={c.key} title={c.title} className="num truncate px-0.5 text-center font-mono text-micro text-ink-3">
             {c.label}
           </span>
         ))}
@@ -50,7 +51,7 @@ export function Heatmap({
                 <span
                   key={c.key}
                   tabIndex={0}
-                  aria-label={`${r.label}, ${c.label}: ${format(v)}`}
+                  aria-label={`${r.label}, ${c.title ?? c.label}: ${format(v)}`}
                   onPointerEnter={(e) => {
                     const el = e.currentTarget;
                     setHover({ r: ri, c: ci, x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop });
@@ -73,13 +74,13 @@ export function Heatmap({
         <ChartTooltip
           x={hover.x}
           y={hover.y}
-          title={cols[hover.c].label}
+          title={cols[hover.c].title ?? cols[hover.c].label}
           rows={[{ label: rows[hover.r].label, value: format(values[hover.r]?.[hover.c] ?? 0), color }]}
         />
       )}
       <ChartTable
         title={title}
-        rows={rows.flatMap((r, ri) => cols.map((c, ci) => ({ label: `${r.label}, ${c.label}`, value: format(values[ri]?.[ci] ?? 0) })))}
+        rows={rows.flatMap((r, ri) => cols.map((c, ci) => ({ label: `${r.label}, ${c.title ?? c.label}`, value: format(values[ri]?.[ci] ?? 0) })))}
       />
     </div>
   );
