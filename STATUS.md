@@ -1,29 +1,24 @@
 # STATUS (Switchboard frontend)
 
-Updated: 3 Dec, 13:30 Helsinki.
+Updated: 3 Dec, about 14:25 Helsinki.
 
 ## Scope
 - CREEM is only credits and payments for now (Rohan 12:52): wallet, price list, debits, refunds, top-up, 402 resume.
-- Deferred: Offer studio, discount codes, per-prospect checkout links, QR code, Pipeline funnel from webhooks.
+- Deferred: Offer studio, discount codes, per-prospect checkout links, QR code, Pipeline funnel.
+- Look: Vision UI Dashboard dark glass style (Rohan 13:06).
 
 ## Done
-- Phase 0: docs/FRONTEND_PLAN.md, docs/API_CONTRACT.md (v0.1 proposal), lib/api/types.ts, .claude/agents (10 files).
-- Rohan said "go" at 12:51.
-
-## In progress
-- Wave 3 (parallel): start, run plus ROI, competitors, prospects, outreach, wallet plus 402 host.
-- Review fixes: api-engineer (fix/api-review), mock-builder (fix/mock-review).
-
-## Done (build)
-- Wave 1 scaffold (Next.js 16, Tailwind 4, Zod 3, TanStack Query). shadcn CLI blocked by network: primitives hand-written.
-- Wave 2 merged: design system and hero components, API layer (core-reviewed), mock mode (core-reviewed), copy.
-
-## Queue
-0. After restyle merges: fix wave 3 review items: prospects empty link to /c/[id]; PaymentHost show checkout failure; dev route gate on NODE_ENV only (drop NEXT_PUBLIC_SHOW_DEV); RunView dashes before first counters; outreach nested main; move hardcoded strings to copy.ts.
-1. demo-tester. 4. Live wiring by 16:30. 5. Audit 17:00. 6. Freeze 17:30.
+- Phase 0 docs, contract v0.1, Zod types, agents.
+- All P0 screens in mock mode: start, run plus ROI, competitors, prospects plus drawer, outreach, wallet, global 402 dialog, mock checkout.
+- Core reviews of lib/api and mock, reviews of screens; fixes merged.
+- pnpm e2e passes the full demo path in mock mode (about 44 s).
 
 ## Blocked
-- Contract questions Q1, Q2, Q4 to Q8 need backend answers.
+- Vercel: Rohan imports the repo (Vercel GitHub connection does not cover it). Env NEXT_PUBLIC_API_MODE=mock.
+- Live mode: backend URL and answers to contract Q1 to Q8.
+
+## Queue
+1. Deploy check on Vercel. 2. Live wiring via lib/api/adapter.ts only. 3. Audit 17:00. 4. Freeze 17:30.
 
 ## Cuts
 - Order if late: Developers page, CSV, presets except CREEM.
