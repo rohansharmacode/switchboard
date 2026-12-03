@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 
 type SectionHeaderProps = {
-  /** Short mono label, rendered uppercase. */
+  /** Short label in sentence case. */
   label: string;
   /** Optional count shown in a hairline chip next to the label. */
   count?: number;

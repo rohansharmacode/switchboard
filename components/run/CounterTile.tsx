@@ -35,7 +35,7 @@ export function CounterTile({ label, value, source, tooltip, from, className }: 
             {label}
           </span>
         </Tip>
-        <span className={cn("font-mono text-micro tracking-[0.06em] uppercase", SOURCE_TEXT[source])}>
+        <span className={cn("text-label", SOURCE_TEXT[source])}>
           {SOURCE_LABEL[source]}
         </span>
       </div>

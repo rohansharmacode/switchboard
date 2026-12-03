@@ -34,7 +34,7 @@ function Sub({ text, tooltip, estimate = false }: { text: string; tooltip: strin
         <span className="truncate underline decoration-rule decoration-dotted underline-offset-4">{text}</span>
       </Tip>
       {estimate && (
-        <Badge variant="warn" className="px-1.5 py-0.5 font-mono text-micro tracking-[0.06em] uppercase">
+        <Badge variant="warn" className="px-1.5 py-0.5 font-mono text-micro">
           {copy.roi.estimate}
         </Badge>
       )}

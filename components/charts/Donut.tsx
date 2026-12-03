@@ -75,7 +75,7 @@ export function Donut({
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="num font-mono text-title leading-none font-semibold text-ink">{centerValue ?? format(total)}</span>
-          {centerLabel && <span className="mt-1 max-w-[90px] font-mono text-micro tracking-wide text-ink-3 uppercase">{centerLabel}</span>}
+          {centerLabel && <span className="mt-1 max-w-[90px] text-label text-ink-3">{centerLabel}</span>}
         </div>
         {active && (
           <ChartTooltip
