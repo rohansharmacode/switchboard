@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { PaymentHost } from "@/components/wallet/PaymentHost";
 import { ApiResponseError, PaymentRequiredError, SchemaMismatchError } from "@/lib/api/errors";
 
 // Retry only transient failures. 402 goes to the payment dialog, schema and 4xx errors are final.
@@ -22,5 +23,10 @@ export function makeQueryClient(): QueryClient {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(makeQueryClient);
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      {children}
+      <PaymentHost />
+    </QueryClientProvider>
+  );
 }
