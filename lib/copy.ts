@@ -21,6 +21,13 @@ export const copy = {
     idealCustomerLabel: "Ideal customer",
     idealCustomerPlaceholder: "For example: SaaS team of 10 to 50 people",
     startButton: "Start run",
+    starting: "Starting",
+    replayLink: "Open finished demo (REPLAY)",
+    estimateEmptyTitle: "No estimate yet",
+    estimateEmptyBody: "Enter a competitor website or pick a preset to see the credit estimate.",
+    estimateError: "The estimate did not load.",
+    invalidUrl: "Enter a full address that starts with https://",
+    startError: "The run did not start. Try again.",
     estimate: (min: number, max: number): string =>
       `Estimate: ${min} to ${max} credits`,
   },
