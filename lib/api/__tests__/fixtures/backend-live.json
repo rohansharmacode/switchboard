@@ -1,5 +1,5 @@
 {
-  "_note": "Captured from backend/main.py (FastAPI TestClient, providers patched, no keys). Regenerate, do not hand edit.",
+  "_note": "Captured from the backend by scripts/capture-backend-fixture.py (FastAPI TestClient, providers patched, no keys). Regenerate, do not hand edit.",
   "estimate": {
     "credits_min": 20,
     "credits_max": 420,
@@ -21,7 +21,7 @@
     "error": "payment_required",
     "balance": 0,
     "required": 20,
-    "checkout_url": "https://checkout.creem.io/ch_5840873f74994748",
+    "checkout_url": "https://checkout.creem.io/ch_capture_1",
     "packs": [
       {
         "id": "pack_500",
@@ -34,7 +34,7 @@
     ]
   },
   "topup": {
-    "checkout_url": "https://checkout.creem.io/ch_4720f7101e8f4022"
+    "checkout_url": "https://checkout.creem.io/ch_capture_2"
   },
   "error_404": {
     "error": "not_found",
@@ -49,16 +49,37 @@
     "product_name": "Demo",
     "product_url": "https://demo.com/",
     "status": "done",
-    "created_at": "2026-12-03T13:17:50.507625Z",
+    "created_at": "2026-12-03T15:01:37.519425Z",
     "roi": {
-      "credits_spent": 100,
+      "credits_spent": 60,
       "qualified_leads": 1,
       "cost_per_qualified_lead": 60.0,
       "offers_sent": 0,
       "pipeline_value": null,
-      "pipeline_value_is_estimate": true
+      "pipeline_value_is_estimate": true,
+      "llm_calls": 4,
+      "llm_cost_usd": 0.000468
     }
   },
+  "campaigns": [
+    {
+      "id": "cmp_run",
+      "product_name": "Demo",
+      "product_url": "https://demo.com/",
+      "status": "done",
+      "created_at": "2026-12-03T15:01:37.519425Z",
+      "roi": {
+        "credits_spent": 60,
+        "qualified_leads": 1,
+        "cost_per_qualified_lead": 60.0,
+        "offers_sent": 0,
+        "pipeline_value": null,
+        "pipeline_value_is_estimate": true,
+        "llm_calls": 4,
+        "llm_cost_usd": 0.000468
+      }
+    }
+  ],
   "competitors": [
     {
       "name": "Rival",
@@ -66,20 +87,20 @@
       "pricing_summary": "Plan $20",
       "triggers": [
         {
-          "id": "trg_a79f17582e7e4116",
+          "id": "trg_0ce58d4571854038",
           "type": "price_change",
           "magnitude_text": "$10 to $20",
           "effective_date": null,
           "before_quote": "$10",
           "after_quote": "$20",
           "before_acquired_at": "2026-01-01T00:00:00Z",
-          "after_acquired_at": "2026-12-03T13:17:50.522416Z",
+          "after_acquired_at": "2026-12-03T15:01:37.536406Z",
           "source_url": "https://rival.com/pricing",
           "before_snapshot_url": null,
           "after_snapshot_url": null
         },
         {
-          "id": "trg_3332c59170774abd",
+          "id": "trg_dc43c4e9b9b24c05",
           "type": "tech_removed",
           "magnitude_text": "Legacy CRM removed",
           "effective_date": "2026-11-01",
@@ -101,7 +122,7 @@
       "company": "Recent",
       "domain": "recent.com",
       "competitor_used": "rival.com",
-      "trigger_id": "trg_a79f17582e7e4116",
+      "trigger_id": "trg_0ce58d4571854038",
       "tech": [
         {
           "name": "Rival",
@@ -109,36 +130,37 @@
           "last_seen": "2026-12-03"
         }
       ],
-      "intent_score": 60,
+      "intent_score": 72,
       "evidence": [
         {
-          "id": "evd_527e6b41d88649ed",
+          "id": "evd_dce7ad6d9f7e46b3",
           "kind": "other",
-          "source": "builtwith",
           "quote": null,
+          "source": "builtwith",
           "url": "https://builtwith.com/recent.com",
-          "acquired_at": "2026-12-03T13:17:50Z"
+          "acquired_at": "2026-12-03T15:01:37Z"
         },
         {
-          "id": "evd_d9b4aaaf03e14f13",
+          "id": "evd_77fab9a8b9ff4095",
           "kind": "other",
+          "quote": "recent.com says Rival is expensive",
           "source": "keenable",
-          "quote": "Rival is expensive",
           "url": "https://news.example/review",
           "acquired_at": "2026-12-01T00:00:00Z"
         }
       ],
       "status": "qualified",
-      "qualified": true,
+      "credits_refunded": 0,
+      "qualification_reason": "Cited Keenable evidence names the account and a pricing complaint.",
       "disqualify_reason": null,
-      "credits_refunded": 0
+      "qualified": true
     },
     {
       "id": "pro_f2ac92fc7612518b",
       "company": "Stale",
       "domain": "stale.com",
       "competitor_used": "rival.com",
-      "trigger_id": "trg_a79f17582e7e4116",
+      "trigger_id": "trg_0ce58d4571854038",
       "tech": [
         {
           "name": "Rival",
@@ -146,21 +168,22 @@
           "last_seen": "1970-01-01"
         }
       ],
-      "intent_score": 20,
+      "intent_score": 0,
       "evidence": [
         {
-          "id": "evd_134768952b574bb4",
+          "id": "evd_7695fb28a2c242bf",
           "kind": "other",
-          "source": "builtwith",
           "quote": null,
+          "source": "builtwith",
           "url": "https://builtwith.com/stale.com",
           "acquired_at": "1970-01-01T00:00:01Z"
         }
       ],
       "status": "unqualified",
-      "qualified": false,
-      "disqualify_reason": "Technology detection is stale",
-      "credits_refunded": 40
+      "credits_refunded": 40,
+      "qualification_reason": "Competitor technology was last detected outside the recency window.",
+      "disqualify_reason": "Competitor technology was last detected outside the recency window.",
+      "qualified": false
     }
   ],
   "outreach": [],
@@ -178,8 +201,8 @@
     ],
     "ledger": [
       {
-        "id": "led_c17621457b8a488b",
-        "ts": "2026-12-03T13:17:52.557084Z",
+        "id": "led_c674b6df8f6f473a",
+        "ts": "2026-12-03T15:01:39.561546Z",
         "action": "lead_refund",
         "credits": 40,
         "kind": "refund",
@@ -187,8 +210,8 @@
         "prospect_id": "pro_f2ac92fc7612518b"
       },
       {
-        "id": "led_54619f4d3c9f4252",
-        "ts": "2026-12-03T13:17:52.557026Z",
+        "id": "led_2f0cc16cb52f48a0",
+        "ts": "2026-12-03T15:01:39.561486Z",
         "action": "lead",
         "credits": -40,
         "kind": "debit",
@@ -196,17 +219,17 @@
         "prospect_id": "pro_f2ac92fc7612518b"
       },
       {
-        "id": "led_e555da8efbd44390",
-        "ts": "2026-12-03T13:17:50.762040Z",
+        "id": "led_2e6c1cff9e53443c",
+        "ts": "2026-12-03T15:01:37.577030Z",
         "action": "topup",
         "credits": 500,
         "kind": "topup",
-        "campaign_id": null,
+        "campaign_id": "cmp_run",
         "prospect_id": null
       },
       {
-        "id": "led_96bde950b81e43bc",
-        "ts": "2026-12-03T13:17:50.538929Z",
+        "id": "led_db6774d056e8460b",
+        "ts": "2026-12-03T15:01:37.549596Z",
         "action": "lead",
         "credits": -40,
         "kind": "debit",
@@ -214,8 +237,8 @@
         "prospect_id": "pro_91b7a3e1556c546c"
       },
       {
-        "id": "led_fa107bccff7c4b08",
-        "ts": "2026-12-03T13:17:50.510469Z",
+        "id": "led_6721de31ee9e470f",
+        "ts": "2026-12-03T15:01:37.523750Z",
         "action": "run",
         "credits": -20,
         "kind": "debit",
@@ -223,8 +246,8 @@
         "prospect_id": null
       },
       {
-        "id": "led_e5e83f79716b4405",
-        "ts": "2026-12-03T13:17:50.507678Z",
+        "id": "led_5544c8c9a9ac4a97",
+        "ts": "2026-12-03T15:01:37.519473Z",
         "action": "topup",
         "credits": 60,
         "kind": "topup",
@@ -239,7 +262,7 @@
       "event": "counters",
       "data": {
         "id": "1",
-        "ts": "2026-12-03T13:17:50.512052Z",
+        "ts": "2026-12-03T15:01:37.524992Z",
         "stage": "competitors",
         "step": "counters",
         "message": "Run credits charged",
@@ -248,6 +271,8 @@
         "counters": {
           "keenable_calls": 0,
           "builtwith_lookups": 0,
+          "llm_calls": 0,
+          "llm_cost_usd": 0,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -255,10 +280,10 @@
     },
     {
       "sse_id": "2",
-      "event": "search",
+      "event": "step",
       "data": {
         "id": "2",
-        "ts": "2026-12-03T13:17:50.513526Z",
+        "ts": "2026-12-03T15:01:37.526437Z",
         "stage": "competitors",
         "step": "search",
         "message": "Searched competitor pricing pages",
@@ -267,6 +292,8 @@
         "counters": {
           "keenable_calls": 1,
           "builtwith_lookups": 0,
+          "llm_calls": 0,
+          "llm_cost_usd": 0,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -277,7 +304,7 @@
       "event": "counters",
       "data": {
         "id": "3",
-        "ts": "2026-12-03T13:17:50.514734Z",
+        "ts": "2026-12-03T15:01:37.527800Z",
         "stage": "competitors",
         "step": "counters",
         "message": "Integration counters updated",
@@ -286,6 +313,8 @@
         "counters": {
           "keenable_calls": 1,
           "builtwith_lookups": 0,
+          "llm_calls": 0,
+          "llm_cost_usd": 0,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -293,10 +322,10 @@
     },
     {
       "sse_id": "4",
-      "event": "llm_step",
+      "event": "step",
       "data": {
         "id": "4",
-        "ts": "2026-12-03T13:17:50.515994Z",
+        "ts": "2026-12-03T15:01:37.528945Z",
         "stage": "competitors",
         "step": "llm_step",
         "message": "Selected direct competitors from pricing results",
@@ -305,17 +334,31 @@
         "counters": {
           "keenable_calls": 1,
           "builtwith_lookups": 0,
+          "llm_calls": 1,
+          "llm_cost_usd": 0.000117,
           "credits_spent": 20,
           "credits_refunded": 0
+        },
+        "llm": {
+          "provider": "verda",
+          "region": "DE",
+          "model": "deepseek-4-1-flash-1017",
+          "fallback": false,
+          "latency_ms": 850,
+          "input_tokens": 1200,
+          "output_tokens": 90,
+          "cache_read_tokens": 0,
+          "tokens": 1290,
+          "cost_usd": 0.000117
         }
       }
     },
     {
       "sse_id": "5",
-      "event": "fetch",
+      "event": "step",
       "data": {
         "id": "5",
-        "ts": "2026-12-03T13:17:50.517252Z",
+        "ts": "2026-12-03T15:01:37.532169Z",
         "stage": "triggers",
         "step": "fetch",
         "message": "Fetched https://rival.com/pricing",
@@ -324,6 +367,8 @@
         "counters": {
           "keenable_calls": 2,
           "builtwith_lookups": 0,
+          "llm_calls": 1,
+          "llm_cost_usd": 0.000117,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -334,7 +379,7 @@
       "event": "counters",
       "data": {
         "id": "6",
-        "ts": "2026-12-03T13:17:50.518591Z",
+        "ts": "2026-12-03T15:01:37.533146Z",
         "stage": "triggers",
         "step": "counters",
         "message": "Integration counters updated",
@@ -343,6 +388,8 @@
         "counters": {
           "keenable_calls": 2,
           "builtwith_lookups": 0,
+          "llm_calls": 1,
+          "llm_cost_usd": 0.000117,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -350,18 +397,20 @@
     },
     {
       "sse_id": "7",
-      "event": "timemachine_snapshot",
+      "event": "step",
       "data": {
         "id": "7",
-        "ts": "2026-12-03T13:17:50.519943Z",
+        "ts": "2026-12-03T15:01:37.534978Z",
         "stage": "triggers",
         "step": "timemachine_snapshot",
-        "message": "Searched historical snapshot of https://rival.com/pricing",
+        "message": "Time Machine: https://rival.com/pricing as of 2026-01-01",
         "source": "keenable",
         "credits_delta": 0,
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 0,
+          "llm_calls": 1,
+          "llm_cost_usd": 0.000117,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -372,7 +421,7 @@
       "event": "counters",
       "data": {
         "id": "8",
-        "ts": "2026-12-03T13:17:50.521332Z",
+        "ts": "2026-12-03T15:01:37.536028Z",
         "stage": "triggers",
         "step": "counters",
         "message": "Integration counters updated",
@@ -381,6 +430,8 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 0,
+          "llm_calls": 1,
+          "llm_cost_usd": 0.000117,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -388,10 +439,10 @@
     },
     {
       "sse_id": "9",
-      "event": "llm_step",
+      "event": "step",
       "data": {
         "id": "9",
-        "ts": "2026-12-03T13:17:50.522713Z",
+        "ts": "2026-12-03T15:01:37.536763Z",
         "stage": "triggers",
         "step": "llm_step",
         "message": "Compared historical and current prices",
@@ -400,8 +451,22 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 0,
+          "llm_calls": 2,
+          "llm_cost_usd": 0.000234,
           "credits_spent": 20,
           "credits_refunded": 0
+        },
+        "llm": {
+          "provider": "verda",
+          "region": "DE",
+          "model": "deepseek-4-1-flash-1017",
+          "fallback": false,
+          "latency_ms": 850,
+          "input_tokens": 1200,
+          "output_tokens": 90,
+          "cache_read_tokens": 0,
+          "tokens": 1290,
+          "cost_usd": 0.000117
         }
       }
     },
@@ -410,7 +475,7 @@
       "event": "trigger",
       "data": {
         "id": "10",
-        "ts": "2026-12-03T13:17:50.524361Z",
+        "ts": "2026-12-03T15:01:37.537771Z",
         "stage": "triggers",
         "step": "trigger",
         "message": "$10 to $20",
@@ -419,6 +484,8 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 0,
+          "llm_calls": 2,
+          "llm_cost_usd": 0.000234,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -426,10 +493,10 @@
     },
     {
       "sse_id": "11",
-      "event": "builtwith_change_lookup",
+      "event": "step",
       "data": {
         "id": "11",
-        "ts": "2026-12-03T13:17:50.525894Z",
+        "ts": "2026-12-03T15:01:37.538584Z",
         "stage": "triggers",
         "step": "builtwith_change_lookup",
         "message": "Checked technology changes for rival.com",
@@ -438,6 +505,8 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 1,
+          "llm_calls": 2,
+          "llm_cost_usd": 0.000234,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -448,7 +517,7 @@
       "event": "counters",
       "data": {
         "id": "12",
-        "ts": "2026-12-03T13:17:50.527439Z",
+        "ts": "2026-12-03T15:01:37.539455Z",
         "stage": "triggers",
         "step": "counters",
         "message": "Integration counters updated",
@@ -457,6 +526,8 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 1,
+          "llm_calls": 2,
+          "llm_cost_usd": 0.000234,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -467,7 +538,7 @@
       "event": "trigger",
       "data": {
         "id": "13",
-        "ts": "2026-12-03T13:17:50.529085Z",
+        "ts": "2026-12-03T15:01:37.540243Z",
         "stage": "triggers",
         "step": "trigger",
         "message": "Legacy CRM removed",
@@ -476,6 +547,8 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 1,
+          "llm_calls": 2,
+          "llm_cost_usd": 0.000234,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -483,10 +556,10 @@
     },
     {
       "sse_id": "14",
-      "event": "builtwith_lookup",
+      "event": "step",
       "data": {
         "id": "14",
-        "ts": "2026-12-03T13:17:50.532537Z",
+        "ts": "2026-12-03T15:01:37.541932Z",
         "stage": "prospects",
         "step": "builtwith_lookup",
         "message": "Looked up Rival installations",
@@ -495,6 +568,8 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 2,
+          "llm_calls": 2,
+          "llm_cost_usd": 0.000234,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -505,7 +580,7 @@
       "event": "counters",
       "data": {
         "id": "15",
-        "ts": "2026-12-03T13:17:50.533954Z",
+        "ts": "2026-12-03T15:01:37.543001Z",
         "stage": "prospects",
         "step": "counters",
         "message": "Integration counters updated",
@@ -514,6 +589,8 @@
         "counters": {
           "keenable_calls": 3,
           "builtwith_lookups": 2,
+          "llm_calls": 2,
+          "llm_cost_usd": 0.000234,
           "credits_spent": 20,
           "credits_refunded": 0
         }
@@ -521,10 +598,43 @@
     },
     {
       "sse_id": "16",
-      "event": "evidence_search",
+      "event": "step",
       "data": {
         "id": "16",
-        "ts": "2026-12-03T13:17:50.535911Z",
+        "ts": "2026-12-03T15:01:37.545375Z",
+        "stage": "prospects",
+        "step": "llm_step",
+        "message": "Selected 2 accounts from 2 BuiltWith detections",
+        "source": "llm",
+        "credits_delta": 0,
+        "counters": {
+          "keenable_calls": 3,
+          "builtwith_lookups": 2,
+          "llm_calls": 3,
+          "llm_cost_usd": 0.000351,
+          "credits_spent": 20,
+          "credits_refunded": 0
+        },
+        "llm": {
+          "provider": "verda",
+          "region": "DE",
+          "model": "deepseek-4-1-flash-1017",
+          "fallback": false,
+          "latency_ms": 850,
+          "input_tokens": 1200,
+          "output_tokens": 90,
+          "cache_read_tokens": 0,
+          "tokens": 1290,
+          "cost_usd": 0.000117
+        }
+      }
+    },
+    {
+      "sse_id": "17",
+      "event": "step",
+      "data": {
+        "id": "17",
+        "ts": "2026-12-03T15:01:37.546775Z",
         "stage": "evidence",
         "step": "evidence_search",
         "message": "Searched evidence for recent.com",
@@ -533,17 +643,19 @@
         "counters": {
           "keenable_calls": 4,
           "builtwith_lookups": 2,
+          "llm_calls": 3,
+          "llm_cost_usd": 0.000351,
           "credits_spent": 20,
           "credits_refunded": 0
         }
       }
     },
     {
-      "sse_id": "17",
+      "sse_id": "18",
       "event": "counters",
       "data": {
-        "id": "17",
-        "ts": "2026-12-03T13:17:50.537527Z",
+        "id": "18",
+        "ts": "2026-12-03T15:01:37.547525Z",
         "stage": "evidence",
         "step": "counters",
         "message": "Integration counters updated",
@@ -552,17 +664,52 @@
         "counters": {
           "keenable_calls": 4,
           "builtwith_lookups": 2,
+          "llm_calls": 3,
+          "llm_cost_usd": 0.000351,
           "credits_spent": 20,
           "credits_refunded": 0
         }
       }
     },
     {
-      "sse_id": "18",
+      "sse_id": "19",
+      "event": "step",
+      "data": {
+        "id": "19",
+        "ts": "2026-12-03T15:01:37.548254Z",
+        "stage": "prospects",
+        "step": "llm_step",
+        "message": "Assessed fit for recent.com",
+        "source": "llm",
+        "credits_delta": 0,
+        "counters": {
+          "keenable_calls": 4,
+          "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
+          "credits_spent": 20,
+          "credits_refunded": 0
+        },
+        "llm": {
+          "provider": "verda",
+          "region": "DE",
+          "model": "deepseek-4-1-flash-1017",
+          "fallback": false,
+          "latency_ms": 850,
+          "input_tokens": 1200,
+          "output_tokens": 90,
+          "cache_read_tokens": 0,
+          "tokens": 1290,
+          "cost_usd": 0.000117
+        }
+      }
+    },
+    {
+      "sse_id": "20",
       "event": "prospect",
       "data": {
-        "id": "18",
-        "ts": "2026-12-03T13:17:50.540597Z",
+        "id": "20",
+        "ts": "2026-12-03T15:01:37.550590Z",
         "stage": "prospects",
         "step": "prospect",
         "message": "Qualified recent.com",
@@ -571,44 +718,8 @@
         "counters": {
           "keenable_calls": 4,
           "builtwith_lookups": 2,
-          "credits_spent": 60,
-          "credits_refunded": 0
-        }
-      }
-    },
-    {
-      "sse_id": "19",
-      "event": "counters",
-      "data": {
-        "id": "19",
-        "ts": "2026-12-03T13:17:50.542214Z",
-        "stage": "prospects",
-        "step": "counters",
-        "message": "Credit ledger updated",
-        "source": "system",
-        "credits_delta": 0,
-        "counters": {
-          "keenable_calls": 4,
-          "builtwith_lookups": 2,
-          "credits_spent": 60,
-          "credits_refunded": 0
-        }
-      }
-    },
-    {
-      "sse_id": "20",
-      "event": "evidence_search",
-      "data": {
-        "id": "20",
-        "ts": "2026-12-03T13:17:50.544310Z",
-        "stage": "evidence",
-        "step": "evidence_search",
-        "message": "Searched evidence for stale.com",
-        "source": "keenable",
-        "credits_delta": 0,
-        "counters": {
-          "keenable_calls": 5,
-          "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
           "credits_spent": 60,
           "credits_refunded": 0
         }
@@ -619,15 +730,17 @@
       "event": "counters",
       "data": {
         "id": "21",
-        "ts": "2026-12-03T13:17:50.546245Z",
-        "stage": "evidence",
+        "ts": "2026-12-03T15:01:37.551411Z",
+        "stage": "prospects",
         "step": "counters",
-        "message": "Integration counters updated",
+        "message": "Credit ledger updated",
         "source": "system",
         "credits_delta": 0,
         "counters": {
-          "keenable_calls": 5,
+          "keenable_calls": 4,
           "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
           "credits_spent": 60,
           "credits_refunded": 0
         }
@@ -638,15 +751,17 @@
       "event": "payment_required",
       "data": {
         "id": "22",
-        "ts": "2026-12-03T13:17:50.550966Z",
+        "ts": "2026-12-03T15:01:37.555091Z",
         "stage": "prospects",
         "step": "payment_required",
         "message": "Add credits to continue",
         "source": "system",
         "credits_delta": 0,
         "counters": {
-          "keenable_calls": 5,
+          "keenable_calls": 4,
           "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
           "credits_spent": 60,
           "credits_refunded": 0
         },
@@ -654,7 +769,7 @@
           "error": "payment_required",
           "balance": 0,
           "required": 40,
-          "checkout_url": "https://checkout.creem.io/ch_433f34be8a304c7a",
+          "checkout_url": "https://checkout.creem.io/ch_capture_3",
           "packs": [
             {
               "id": "pack_500",
@@ -666,43 +781,47 @@
             }
           ]
         },
-        "checkout_url": "https://checkout.creem.io/ch_433f34be8a304c7a",
+        "checkout_url": "https://checkout.creem.io/ch_capture_3",
         "reason": "insufficient_credits"
       }
     },
     {
       "sse_id": "23",
-      "event": "prospect",
+      "event": "paid",
       "data": {
         "id": "23",
-        "ts": "2026-12-03T13:17:52.559474Z",
+        "ts": "2026-12-03T15:01:37.577464Z",
         "stage": "prospects",
-        "step": "prospect",
-        "message": "Refunded stale.com",
-        "source": "builtwith",
+        "step": "paid",
+        "message": "Top-up paid",
+        "source": "creem",
         "credits_delta": 0,
         "counters": {
-          "keenable_calls": 5,
+          "keenable_calls": 4,
           "builtwith_lookups": 2,
-          "credits_spent": 100,
-          "credits_refunded": 40
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
+          "credits_spent": 60,
+          "credits_refunded": 0
         }
       }
     },
     {
       "sse_id": "24",
-      "event": "counters",
+      "event": "prospect",
       "data": {
         "id": "24",
-        "ts": "2026-12-03T13:17:52.561845Z",
+        "ts": "2026-12-03T15:01:39.563093Z",
         "stage": "prospects",
-        "step": "counters",
-        "message": "Credit ledger updated",
-        "source": "system",
-        "credits_delta": 0,
+        "step": "prospect",
+        "message": "Not qualified: stale.com",
+        "source": "builtwith",
+        "credits_delta": -40,
         "counters": {
-          "keenable_calls": 5,
+          "keenable_calls": 4,
           "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
           "credits_spent": 100,
           "credits_refunded": 40
         }
@@ -710,18 +829,62 @@
     },
     {
       "sse_id": "25",
-      "event": "done",
+      "event": "step",
       "data": {
         "id": "25",
-        "ts": "2026-12-03T13:17:52.566653Z",
+        "ts": "2026-12-03T15:01:39.564269Z",
+        "stage": "prospects",
+        "step": "refund_unqualified",
+        "message": "Refunded 40 credits, Stale is unqualified",
+        "source": "system",
+        "credits_delta": 40,
+        "counters": {
+          "keenable_calls": 4,
+          "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
+          "credits_spent": 100,
+          "credits_refunded": 40
+        }
+      }
+    },
+    {
+      "sse_id": "26",
+      "event": "counters",
+      "data": {
+        "id": "26",
+        "ts": "2026-12-03T15:01:39.565472Z",
+        "stage": "prospects",
+        "step": "counters",
+        "message": "Credit ledger updated",
+        "source": "system",
+        "credits_delta": 0,
+        "counters": {
+          "keenable_calls": 4,
+          "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
+          "credits_spent": 100,
+          "credits_refunded": 40
+        }
+      }
+    },
+    {
+      "sse_id": "27",
+      "event": "done",
+      "data": {
+        "id": "27",
+        "ts": "2026-12-03T15:01:39.566709Z",
         "stage": "done",
         "step": "done",
         "message": "Campaign complete",
         "source": "system",
         "credits_delta": 0,
         "counters": {
-          "keenable_calls": 5,
+          "keenable_calls": 4,
           "builtwith_lookups": 2,
+          "llm_calls": 4,
+          "llm_cost_usd": 0.000468,
           "credits_spent": 100,
           "credits_refunded": 40
         }

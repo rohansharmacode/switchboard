@@ -16,6 +16,7 @@ export const adaptCampaign = (raw: unknown): unknown => {
   if (!isObj(raw) || !isObj(raw.roi) || raw.roi.llm_cost_usd === undefined) return raw;
   return { ...raw, roi: { ...raw.roi, llm_cost_usd: num(raw.roi.llm_cost_usd) } };
 };
+export const adaptCampaigns = (raw: unknown): unknown => (Array.isArray(raw) ? raw.map(adaptCampaign) : raw);
 export const adaptEstimate = (raw: unknown): unknown => raw;
 export const adaptCompetitors = (raw: unknown): unknown => raw;
 export const adaptProspects = (raw: unknown): unknown => raw;
