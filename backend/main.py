@@ -208,7 +208,11 @@ async def run(campaign_id):
                 emit(campaign_id, 'triggers', 'trigger', trigger['magnitude_text'], 'builtwith', event_type='trigger')
         competitor = {'name': name, 'domain': competitor_domain, 'pricing_summary': str(after_text or '')[:160], 'triggers': triggers, 'history_available': bool(before_at)}
         with store.db() as c:
-            if not c.execute("SELECT 1 FROM competitors WHERE campaign_id=? AND json_extract(data, '$.domain')=?", (campaign_id, competitor_domain)).fetchone():
+            existing = c.execute("SELECT data FROM competitors WHERE campaign_id=? AND json_extract(data, '$.domain')=?", (campaign_id, competitor_domain)).fetchone()
+            if existing:
+                competitor = json.loads(existing['data'])
+                triggers = competitor['triggers']
+            else:
                 c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
         listing = await providers.builtwith_list(name)
         emit(campaign_id, 'prospects', 'builtwith_lookup', f'Looked up {name} installations', 'builtwith')
@@ -220,6 +224,8 @@ async def run(campaign_id):
             if not isinstance(item, dict) or not item.get('D'):
                 continue
             domain = item['D']
+            if not item.get('FD') or not item.get('LD'):
+                continue
             prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
             with store.db() as c:
                 if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
@@ -227,7 +233,8 @@ async def run(campaign_id):
             first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
             last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
             evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).isoformat().replace('+00:00', 'Z')}
-            recent = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
+            age_days = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days
+            recent = 0 <= age_days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
             evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
             emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
             emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')

@@ -103,6 +103,29 @@ class ApiTests(unittest.TestCase):
             asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
 
+    def test_resume_reuses_persisted_trigger_ids(self):
+        from datetime import datetime, timezone
+        current_epoch = int(datetime.now(timezone.utc).timestamp())
+        competitor = {'name': 'Rival', 'domain': 'rival.com', 'pricing_summary': '', 'history_available': True, 'triggers': [{'id': 'trg_saved', 'type': 'price_change'}]}
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_restart', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
+            c.execute('INSERT INTO competitors VALUES(?,?,?)', ('com_saved', 'cmp_restart', json.dumps(competitor)))
+            store.ledger(c, 'topup', 100, 'topup:restart')
+            store.ledger(c, 'charge', 20, 'charge:run:cmp_restart', 'cmp_restart', action='run')
+        async def search(*args, **kwargs):
+            return {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Rival plan'}]} if 'competitors' in args[0] else {'results': []}
+        async def fetch(*args, **kwargs):
+            return {'results': [{'url': 'https://rival.com/pricing', 'content': 'Rival plan'}]}
+        async def changes(*args, **kwargs):
+            return {'Results': []}
+        async def builtwith(*args, **kwargs):
+            return {'Results': {'R11': [{'D': 'lead.com', 'FD': current_epoch, 'LD': current_epoch}]}}
+        with patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith):
+            asyncio.run(run('cmp_restart'))
+        self.assertEqual(self.client.get('/api/campaigns/cmp_restart/prospects').json()[0]['trigger_id'], 'trg_saved')
+        with store.db() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_restart'").fetchone()[0], 1)
+
     def test_mid_run_payment_webhook_resumes_paused_campaign(self):
         from unittest.mock import AsyncMock
         with store.db() as c:
