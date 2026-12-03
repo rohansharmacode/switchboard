@@ -105,6 +105,7 @@ export const Counters = z.object({
   keenable_calls: z.number().int().nonnegative(),
   builtwith_lookups: z.number().int().nonnegative(),
   credits_spent: Credits,
+  credits_refunded: Credits.default(0),
   // Verda LLM usage so far. Optional: older streams leave them out.
   llm_calls: z.number().int().nonnegative().optional(),
   llm_cost_usd: z.number().nonnegative().optional(),
@@ -131,12 +132,15 @@ export const RunEvent = z.object({
   counters: Counters,
   payment: PaymentRequired.optional(),
   llm: LlmCall.optional(),
+  checkout_url: z.string().optional(),
+  reason: z.string().optional(),
+  simulated: z.boolean().optional(),
 });
 export type RunEvent = z.infer<typeof RunEvent>;
 
 // Competitors and switch triggers
 
-export const TriggerType = z.enum(["price_increase", "limit_cut", "feature_removed", "terms_change"]);
+export const TriggerType = z.enum(["price_increase", "limit_cut", "feature_removed", "terms_change", "price_change", "tech_removed", "tech_installed"]);
 export type TriggerType = z.infer<typeof TriggerType>;
 
 export const Trigger = z.object({
@@ -144,10 +148,10 @@ export const Trigger = z.object({
   type: TriggerType,
   magnitude_text: z.string(),
   effective_date: IsoDate.nullable().optional(),
-  before_quote: z.string(),
-  after_quote: z.string(),
-  before_acquired_at: IsoDateTime,
-  after_acquired_at: IsoDateTime,
+  before_quote: z.string().nullable(),
+  after_quote: z.string().nullable(),
+  before_acquired_at: IsoDateTime.nullable(),
+  after_acquired_at: IsoDateTime.nullable(),
   source_url: z.string().url(),
   before_snapshot_url: z.string().url().nullable().optional(),
   after_snapshot_url: z.string().url().nullable().optional(),
@@ -170,7 +174,8 @@ export const EvidenceKind = z.enum(["review", "alternatives_post", "job_ad", "co
 export const Evidence = z.object({
   id: z.string().optional(),
   kind: EvidenceKind,
-  quote: z.string(),
+  quote: z.string().nullable(),
+  source: z.enum(["keenable", "builtwith"]).optional(),
   url: z.string().url(),
   acquired_at: IsoDateTime,
 });

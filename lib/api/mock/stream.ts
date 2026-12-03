@@ -34,7 +34,7 @@ function sampleLlm(n: number): LlmCall {
 }
 
 function freshCounters(): Counters {
-  return { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0, llm_calls: 0, llm_cost_usd: 0 };
+  return { keenable_calls: 0, builtwith_lookups: 0, credits_spent: 0, credits_refunded: 0, llm_calls: 0, llm_cost_usd: 0 };
 }
 
 /** Count one step into the counters and return its LLM sample, if the step is an LLM call. */
@@ -99,8 +99,8 @@ export function buildPlan(rec: CampaignRecord): Step[] {
     }
     c.triggers.forEach((t, ti) => {
       const big = c.name === ds.competitors[0].name && ti === 0;
-      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${t.before_acquired_at.slice(0, 10)}`, "timemachine_snapshot"));
-      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${t.after_acquired_at.slice(0, 10)}`, "timemachine_snapshot"));
+      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${(t.before_acquired_at ?? "unknown").slice(0, 10)}`, "timemachine_snapshot"));
+      steps.push(id("triggers", "timemachine_snapshot", `Fetched ${c.domain} as of ${(t.after_acquired_at ?? "unknown").slice(0, 10)}`, "timemachine_snapshot"));
       steps.push(id("triggers", "llm_step",
         big ? `PRICE INCREASE FOUND at ${c.name}: ${t.magnitude_text}` : `Trigger at ${c.name}: ${t.magnitude_text}`,
         "llm_step",
@@ -205,6 +205,7 @@ async function runLoop(rec: CampaignRecord): Promise<void> {
     } else if (s.refundCredits) {
       refund("qualify_prospect", s.refundCredits, cid, s.prospectId ?? null);
       delta = s.refundCredits;
+      counters.credits_refunded += delta;
     }
     s.apply?.(rec);
     const llm = countLlm(counters, s.source);
@@ -257,7 +258,10 @@ function synthesizeHistory(rec: CampaignRecord): void {
       counters.credits_spent += -delta;
       if (s.action === "keenable_search" || s.action === "timemachine_snapshot") counters.keenable_calls += 1;
       if (s.action === "builtwith_lookup") counters.builtwith_lookups += 1;
-    } else if (s.refundCredits) delta = s.refundCredits;
+    } else if (s.refundCredits) {
+      delta = s.refundCredits;
+      counters.credits_refunded += delta;
+    }
     const llm = countLlm(counters, s.source);
     emit(rec, {
       stage: s.stage, step: s.step, source: s.source, message: s.message, credits_delta: delta,

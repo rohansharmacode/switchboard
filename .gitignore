@@ -45,3 +45,11 @@ next-env.d.ts
 
 # Stray screenshot output
 /undefined/
+
+# Python backend
+.venv/
+__pycache__/
+*.pyc
+backend/*.sqlite3*
+backend/build/
+*.egg-info/

@@ -24,7 +24,7 @@ export function formatMonth(d: Date) {
 
 /** The date a trigger took effect, or when the changed page was captured. */
 export function triggerDate(t: Trigger): Date {
-  return t.effective_date ? new Date(`${t.effective_date}T00:00:00Z`) : new Date(t.after_acquired_at);
+  return t.effective_date ? new Date(`${t.effective_date}T00:00:00Z`) : new Date(t.after_acquired_at ?? t.before_acquired_at ?? 0);
 }
 
 const shortFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -47,4 +47,7 @@ export const TRIGGER_LABEL: Record<TriggerType, string> = {
   limit_cut: "Limit cut",
   feature_removed: "Feature removed",
   terms_change: "Terms change",
+  price_change: "Price change",
+  tech_removed: "Technology removed",
+  tech_installed: "Technology installed",
 };

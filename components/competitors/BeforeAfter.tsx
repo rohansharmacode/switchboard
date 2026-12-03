@@ -19,11 +19,15 @@ function DiffSide({
   parts,
   acquiredAt,
   href,
+  available,
+  snapshotAvailable,
 }: {
   side: "before" | "after";
   parts: DiffPart[];
-  acquiredAt: string;
+  acquiredAt: string | null;
   href: string;
+  available: boolean;
+  snapshotAvailable: boolean;
 }) {
   const before = side === "before";
   return (
@@ -38,8 +42,8 @@ function DiffSide({
           <span className={cn("text-small font-semibold", before ? "text-[#b91c1c]" : "text-good")}>
             {before ? c.before : c.after}
           </span>
-          <time dateTime={acquiredAt} className="num font-mono text-label text-ink-2">
-            {formatDate(acquiredAt)}
+          <time dateTime={acquiredAt ?? undefined} className="num font-mono text-label text-ink-2">
+            {acquiredAt ? formatDate(acquiredAt) : "Unknown date"}
           </time>
         </span>
         <a
@@ -50,7 +54,7 @@ function DiffSide({
         >
           {hostOf(href)}
           <ExternalLink aria-hidden className="size-3.5" />
-          <span className="sr-only">{c.viewSnapshot}</span>
+          <span className="sr-only">{snapshotAvailable ? c.viewSnapshot : c.sourcePage}</span>
         </a>
       </figcaption>
       <div className="flex flex-1 font-mono text-body leading-relaxed">
@@ -64,7 +68,8 @@ function DiffSide({
           {before ? "-" : "+"}
         </span>
         <p className="min-w-0 flex-1 px-4 py-3 break-words whitespace-pre-wrap">
-          {parts.map((p, i) =>
+          {!available && <span className="text-ink-3">No historical quote available</span>}
+          {available && parts.map((p, i) =>
             p.kind === "same" || !p.text.trim() ? (
               <span key={i}>{p.text}</span>
             ) : p.kind === "del" ? (
@@ -85,7 +90,7 @@ function DiffSide({
 
 /** Split diff of the two saved quotes: removed words struck in red, added words in green. */
 export function DiffView({ trigger }: { trigger: Trigger }) {
-  const parts = useMemo(() => diffWords(trigger.before_quote, trigger.after_quote), [trigger.before_quote, trigger.after_quote]);
+  const parts = useMemo(() => diffWords(trigger.before_quote ?? "", trigger.after_quote ?? ""), [trigger.before_quote, trigger.after_quote]);
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-rule-soft">
       <DiffSide
@@ -93,12 +98,16 @@ export function DiffView({ trigger }: { trigger: Trigger }) {
         parts={parts.filter((p) => p.kind !== "add")}
         acquiredAt={trigger.before_acquired_at}
         href={trigger.before_snapshot_url ?? trigger.source_url}
+        available={trigger.before_quote !== null}
+        snapshotAvailable={Boolean(trigger.before_snapshot_url)}
       />
       <DiffSide
         side="after"
         parts={parts.filter((p) => p.kind !== "del")}
         acquiredAt={trigger.after_acquired_at}
         href={trigger.after_snapshot_url ?? trigger.source_url}
+        available={trigger.after_quote !== null}
+        snapshotAvailable={Boolean(trigger.after_snapshot_url)}
       />
     </div>
   );

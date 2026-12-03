@@ -25,7 +25,7 @@ import { PaymentDialog, PaymentPanel } from "@/components/wallet/PaymentDialog";
 
 // Sample data for the preview only. Recorded, not live: the page carries a REPLAY badge.
 
-const c = (k: number, b: number, cr: number): Counters => ({ keenable_calls: k, builtwith_lookups: b, credits_spent: cr });
+const c = (k: number, b: number, cr: number): Counters => ({ keenable_calls: k, builtwith_lookups: b, credits_spent: cr, credits_refunded: 0 });
 
 const EVENTS: RunEvent[] = [
   { id: "e1", ts: "2026-12-03T10:00:02Z", stage: "competitors", step: "search", message: "Searched for payment platforms that compete with CREEM", source: "keenable", credits_delta: -2, counters: c(1, 0, 2) },

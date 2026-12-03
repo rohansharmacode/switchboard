@@ -16,6 +16,14 @@ export const TRIGGER_META: Record<TriggerType, Meta> = {
     ring: "ring-creem/20",
     dot: "bg-creem",
   },
+  price_change: {
+    icon: TrendingUp,
+    text: "text-creem",
+    soft: "border-creem/30 bg-creem-bg text-creem",
+    solid: "border-creem bg-creem text-white",
+    ring: "ring-creem/20",
+    dot: "bg-creem",
+  },
   limit_cut: {
     icon: Scissors,
     text: "text-builtwith",
@@ -32,6 +40,22 @@ export const TRIGGER_META: Record<TriggerType, Meta> = {
     ring: "ring-bad/20",
     dot: "bg-bad",
   },
+  tech_removed: {
+    icon: CircleMinus,
+    text: "text-[#b91c1c]",
+    soft: "border-bad/30 bg-bad-bg text-[#b91c1c]",
+    solid: "border-bad bg-bad text-white",
+    ring: "ring-bad/20",
+    dot: "bg-bad",
+  },
+  tech_installed: {
+    icon: FileText,
+    text: "text-accent",
+    soft: "border-accent/30 bg-accent-soft text-accent",
+    solid: "border-accent bg-accent text-white",
+    ring: "ring-accent/20",
+    dot: "bg-accent",
+  },
   terms_change: {
     icon: FileText,
     text: "text-accent",
@@ -42,7 +66,7 @@ export const TRIGGER_META: Record<TriggerType, Meta> = {
   },
 };
 
-export const TRIGGER_ORDER: TriggerType[] = ["price_increase", "limit_cut", "feature_removed", "terms_change"];
+export const TRIGGER_ORDER: TriggerType[] = ["price_increase", "price_change", "limit_cut", "feature_removed", "tech_removed", "tech_installed", "terms_change"];
 
 export function TriggerPill({ type, count, className }: { type: TriggerType; count?: number; className?: string }) {
   const m = TRIGGER_META[type];

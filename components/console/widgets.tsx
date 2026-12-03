@@ -129,7 +129,7 @@ export function TriggersWidget({ campaignId, replay }: { campaignId: string; rep
   const q = useCompetitors(campaignId);
   const feed = (q.data ?? [])
     .flatMap((comp) => comp.triggers.map((t) => ({ ...t, competitor: comp.name })))
-    .sort((a, b) => b.after_acquired_at.localeCompare(a.after_acquired_at))
+    .sort((a, b) => (b.after_acquired_at ?? b.before_acquired_at ?? b.effective_date ?? "").localeCompare(a.after_acquired_at ?? a.before_acquired_at ?? a.effective_date ?? ""))
     .slice(0, 6);
   return (
     <Widget
@@ -150,8 +150,8 @@ export function TriggersWidget({ campaignId, replay }: { campaignId: string; rep
               key={t.id}
               className={cn("grid h-10 grid-cols-[6.5rem_7.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-rule-faint px-4 text-small last:border-b-0", PATCH_ROW)}
             >
-              <time dateTime={t.after_acquired_at} className="font-mono text-label text-ink-3">
-                {dateFmt.format(new Date(t.after_acquired_at))}
+              <time dateTime={t.after_acquired_at ?? t.before_acquired_at ?? t.effective_date ?? undefined} className="font-mono text-label text-ink-3">
+                {dateFmt.format(new Date(t.after_acquired_at ?? t.before_acquired_at ?? `${t.effective_date ?? "1970-01-01"}T00:00:00Z`))}
               </time>
               <span className="truncate font-semibold text-ink">{t.competitor}</span>
               <span className="truncate text-ink-2">{t.magnitude_text}</span>

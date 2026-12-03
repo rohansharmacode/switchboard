@@ -14,7 +14,7 @@ const DAY = 86_400_000;
 
 /** The date a trigger counts from: its effective date, else the after capture. */
 export function triggerDate(t: Trigger): number {
-  return t.effective_date ? Date.parse(`${t.effective_date}T00:00:00Z`) : Date.parse(t.after_acquired_at);
+  return t.effective_date ? Date.parse(`${t.effective_date}T00:00:00Z`) : Date.parse(t.after_acquired_at ?? t.before_acquired_at ?? "1970-01-01T00:00:00Z");
 }
 
 /** Whole days from the trigger date to now. Negative when the change is not live yet. */
@@ -29,12 +29,12 @@ export function windowFor(days: number): Exclude<WindowStatus, "none"> {
   return "closing";
 }
 
-const TYPE_RANK: Record<TriggerType, number> = { price_increase: 0, limit_cut: 1, feature_removed: 2, terms_change: 3 };
+const TYPE_RANK: Record<TriggerType, number> = { price_increase: 0, price_change: 0, limit_cut: 1, feature_removed: 2, tech_removed: 2, tech_installed: 2, terms_change: 3 };
 
 /** The change to lead with: price first, then limits, features, terms; newest on a tie. */
 export function biggestChange(triggers: Trigger[]): Trigger | undefined {
   return [...triggers].sort(
-    (a, b) => TYPE_RANK[a.type] - TYPE_RANK[b.type] || b.after_acquired_at.localeCompare(a.after_acquired_at),
+    (a, b) => TYPE_RANK[a.type] - TYPE_RANK[b.type] || triggerDate(b) - triggerDate(a),
   )[0];
 }
 

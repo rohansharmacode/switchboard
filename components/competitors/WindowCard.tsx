@@ -74,8 +74,8 @@ export function WindowCard({ window: w, outreachHref, className }: { window: Swi
             )}
           </div>
           <ol className="flex flex-col">
-            <Stop label={text.oldCaptured} date={formatDate(w.trigger.before_acquired_at)} />
-            <Stop label={text.newCaptured} date={formatDate(w.trigger.after_acquired_at)} />
+            <Stop label={text.oldCaptured} date={w.trigger.before_acquired_at ? formatDate(w.trigger.before_acquired_at) : "Unknown date"} />
+            <Stop label={text.newCaptured} date={w.trigger.after_acquired_at ? formatDate(w.trigger.after_acquired_at) : "Unknown date"} />
             {w.trigger.effective_date && <Stop label={text.effective} date={formatDate(w.date)} strong />}
           </ol>
           {!w.effective && <p className="text-label text-ink-3">{text.capturedNote}</p>}

@@ -74,6 +74,13 @@ export function RunCounters({ counters, from, className }: { counters: Counters;
         value={counters.credits_spent}
         from={from?.credits_spent}
       />
+      <CounterTile
+        label="Credits refunded"
+        source="creem"
+        tooltip="Credits returned for unqualified leads."
+        value={counters.credits_refunded}
+        from={from?.credits_refunded}
+      />
     </div>
   );
 }

@@ -21,6 +21,21 @@ class FakeSource implements StreamSource {
   }
 }
 
+class NamedSource extends FakeSource {
+  static current: NamedSource;
+  listeners = new Map<string, (event: { data: string }) => void>();
+  constructor(url: string) {
+    super(url);
+    NamedSource.current = this;
+  }
+  addEventListener(type: string, listener: (event: { data: string }) => void) {
+    this.listeners.set(type, listener);
+  }
+  emitNamed(type: string, value: unknown) {
+    this.listeners.get(type)?.({ data: JSON.stringify(value) });
+  }
+}
+
 const event = (id: string, overrides: Partial<RunEvent> = {}): RunEvent => ({
   id,
   ts: "2026-12-03T12:00:04Z",
@@ -29,7 +44,7 @@ const event = (id: string, overrides: Partial<RunEvent> = {}): RunEvent => ({
   message: "Fetched stripe.com/pricing",
   source: "keenable",
   credits_delta: -2,
-  counters: { keenable_calls: 1, builtwith_lookups: 0, credits_spent: 2 },
+  counters: { keenable_calls: 1, builtwith_lookups: 0, credits_spent: 2, credits_refunded: 0 },
   ...overrides,
 });
 
@@ -74,6 +89,15 @@ describe("live client", () => {
     expect(onEvent.mock.calls.map(([e]) => e.id)).toEqual(["evt_1", "evt_2", "evt_3"]);
     expect(second.closed).toBe(true);
     unsubscribe();
+  });
+
+  it("receives named SSE events from the backend", () => {
+    const api = createLiveApi({ baseUrl: () => "https://api.test", EventSource: NamedSource });
+    const onEvent = vi.fn();
+    api.subscribeRun("cmp_1", { onEvent });
+    NamedSource.current.emitNamed("builtwith_change_lookup", event("1", { step: "builtwith_change_lookup", source: "builtwith" }));
+    NamedSource.current.emitNamed("paid", event("2", { stage: "pipeline", step: "paid", source: "creem" }));
+    expect(onEvent.mock.calls.map(([e]) => e.step)).toEqual(["builtwith_change_lookup", "paid"]);
   });
 
   it("backs off 1, 2, 4, 8 s", async () => {

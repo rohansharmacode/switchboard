@@ -1,0 +1,10 @@
+.git
+.next
+node_modules
+.venv
+.env*
+backend/.env*
+backend/*.sqlite3*
+backend/__pycache__
+backend/tests
+*.pyc

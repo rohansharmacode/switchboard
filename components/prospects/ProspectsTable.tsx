@@ -272,7 +272,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                       <td className={cn(cell, "max-w-[300px]", dim && "opacity-55")}>
                         {top ? (
                           <>
-                            <div className="truncate text-small">&ldquo;{top.quote}&rdquo;</div>
+                            <div className="truncate text-small">&ldquo;{top.quote ?? "Technology detected by BuiltWith"}&rdquo;</div>
                             <div className="mt-0.5 flex items-center gap-2 font-mono text-label text-ink-3">
                               <span>{c.drawer.evidenceKinds[top.kind]}</span>
                               <span aria-hidden className="size-0.5 rounded-full bg-ink-3" />

@@ -17,11 +17,12 @@ export const labelClass = "text-label font-medium text-ink-3";
 
 /** Before line keeps removed words, struck through. After line marks added words on the accent tint. */
 function QuoteDiff({ trigger }: { trigger: Trigger }) {
-  const parts = diffWords(trigger.before_quote, trigger.after_quote);
+  const parts = diffWords(trigger.before_quote ?? "", trigger.after_quote ?? "");
   return (
     <div className="grid grid-cols-[4.5rem_1fr] items-baseline gap-x-4 gap-y-2">
       <span className={labelClass}>{text.before}</span>
       <p className="text-body leading-relaxed text-ink-3">
+        {trigger.before_quote === null && "No quote available"}
         {parts
           .filter((p) => p.kind !== "add")
           .map((p, i) =>
@@ -39,6 +40,7 @@ function QuoteDiff({ trigger }: { trigger: Trigger }) {
       </span>
       <span className={labelClass}>{text.after}</span>
       <p className="text-body leading-relaxed text-ink">
+        {trigger.after_quote === null && "No quote available"}
         {parts
           .filter((p) => p.kind !== "del")
           .map((p, i) =>
@@ -73,10 +75,10 @@ function ChangeRow({ trigger, index }: { trigger: Trigger; index: number }) {
       <QuoteDiff trigger={trigger} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-micro text-ink-3">
         <span>
-          {text.before} {formatDate(trigger.before_acquired_at)}
+          {text.before} {trigger.before_acquired_at ? formatDate(trigger.before_acquired_at) : "Unknown date"}
         </span>
         <span>
-          {text.after} {formatDate(trigger.after_acquired_at)}
+          {text.after} {trigger.after_acquired_at ? formatDate(trigger.after_acquired_at) : "Unknown date"}
         </span>
         <span className="ml-auto flex gap-4">
           {trigger.before_snapshot_url && (

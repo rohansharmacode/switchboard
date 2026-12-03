@@ -244,6 +244,9 @@ export const copy = {
   competitors: {
     triggerTypes: {
       price_increase: "Price increase",
+      price_change: "Price change",
+      tech_removed: "Technology removed",
+      tech_installed: "Technology installed",
       limit_cut: "Limit cut",
       feature_removed: "Feature removed",
       terms_change: "Terms change",
