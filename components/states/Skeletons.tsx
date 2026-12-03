@@ -30,8 +30,8 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
         <div key={i} className="flex h-14 items-center gap-3 border-b border-line px-4 last:border-0">
           <Skeleton className="size-8 shrink-0 rounded-box" />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <Skeleton className={cn("h-3", NAME_W[i % NAME_W.length])} />
-            <Skeleton className={cn("h-2.5", SUB_W[i % SUB_W.length])} />
+            <Skeleton className={cn("h-3 max-w-full", NAME_W[i % NAME_W.length])} />
+            <Skeleton className={cn("h-2.5 max-w-full", SUB_W[i % SUB_W.length])} />
           </div>
           <Skeleton className="h-5 w-16 rounded-box max-sm:hidden" />
           <Skeleton className="h-3 w-10" />
@@ -136,8 +136,8 @@ export function SkeletonCards({ count = 3 }: { count?: number }) {
           <div className="flex items-center gap-3">
             <Skeleton className="size-6 shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <Skeleton className={cn("h-3", NAME_W[i % NAME_W.length])} />
-              <Skeleton className={cn("h-2.5", SUB_W[i % SUB_W.length])} />
+              <Skeleton className={cn("h-3 max-w-full", NAME_W[i % NAME_W.length])} />
+              <Skeleton className={cn("h-2.5 max-w-full", SUB_W[i % SUB_W.length])} />
             </div>
             <Skeleton className="h-[22px] w-20 shrink-0" />
           </div>
