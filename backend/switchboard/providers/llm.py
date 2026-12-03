@@ -82,16 +82,27 @@ async def select_competitors(product_url, candidates):
 
 
 async def analyze_price_change(before_text, after_text):
-    """A price change quoted verbatim from both captures, or None."""
+    """A price change quoted verbatim from both captures, or None.
+
+    Cached on the two texts, so a rerun reports the same change (and the prospect
+    assessments that cite it keep their cache keys).
+    """
+    before, after = str(before_text)[:12000], str(after_text)[:12000]
+    cache_key = cache.key('llm:price-change', [before, after])
+    if (cached := _cached(cache_key)) is not None:
+        return cached if cached.get('changed') else None
     analysis = await verda.structured(
         'report_price_change', 'Report whether a price changed between two captures, with exact quotes.',
         'Compare two captures of the same pricing page. Report a price change only when both prices are explicitly present. Quotes must be exact substrings of the supplied captures. If uncertain, changed is false and all text fields are empty. Do not invent dates or prices.',
-        'BEFORE CAPTURE:\n' + str(before_text)[:12000] + '\n\nAFTER CAPTURE:\n' + str(after_text)[:12000],
+        'BEFORE CAPTURE:\n' + before + '\n\nAFTER CAPTURE:\n' + after,
         _schema(changed={'type': 'boolean'}, before_quote={'type': 'string'}, after_quote={'type': 'string'}, summary={'type': 'string'}), 600)
-    if not analysis.get('changed'):
+    # The same quote on both sides is not a change, even when the model says it is.
+    if not analysis.get('changed') or str(analysis.get('before_quote', '')).strip() == str(analysis.get('after_quote', '')).strip():
+        _store(cache_key, {'changed': False})
         return None
     if not analysis.get('before_quote') or not analysis.get('after_quote') or analysis['before_quote'] not in before_text or analysis['after_quote'] not in after_text:
         raise ProviderError('LLM price analysis was not grounded in both captures')
+    _store(cache_key, analysis, CACHE_HOURS)
     return analysis
 
 

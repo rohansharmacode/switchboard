@@ -313,6 +313,26 @@ class ApiTests(unittest.TestCase):
             with self.assertRaises(ProviderError):
                 asyncio.run(llm.analyze_price_change('Plan $10', 'Plan $20'))
 
+    def test_llm_price_change_with_identical_quotes_is_no_change(self):
+        # Seen in production: "5% + 50¢" to "5% + 50¢" passed the substring check.
+        async def fake_messages(payload):
+            value = {'changed': True, 'before_quote': '5% + 50¢', 'after_quote': ' 5% + 50¢ ', 'summary': 'Fee changed'}
+            return {'content': [{'type': 'text', 'text': json.dumps(value)}]}
+        with patch('backend.switchboard.providers.verda.messages', fake_messages):
+            self.assertIsNone(asyncio.run(llm.analyze_price_change('Plan 5% + 50¢ per sale', 'Plan 5% + 50¢ per checkout')))
+
+    def test_llm_price_analysis_is_cached_so_reruns_agree(self):
+        calls = []
+        async def fake_messages(payload):
+            calls.append(1)
+            value = {'changed': True, 'before_quote': '$10', 'after_quote': '$20', 'summary': f'Price rose (answer {len(calls)})'}
+            return {'content': [{'type': 'text', 'text': json.dumps(value)}]}
+        with patch('backend.switchboard.providers.verda.messages', fake_messages):
+            first = asyncio.run(llm.analyze_price_change('Plan $10', 'Plan $20'))
+            second = asyncio.run(llm.analyze_price_change('Plan $10', 'Plan $20'))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(first['summary'], second['summary'])
+
     def test_creem_checkout_returns_to_frontend_wallet(self):
         captured = {}
         async def fake_request(method, url, **kwargs):
