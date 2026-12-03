@@ -30,13 +30,13 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
   const index = STAGE_ORDER.indexOf(stage) + 1;
 
   return (
-    <section className="border-b border-rule last:border-b-0">
-      <header className="flex items-baseline gap-4 px-5 py-3">
-        <span className="num font-mono text-small text-ink-3">{String(index).padStart(2, "0")}</span>
-        <h3 className="text-lead font-semibold">{STAGE_LABEL[stage]}</h3>
+    <section className="border-b border-rule-soft last:border-b-0">
+      <header className="flex items-center gap-4 px-5 pt-5 pb-3">
+        <span className="icon-box num size-9 bg-paper-2 text-small font-bold text-accent">{String(index).padStart(2, "0")}</span>
+        <h3 className="text-lead font-bold">{STAGE_LABEL[stage]}</h3>
         {active && (
           <span className="label inline-flex items-center gap-2 text-accent">
-            <span aria-hidden className="sb-blink size-2 bg-accent" />
+            <span aria-hidden className="sb-blink size-2 rounded-full bg-accent" />
             Running
           </span>
         )}
@@ -47,7 +47,7 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
           <Delta value={credits} /> cr
         </span>
       </header>
-      <ol className="border-t border-rule-soft">
+      <ol className="pb-2">
         {events.map((e) => (
           <li
             key={e.id}

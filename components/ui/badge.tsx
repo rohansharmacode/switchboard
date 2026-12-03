@@ -3,17 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/components/ui/cn";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-label uppercase leading-none tracking-[0.08em] whitespace-nowrap",
+  "inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1.5 font-sans text-label font-bold uppercase leading-none tracking-[0.04em] whitespace-nowrap",
   {
     variants: {
       variant: {
         outline: "border-rule text-ink",
-        solid: "border-ink bg-ink text-paper",
-        accent: "border-accent text-accent",
-        good: "border-good text-good",
-        bad: "border-bad text-bad",
-        warn: "border-warn bg-warn-bg text-warn",
-        creem: "border-creem text-creem",
+        solid: "border-accent-fill bg-accent-fill text-accent-ink",
+        accent: "border-accent/50 bg-accent/15 text-accent",
+        good: "border-good/50 bg-good/15 text-good",
+        bad: "border-bad/50 bg-bad/15 text-bad",
+        warn: "border-warn/50 bg-warn-bg text-warn",
+        creem: "border-creem/50 bg-creem/15 text-creem",
       },
     },
     defaultVariants: { variant: "outline" },

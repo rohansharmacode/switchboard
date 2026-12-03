@@ -83,7 +83,7 @@ export function TriggerTimeline({ triggers, selectedId, onSelect }: TriggerTimel
               >
                 {formatDate(d)}
               </time>
-              <span className="text-body font-semibold leading-snug">{t.magnitude_text}</span>
+              <span className="text-body font-bold leading-snug">{t.magnitude_text}</span>
               <span className="label">{TRIGGER_LABEL[t.type]}</span>
             </span>
             <span
@@ -91,15 +91,15 @@ export function TriggerTimeline({ triggers, selectedId, onSelect }: TriggerTimel
               className={cn(
                 "mt-2 flex-1",
                 flip ? "border-r" : "border-l",
-                selected ? "border-accent border-r-2 border-l-2" : "border-ink group-hover:border-accent",
+                selected ? "border-accent border-r-2 border-l-2" : "border-rule group-hover:border-accent",
               )}
             />
             <span
               aria-hidden
               className={cn(
-                "absolute -bottom-[6px] size-3",
+                "absolute -bottom-[6px] size-3 rounded-full",
                 flip ? "-right-[6px]" : "-left-[6px]",
-                selected ? "bg-accent" : "bg-ink group-hover:bg-accent",
+                selected ? "bg-accent" : "bg-ink-2 group-hover:bg-accent",
               )}
             />
           </button>

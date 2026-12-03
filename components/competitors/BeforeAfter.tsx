@@ -17,7 +17,7 @@ function Side({
   changed?: boolean;
 }) {
   return (
-    <figure className={cn("flex flex-col gap-4 p-6", changed && "border-t-4 border-bad")}>
+    <figure className={cn("flex flex-col gap-4 p-6", changed && "border-t-4 border-bad bg-bad/[0.06]")}>
       <span className={cn("label", changed && "text-bad")}>{label}</span>
       <blockquote className="flex-1 text-lead leading-snug">&ldquo;{quote}&rdquo;</blockquote>
       <figcaption className="flex flex-wrap items-baseline justify-between gap-3 border-t border-rule-soft pt-3">
@@ -43,10 +43,10 @@ function Side({
 
 export function BeforeAfter({ trigger }: { trigger: Trigger }) {
   return (
-    <div className="border border-rule">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-rule px-6 py-3">
+    <div className="glass-inner overflow-hidden">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-rule-soft px-6 py-4">
         <span className="label">{TRIGGER_LABEL[trigger.type]}</span>
-        <span className="text-lead font-semibold">{trigger.magnitude_text}</span>
+        <span className="text-lead font-bold">{trigger.magnitude_text}</span>
         <a
           href={trigger.source_url}
           target="_blank"
@@ -57,7 +57,7 @@ export function BeforeAfter({ trigger }: { trigger: Trigger }) {
           <ExternalLink className="size-4" />
         </a>
       </div>
-      <div className="relative grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-rule">
+      <div className="relative grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-rule-soft">
         <Side
           label="Before"
           quote={trigger.before_quote}
@@ -73,7 +73,7 @@ export function BeforeAfter({ trigger }: { trigger: Trigger }) {
         />
         <span
           aria-hidden
-          className="absolute top-1/2 left-1/2 hidden size-9 -translate-x-1/2 -translate-y-1/2 place-items-center border border-rule bg-paper md:grid"
+          className="absolute top-1/2 left-1/2 hidden size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-box bg-accent-fill text-accent-ink md:grid"
         >
           <ArrowRight className="size-5" />
         </span>

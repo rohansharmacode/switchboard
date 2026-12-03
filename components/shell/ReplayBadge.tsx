@@ -5,7 +5,7 @@ import { cn } from "@/components/ui/cn";
 export function ReplayBadge({ className }: { className?: string }) {
   return (
     <Badge variant="warn" className={cn(className)} title="Recorded data, not a live run">
-      <span aria-hidden className="size-1.5 bg-warn" />
+      <span aria-hidden className="size-2 rounded-full bg-warn" />
       Replay
     </Badge>
   );
