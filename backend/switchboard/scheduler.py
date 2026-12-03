@@ -1,11 +1,25 @@
-"""Where campaign runs execute: Vercel Queues when deployed, asyncio tasks locally."""
+"""Where campaign runs execute.
+
+On Vercel a run starts with a signed request to this backend's internal run endpoint, which
+runs the campaign in its own function invocation (maxDuration 300 s) under a database lease.
+The deployment registers no Vercel Queues consumer, so queued messages would never run.
+Locally, runs are asyncio tasks in the single Uvicorn process.
+"""
 import asyncio
+import hashlib
+import hmac
+import logging
+
+import httpx
 
 from . import db
 from .config import settings
 
-QUEUE_TOPIC = 'switchboard-campaigns'
+log = logging.getLogger(__name__)
+
 LEASE_SECONDS = 360
+# Only long enough for the run request to be accepted; the run continues in its own request.
+START_TIMEOUT = httpx.Timeout(3, connect=5)
 
 _tasks: dict[str, asyncio.Task] = {}
 
@@ -16,13 +30,45 @@ def _start_local(campaign_id):
         _tasks[campaign_id] = asyncio.create_task(run(campaign_id))
 
 
+def run_token(campaign_id):
+    """HMAC that lets only this backend start a run through the internal endpoint."""
+    return hmac.new(settings().run_secret.encode(), campaign_id.encode(), hashlib.sha256).hexdigest()
+
+
+def valid_token(campaign_id, token):
+    return hmac.compare_digest(token or '', run_token(campaign_id))
+
+
 async def schedule(campaign_id, reason='start'):
-    """Queue a run. The reason makes the queue message idempotent per trigger."""
-    if settings().on_vercel:
-        from vercel.queue import send
-        await send(QUEUE_TOPIC, {'campaign_id': campaign_id}, idempotency_key=f'{campaign_id}:{reason}')
-    else:
+    """Start a run in the background. `reason` is logged to explain why a run was (re)started."""
+    if not settings().on_vercel:
         _start_local(campaign_id)
+        return
+    log.info('Starting campaign %s (%s)', campaign_id, reason)
+    try:
+        async with httpx.AsyncClient(timeout=START_TIMEOUT) as client:
+            await client.post(f'{settings().self_base_url}/api/internal/run/{campaign_id}', headers={'X-Run-Token': run_token(campaign_id)})
+    except httpx.TimeoutException:
+        pass  # Expected: the run keeps going in its own request.
+
+
+async def run_leased(campaign_id):
+    """Run a campaign unless another instance holds its lease. Returns 'finished' or 'already_running'."""
+    from .pipeline.runner import run
+    token = claim(campaign_id)
+    if not token:
+        return 'already_running'
+    try:
+        await run(campaign_id)
+    finally:
+        release(campaign_id, token)
+    return 'finished'
+
+
+async def recover(summary):
+    """Restart a run that never started or whose function was stopped: still running, no live lease."""
+    if settings().on_vercel and summary['status'] == 'running' and not lease_active(summary['id']):
+        await schedule(summary['id'], 'recover')
 
 
 def resume_local():
@@ -41,13 +87,20 @@ def shutdown():
 
 
 def claim(campaign_id):
-    """Lease one campaign across queue deliveries and Vercel instances; None if another holds it."""
+    """Lease one campaign across requests and Vercel instances; None if another holds it."""
     token = db.uid('lease')
     if not db.is_postgres():
         return token
     with db.connect() as c:
         row = c.execute('INSERT INTO run_leases VALUES(?,?,?) ON CONFLICT(campaign_id) DO UPDATE SET token=EXCLUDED.token, expires_at=EXCLUDED.expires_at WHERE run_leases.expires_at<? RETURNING token', (campaign_id, token, db.later(seconds=LEASE_SECONDS), db.now())).fetchone()
     return token if row else None
+
+
+def lease_active(campaign_id):
+    if not db.is_postgres():
+        return False
+    with db.connect() as c:
+        return c.execute('SELECT 1 FROM run_leases WHERE campaign_id=? AND expires_at>?', (campaign_id, db.now())).fetchone() is not None
 
 
 def release(campaign_id, token):

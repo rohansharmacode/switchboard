@@ -12,7 +12,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.switchboard import db, events, ledger
+from backend.switchboard import db, events, ledger, scheduler
 from backend.switchboard.config import settings
 from backend.switchboard.pipeline.billing import RunPaused, wait_for_funds as ensure_balance
 from backend.switchboard.pipeline.parsing import historical_as_of, real_company_domain, relevant_evidence_result
@@ -74,17 +74,17 @@ class ApiTests(unittest.TestCase):
             paid = c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_paused' AND event='paid'").fetchone()[0]
         self.assertEqual(paid, 1)
 
-    def test_vercel_campaign_enqueues_instead_of_running_in_request(self):
+    def test_vercel_campaign_starts_run_by_direct_call_not_in_request(self):
         sent = []
-        async def fake_send(topic, payload, **options):
-            sent.append((topic, payload, options))
+        async def fake_schedule(campaign_id, reason='start'):
+            sent.append((campaign_id, reason))
         with db.connect() as c:
             ledger.record(c, 'topup', 100, 'topup:vercel')
-        with patch.dict(os.environ, {'VERCEL': '1'}), patch('vercel.queue.send', fake_send):
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('backend.switchboard.scheduler.schedule', fake_schedule):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
         self.assertEqual(response.status_code, 201)
         campaign_id = response.json()['id']
-        self.assertEqual(sent, [('switchboard-campaigns', {'campaign_id': campaign_id}, {'idempotency_key': f'{campaign_id}:start'})])
+        self.assertEqual(sent, [(campaign_id, 'start')])
         with db.connect() as c:
             self.assertEqual(c.execute('SELECT COUNT(*) FROM stream_events WHERE campaign_id=?', (campaign_id,)).fetchone()[0], 0)
 
@@ -520,6 +520,52 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn('qualification_reason', body)
         self.assertFalse(body['qualified'])
 
+    def test_internal_run_rejects_a_bad_token(self):
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_x', 'X', 'https://x.com', None, None, 'running', db.now()))
+        response = self.client.post('/api/internal/run/cmp_x', headers={'X-Run-Token': 'nope'})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()['error'], 'forbidden')
+
+    def test_internal_run_with_a_signed_token_runs_the_campaign(self):
+        from unittest.mock import AsyncMock
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_signed', 'X', 'https://x.com', None, None, 'running', db.now()))
+        with patch.dict(os.environ, {'RUN_SECRET': 's'}), patch('backend.switchboard.pipeline.runner.run', AsyncMock()) as run_mock:
+            response = self.client.post('/api/internal/run/cmp_signed', headers={'X-Run-Token': scheduler.run_token('cmp_signed')})
+        self.assertEqual(response.json(), {'status': 'finished'})
+        run_mock.assert_awaited_once_with('cmp_signed')
+
+    def test_schedule_on_vercel_posts_a_signed_run_request(self):
+        sent = {}
+        class FakeClient:
+            def __init__(self, *args, **kwargs):
+                pass
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *args):
+                return False
+            async def post(self, url, headers=None):
+                sent.update(url=url, token=headers['X-Run-Token'])
+        with patch.dict(os.environ, {'VERCEL': '1', 'FRONTEND_ORIGINS': 'https://sb.example', 'RUN_SECRET': 's'}), patch('backend.switchboard.scheduler.httpx.AsyncClient', FakeClient):
+            asyncio.run(scheduler.schedule('cmp_abc'))
+            expected = scheduler.run_token('cmp_abc')
+        self.assertEqual(sent, {'url': 'https://sb.example/api/internal/run/cmp_abc', 'token': expected})
+
+    def test_polling_a_running_campaign_without_a_lease_restarts_it(self):
+        scheduled = []
+        async def fake_schedule(campaign_id, reason='start'):
+            scheduled.append((campaign_id, reason))
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_stalled', 'X', 'https://x.com', None, None, 'running', db.now()))
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_finished', 'X', 'https://x.com', None, None, 'done', db.now()))
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('backend.switchboard.scheduler.schedule', fake_schedule):
+            self.client.get('/api/campaigns/cmp_stalled')
+            self.client.get('/api/campaigns/cmp_finished')
+            with patch('backend.switchboard.scheduler.lease_active', return_value=True):
+                self.client.get('/api/campaigns/cmp_stalled')
+        self.assertEqual(scheduled, [('cmp_stalled', 'recover')])
+
     def test_unknown_route_uses_contract_error_shape(self):
         response = self.client.post('/api/outreach/drf_1/approve')
         self.assertEqual(response.status_code, 404)
@@ -532,12 +578,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
 
     def test_product_name_ignores_www(self):
-        sent = []
-        async def fake_send(topic, payload, **options):
-            sent.append(payload)
+        async def fake_schedule(campaign_id, reason='start'):
+            pass
         with db.connect() as c:
             ledger.record(c, 'topup', 100, 'topup:name')
-        with patch.dict(os.environ, {'VERCEL': '1'}), patch('vercel.queue.send', fake_send):
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('backend.switchboard.scheduler.schedule', fake_schedule):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://www.creem.io/'})
         self.assertEqual(response.json()['product_name'], 'Creem')
 

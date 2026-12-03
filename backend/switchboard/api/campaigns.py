@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import StreamingResponse
 
-from .. import campaigns, db, events
+from .. import campaigns, db, events, scheduler
 from .schemas import Campaign, CampaignInput, Competitor, Estimate, Prospect, errors
 
 router = APIRouter(prefix='/api/campaigns', tags=['campaigns'])
@@ -25,7 +25,10 @@ async def create(body: CampaignInput):
 
 @router.get('/{campaign_id}', response_model=Campaign, responses=errors(404))
 async def get(campaign_id: str):
-    return campaigns.summary(campaign_id)
+    summary = campaigns.summary(campaign_id)
+    # The frontend polls this route, so it is where a stalled run is noticed and restarted.
+    await scheduler.recover(summary)
+    return summary
 
 
 @router.get('/{campaign_id}/events', response_class=StreamingResponse, responses={200: {'content': {'text/event-stream': {}}}, **errors(404)}, summary='Run events (Server-Sent Events)')

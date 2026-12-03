@@ -46,6 +46,8 @@ class Settings:
     creem_webhook_secret: str | None
     creem_test_mode: bool
     creem_topup_product_id: str | None
+    run_secret: str
+    self_base_url: str
 
     def missing_provider_keys(self):
         keys = {'KEENABLE_API_KEY': self.keenable_api_key, 'BUILTWITH_API_KEY': self.builtwith_api_key, 'VERDA_API_KEY': self.verda_api_key}
@@ -83,4 +85,17 @@ def settings() -> Settings:
         creem_webhook_secret=os.getenv('CREEM_WEBHOOK_SECRET') or None,
         creem_test_mode=os.getenv('CREEM_TEST_MODE') == 'true',
         creem_topup_product_id=os.getenv('CREEM_TOPUP_PRODUCT_ID') or None,
+        # Signs internal run requests. Falls back to other server-only secrets so a deployment
+        # without RUN_SECRET still works; set RUN_SECRET to keep it independent of them.
+        run_secret=os.getenv('RUN_SECRET') or os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL') or os.getenv('CREEM_API_KEY') or '',
+        self_base_url=_self_base_url(),
     )
+
+
+def _self_base_url():
+    """Where this deployment answers /api: the first frontend origin, else Vercel's own URL."""
+    origins = _list('FRONTEND_ORIGINS', '')
+    if origins:
+        return origins[0].rstrip('/')
+    host = os.getenv('VERCEL_PROJECT_PRODUCTION_URL') or os.getenv('VERCEL_URL')
+    return f'https://{host}' if host else ''
