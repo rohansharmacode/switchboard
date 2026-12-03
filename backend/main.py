@@ -249,8 +249,9 @@ async def run(campaign_id):
             names = await providers.discover_competitors(product_url, search_results)
             emit(campaign_id, 'competitors', 'llm_step', 'Identified competitor names from search evidence', 'llm')
             targeted = []
-            for name in names:
-                result = await providers.keenable_search(f'{name} official pricing')
+            # The searches are independent, so run them together; events keep their order.
+            results = await asyncio.gather(*(providers.keenable_search(f'{name} official pricing') for name in names))
+            for name, result in zip(names, results):
                 emit(campaign_id, 'competitors', 'search', f'Searched official pricing for {name}', 'keenable')
                 emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
                 targeted.extend(result.get('results', []) if isinstance(result, dict) else [])
@@ -266,13 +267,15 @@ async def run(campaign_id):
                 raise providers.ProviderError('Keenable result has no pricing URL')
             competitor_domain = urlparse(pricing_url).hostname
             name = competitor_domain.split('.')[0].title()
-            current_response = await providers.keenable_fetch(pricing_url)
+            current_response, prior = await asyncio.gather(
+                providers.keenable_fetch(pricing_url),
+                providers.keenable_search(pricing_url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01')),
+            )
             current = first_result(current_response)
             if not current or current.get('error'):
                 raise providers.ProviderError('Keenable could not fetch the pricing page')
             emit(campaign_id, 'triggers', 'fetch', f'Fetched {pricing_url}', 'keenable')
             emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
-            prior = await providers.keenable_search(pricing_url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01'))
             emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
             emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
             historical = first_result(prior)
@@ -327,42 +330,50 @@ async def run(campaign_id):
             records = listing.get('Results') or []
             if isinstance(records, dict):
                 records = records.get('R11') or records.get('R9') or []
-            for item in records[:10]:
-                with store.db() as c:
-                    if c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0] >= max_leads():
-                        break
-                if not isinstance(item, dict) or not item.get('D'):
-                    continue
-                domain = item['D']
-                if not item.get('FD') or not item.get('LD'):
-                    continue
-                prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
-                with store.db() as c:
-                    if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
+            # Start the evidence searches for the leads we will likely keep, all at once.
+            likely = [i['D'] for i in records[:10] if isinstance(i, dict) and i.get('D') and i.get('FD') and i.get('LD')][:max_leads()]
+            evidence_tasks = {d: asyncio.ensure_future(providers.keenable_search(f'{d} {name} alternative complaint')) for d in likely}
+            try:
+                for item in records[:10]:
+                    with store.db() as c:
+                        if c.execute('SELECT COUNT(*) FROM prospects WHERE campaign_id=?', (campaign_id,)).fetchone()[0] >= max_leads():
+                            break
+                    if not isinstance(item, dict) or not item.get('D'):
                         continue
-                first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
-                last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
-                evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).isoformat().replace('+00:00', 'Z')}
-                age_days = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days
-                recent = 0 <= age_days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
-                evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
-                emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
-                emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')
-                found = first_result(evidence_search)
-                if isinstance(found, dict) and found.get('url') and found.get('snippet') and capture(found):
-                    evidence2 = {'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)}
-                    evidence_items = [evidence, evidence2]
-                else:
-                    evidence_items = [evidence]
-                prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else LEAD_CREDITS}
-                def record_lead(c):
-                    store.ledger(c, 'charge', LEAD_CREDITS, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
-                    if not recent:
-                        store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
-                    c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
-                await charge_with(campaign_id, LEAD_CREDITS, f'charge:{prospect_id}', record_lead)
-                emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -LEAD_CREDITS, event_type='prospect')
-                emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
+                    domain = item['D']
+                    if not item.get('FD') or not item.get('LD'):
+                        continue
+                    prospect_id = 'pro_' + uuid.uuid5(uuid.NAMESPACE_URL, campaign_id + ':' + domain).hex[:16]
+                    with store.db() as c:
+                        if c.execute('SELECT 1 FROM prospects WHERE id=?', (prospect_id,)).fetchone():
+                            continue
+                    first = datetime.fromtimestamp(int(item.get('FD') or 0), timezone.utc).date().isoformat()
+                    last = datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).date().isoformat()
+                    evidence = {'id': store.uid('evd'), 'kind': 'other', 'source': 'builtwith', 'quote': None, 'url': f'https://builtwith.com/{domain}', 'acquired_at': datetime.fromtimestamp(int(item.get('LD') or 0), timezone.utc).isoformat().replace('+00:00', 'Z')}
+                    age_days = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days
+                    recent = 0 <= age_days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
+                    task = evidence_tasks.pop(domain, None)
+                    evidence_search = await task if task else await providers.keenable_search(f'{domain} {name} alternative complaint')
+                    emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
+                    emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')
+                    found = first_result(evidence_search)
+                    if isinstance(found, dict) and found.get('url') and found.get('snippet') and capture(found):
+                        evidence2 = {'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)}
+                        evidence_items = [evidence, evidence2]
+                    else:
+                        evidence_items = [evidence]
+                    prospect = {'id': prospect_id, 'company': domain.split('.')[0].title(), 'domain': domain, 'competitor_used': competitor_domain, 'trigger_id': triggers[0]['id'] if triggers else None, 'tech': [{'name': name, 'first_seen': first, 'last_seen': last}], 'intent_score': 60 if recent else 20, 'evidence': evidence_items, 'status': 'qualified' if recent else 'unqualified', 'qualified': recent, 'disqualify_reason': None if recent else 'Technology detection is stale', 'credits_refunded': 0 if recent else LEAD_CREDITS}
+                    def record_lead(c):
+                        store.ledger(c, 'charge', LEAD_CREDITS, f'charge:{prospect_id}', campaign_id, prospect_id, 'lead')
+                        if not recent:
+                            store.ledger(c, 'refund', LEAD_CREDITS, f'refund:{prospect_id}', campaign_id, prospect_id, 'lead_refund')
+                        c.execute('INSERT OR IGNORE INTO prospects VALUES(?,?,?)', (prospect_id, campaign_id, json.dumps(prospect)))
+                    await charge_with(campaign_id, LEAD_CREDITS, f'charge:{prospect_id}', record_lead)
+                    emit(campaign_id, 'prospects', 'prospect', f'Qualified {domain}' if recent else f'Refunded {domain}', 'builtwith', 0 if not recent else -LEAD_CREDITS, event_type='prospect')
+                    emit(campaign_id, 'prospects', 'counters', 'Credit ledger updated')
+            finally:
+                for task in evidence_tasks.values():
+                    task.cancel()
         with store.db() as c:
             c.execute("UPDATE campaigns SET status='done' WHERE id=?", (campaign_id,))
         emit(campaign_id, 'done', 'done', 'Campaign complete', event_type='done')
