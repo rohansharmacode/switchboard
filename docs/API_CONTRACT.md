@@ -57,7 +57,7 @@ Response: `Campaign`. Used on reload and for the ROI panel. Includes `roi` when 
 Response: `{ "credits_min": 120, "credits_max": 260, "basis": "price list x expected calls" }`. The start button shows this as an estimate.
 
 ### GET /api/campaigns/:id/events (Server-Sent Events)
-`Content-Type: text/event-stream`. One `RunEvent` per `data:` line. Each event has an `id:` line so the browser can resume with `Last-Event-ID`.
+`Content-Type: text/event-stream`. One `RunEvent` per `data:` line. Each event has an `id:` line. On reconnect the frontend opens `/events?last_event_id=<id>`; the backend sends only later events (also accept the `Last-Event-ID` header).
 
 ```json
 {
