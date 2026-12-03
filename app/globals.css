@@ -11,7 +11,13 @@
   Token names from v1 are kept so every screen follows the new values.
 */
 
+/*
+  v3 adds a dark theme. Both themes are plain variable sets keyed on
+  data-theme on <html>; an inline script in app/layout.tsx stamps it before
+  paint. Dark is the default. Every component reads roles, never hex.
+*/
 :root {
+  color-scheme: light;
   /* Surfaces */
   --page: #fafafa; /* canvas behind panels */
   --paper: #ffffff; /* panels and cards */
@@ -33,31 +39,61 @@
   --accent-fill-hover: #1e3a8a;
   --accent-ink: #ffffff;
   --accent-soft: #eff6ff; /* active row, selected chip */
+  --accent-tint: #dbeafe; /* icon wells */
   --accent-line: #bfdbfe; /* active borders, rail track fill edge */
 
-  /* One colour per source. Text colours pass 4.5:1 on white; bg is the pill tint. */
-  --src-keenable: #2563eb;
+  /* One colour per source. Text colours pass 4.5:1 on the panel; bg is the pill tint.
+     The --viz-* fills are the validated categorical steps for marks. */
+  --src-keenable: #1d4ed8;
   --src-keenable-bg: #eff6ff;
-  --src-builtwith: #7c3aed;
-  --src-builtwith-bg: #f5f3ff;
+  --src-builtwith: #0f766e;
+  --src-builtwith-bg: #f0fdfa;
   --src-creem: #c2410c;
   --src-creem-bg: #fff7ed;
-  --src-llm: #15803d;
-  --src-llm-bg: #f0fdf4;
+  --src-llm: #6d28d9;
+  --src-llm-bg: #f5f3ff;
   --src-system: #525252;
   --src-system-bg: #f5f5f5;
+
+  /* Categorical marks, fixed order (validated, adjacent pairs, light surface). */
+  --viz-1: #257de0; /* blue: keenable */
+  --viz-2: #f47230; /* orange: creem */
+  --viz-3: #00b894; /* aqua: builtwith */
+  --viz-4: #f2a600; /* yellow */
+  --viz-5: #ee7fac; /* magenta */
+  --viz-6: #6a4ce2; /* violet: llm */
+  --viz-neutral: #a3a3a3; /* system, other */
+  --viz-track: #f0f0f0; /* empty ring and bar tracks */
+  --viz-grid: #ededed; /* gridlines */
+  /* Sequential blue, near zero to max */
+  --seq-0: #f3f7fd;
+  --seq-1: #cce3fd;
+  --seq-2: #9dc8f7;
+  --seq-3: #519ced;
+  --seq-4: #2370cd;
+  --seq-5: #0f4a96;
 
   /* Semantic, AA on white */
   --good: #15803d;
   --good-bg: #f0fdf4;
+  --good-tint: #dcfce7;
   --bad: #dc2626;
+  --bad-strong: #b91c1c;
   --bad-bg: #fef2f2;
+  --bad-tint: #fee2e2;
   --warn: #b45309;
   --warn-bg: #fef3c7;
+  --warn-tint: #ffedd5;
+  /* Status marks in charts */
+  --status-good: #16a34a;
+  --status-warn: #e19a0c;
+  --status-bad: #e5484d;
+  --status-info: #2563eb;
 
   /* Backgrounds for hero areas */
   --grid-dot: #d4d4d4;
   --grid-line: rgb(0 0 0 / 0.045);
+  --shimmer-hi: #ececec;
 
   /* Only floating layers (palette, tooltip, toast, menus) get a shadow. */
   --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.18);
@@ -70,7 +106,81 @@
   /* Layout */
   --sidenav-w: 248px;
   --header-h: 64px;
-  --content-max: 1360px;
+  --content-max: 1480px;
+}
+
+/* Dark: graphite canvas, panels lifted one step, hairlines one step above that.
+   ink-3 passes 4.6:1 on the panel. Chart steps are the dark set, validated
+   against the panel surface, not an automatic flip of the light ones. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0c0e11;
+  --paper: #13161a;
+  --paper-2: #1a1e23;
+  --paper-3: #171a1f;
+
+  --ink: #ededef;
+  --ink-2: #a9aeb6;
+  --ink-3: #868c95;
+  --rule: #333941;
+  --rule-soft: #252a31;
+  --rule-faint: #1d2127;
+
+  --accent: #5b9bff;
+  --accent-fill: #2f6fe4;
+  --accent-fill-hover: #3f7ff0;
+  --accent-ink: #ffffff;
+  --accent-soft: #14213a;
+  --accent-tint: #1a2c4d;
+  --accent-line: #24447a;
+
+  --src-keenable: #6aa8ff;
+  --src-keenable-bg: #14213a;
+  --src-builtwith: #2fcfae;
+  --src-builtwith-bg: #0f2a26;
+  --src-creem: #ff8f57;
+  --src-creem-bg: #2d1a10;
+  --src-llm: #ab9cf5;
+  --src-llm-bg: #1f1a38;
+  --src-system: #a9aeb6;
+  --src-system-bg: #1d2127;
+
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-4: #d28e05;
+  --viz-5: #e24d8b;
+  --viz-6: #9887ef;
+  --viz-neutral: #5d636c;
+  --viz-track: #222730;
+  --viz-grid: #1f242a;
+  --seq-0: #161b23;
+  --seq-1: #15294a;
+  --seq-2: #1b4a8c;
+  --seq-3: #2370cd;
+  --seq-4: #519ced;
+  --seq-5: #9dc8f7;
+
+  --good: #4ade80;
+  --good-bg: #0f2418;
+  --good-tint: #133020;
+  --bad: #f87171;
+  --bad-strong: #fca5a5;
+  --bad-bg: #2a1214;
+  --bad-tint: #3a1719;
+  --warn: #fbbf24;
+  --warn-bg: #2a200c;
+  --warn-tint: #33240c;
+  --status-good: #22c55e;
+  --status-warn: #f0a92a;
+  --status-bad: #f05a5f;
+  --status-info: #5b9bff;
+
+  --grid-dot: #2a2f36;
+  --grid-line: rgb(255 255 255 / 0.04);
+  --shimmer-hi: #232830;
+
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -12px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
@@ -90,6 +200,19 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-accent-line: var(--accent-line);
+  --color-accent-tint: var(--accent-tint);
+  --color-good-tint: var(--good-tint);
+  --color-bad-tint: var(--bad-tint);
+  --color-bad-strong: var(--bad-strong);
+  --color-warn-tint: var(--warn-tint);
+  --color-viz-1: var(--viz-1);
+  --color-viz-2: var(--viz-2);
+  --color-viz-3: var(--viz-3);
+  --color-viz-4: var(--viz-4);
+  --color-viz-5: var(--viz-5);
+  --color-viz-6: var(--viz-6);
+  --color-viz-neutral: var(--viz-neutral);
+  --color-viz-track: var(--viz-track);
   --color-keenable: var(--src-keenable);
   --color-keenable-bg: var(--src-keenable-bg);
   --color-builtwith: var(--src-builtwith);
@@ -290,7 +413,7 @@ body {
 
   /* Shimmer fill for skeletons */
   .shimmer {
-    background: linear-gradient(90deg, var(--paper-2) 0%, #ececec 40%, var(--paper-2) 80%);
+    background: linear-gradient(90deg, var(--paper-2) 0%, var(--shimmer-hi) 40%, var(--paper-2) 80%);
     background-size: 200% 100%;
     animation: var(--animate-shimmer);
   }
@@ -347,4 +470,14 @@ body {
     animation: none;
     opacity: 0;
   }
+}
+
+/* Charts: one quiet fade on first draw. Reduced motion turns it off above. */
+@keyframes sb-draw {
+  from {
+    opacity: 0;
+  }
+}
+.sb-draw {
+  animation: sb-draw 600ms var(--ease-out) both;
 }
