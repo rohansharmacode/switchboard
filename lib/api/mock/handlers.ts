@@ -149,7 +149,7 @@ export const mockApi: SwitchboardApi = {
       return visibleDraft(rec, draft);
     }),
 
-  getWallet: () => latency(() => ({ balance: getBalance(), ledger: getLedger() })),
+  getWallet: () => latency(() => ({ balance: getBalance(), ledger: getLedger(), packs: PACKS })),
 
   topup: (packId) =>
     latency(() => {
