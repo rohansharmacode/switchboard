@@ -26,71 +26,73 @@
   color-scheme: light;
   --radius: 8px;
 
-  /* Canonical, light */
-  --canvas: #fafafa;
+  /* Canonical, light. Values follow DESIGN_PATTERNS.md (Geist structure, Refero green). */
+  --canvas: #ffffff;
   --panel: #ffffff;
-  --panel-2: #f5f5f5; /* hover fill, inset wells */
-  --line: #e5e5e5;
-  --line-strong: #d4d4d4;
-  --line-faint: #f0f0f0;
+  --panel-2: #f4f4f5; /* raised: hover fill, inset wells */
+  --line: #e5e7eb;
+  --line-strong: #d4d4d8;
+  --line-faint: #f0f0f2;
   --ink: #0a0a0a;
-  --ink-2: #525252; /* 7.8:1 on white */
-  --ink-3: #737373; /* 4.7:1 on white */
-  --accent: #15803d; /* green text, lines, focus: 5.0:1 on white */
-  --accent-strong: #15803d; /* primary button fill */
-  --accent-strong-hover: #166534;
-  --accent-on: #ffffff; /* text on accent-strong */
-  --accent-soft: #f0fdf4; /* selected row, chip */
+  --ink-2: #52525b; /* 7.7:1 on white */
+  --ink-3: #71717a; /* 4.8:1 on white */
+  --accent: #0b7a3b; /* green text, lines, focus: 5.4:1 on white */
+  --accent-strong: #0b7a3b; /* primary fill, white text 5.4:1 */
+  --accent-strong-hover: #096a33;
+  --accent-on: #ffffff;
+  --accent-soft: #f0fdf4; /* selected row, chip, live badge */
   --accent-tint: #dcfce7;
-  --accent-line: #bbf7d0;
-  --danger: #dc2626;
+  --accent-line: #86dba8;
+  --danger: #d92d3a; /* 4.8:1 */
   --danger-strong: #b91c1c;
   --danger-soft: #fef2f2;
   --danger-tint: #fee2e2;
-  --warn: #b45309;
-  --warn-soft: #fef3c7;
-  --warn-tint: #ffedd5;
+  --warn: #a16207; /* 4.9:1 */
+  --warn-soft: #fef9c3;
+  --warn-tint: #fef08a;
 
-  /* Green shades for charts and bars, strongest first, then neutral. */
-  --viz-1: #16a34a;
-  --viz-2: #4ade80;
-  --viz-3: #86efac;
-  --viz-4: #bbf7d0;
-  --viz-neutral: #a3a3a3;
-  --viz-track: #f0f0f0;
-  --viz-grid: #ededed;
+  /* Green shades for bars and the one chart, strongest first, then neutral. */
+  --viz-1: #0b7a3b;
+  --viz-2: #2fb36a;
+  --viz-3: #86dba8;
+  --viz-4: #c9f0d8;
+  --viz-neutral: #a1a1aa;
+  --viz-track: #f0f0f2;
+  --viz-grid: #ededf0;
 }
 
+/* Dark: true black canvas, Refero electric green #00fe6b, charcoal raised #1a1a1a,
+   edge #282828. ink-3 5.7:1 on the panel, 5.0:1 on raised. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --canvas: #000000;
   --panel: #0a0a0a;
-  --panel-2: #141414;
-  --line: #1f1f1f;
-  --line-strong: #2e2e2e;
-  --line-faint: #171717;
-  --ink: #f5f5f5;
-  --ink-2: #a3a3a3; /* 8.4:1 on the panel */
-  --ink-3: #8a8a8a; /* 5.9:1 on the panel */
-  --accent: #22c55e; /* 8.9:1 on black */
-  --accent-strong: #22c55e;
-  --accent-strong-hover: #4ade80;
-  --accent-on: #000000;
-  --accent-soft: #0a1f12;
-  --accent-tint: #0f2e1a;
-  --accent-line: #14532d;
-  --danger: #f87171;
-  --danger-strong: #fca5a5;
-  --danger-soft: #1f0b0b;
-  --danger-tint: #2e1010;
-  --warn: #fbbf24;
-  --warn-soft: #1f1806;
-  --warn-tint: #2a1f08;
+  --panel-2: #1a1a1a;
+  --line: #282828;
+  --line-strong: #383838;
+  --line-faint: #1a1a1a;
+  --ink: #ededed;
+  --ink-2: #a1a1a1; /* 7.7:1 on the panel */
+  --ink-3: #8a8a8a;
+  --accent: #00fe6b; /* 14.5:1 on the panel */
+  --accent-strong: #00fe6b;
+  --accent-strong-hover: #63e689;
+  --accent-on: #05070b;
+  --accent-soft: #001a0b;
+  --accent-tint: #002a12;
+  --accent-line: #00662b;
+  --danger: #ff5a5f;
+  --danger-strong: #ff8a8d;
+  --danger-soft: #1f0a0b;
+  --danger-tint: #2e1011;
+  --warn: #f5b544;
+  --warn-soft: #1f1606;
+  --warn-tint: #2c1f08;
 
-  --viz-1: #22c55e;
-  --viz-2: #16a34a;
-  --viz-3: #15803d;
-  --viz-4: #14532d;
+  --viz-1: #00fe6b;
+  --viz-2: #2fbf68;
+  --viz-3: #1f7a45;
+  --viz-4: #144d2c;
   --viz-neutral: #525252;
   --viz-track: #1a1a1a;
   --viz-grid: #161616;
@@ -147,10 +149,12 @@
   --shimmer-hi: var(--line);
   --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px -12px rgb(0 0 0 / 0.22);
 
-  /* Motion */
+  /* Motion (DESIGN_PATTERNS.md section 2) */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-fast: 120ms;
-  --dur-base: 220ms;
+  --dur-base: 200ms;
+  --dur-panel: 280ms;
+  --dur-tick: 700ms;
 
   /* Layout */
   --sidenav-w: 248px;
@@ -474,4 +478,17 @@ body {
 }
 .sb-draw {
   animation: sb-draw 600ms var(--ease-out) both;
+}
+
+/* Card hover: no lift shadow. The edge turns accent and a faint accent ring appears. */
+@utility card-hover {
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+  &:hover,
+  &:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
 }

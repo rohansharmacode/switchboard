@@ -1,40 +1,70 @@
 import { describe, expect, it } from "vitest";
-import type { LedgerEntry } from "@/lib/api/types";
-import { foldSlices, intentBands, runningBalance, spendByAction } from "../derive";
+import type { Competitor, Prospect, Trigger } from "@/lib/api/types";
+import { biggestChange, daysSince, summarize, windowFor } from "../derive";
 
-const row = (action: string, credits: number, kind: LedgerEntry["kind"], ts: string): LedgerEntry => ({ action, credits, kind, ts });
+const NOW = Date.parse("2026-12-03T15:00:00Z");
 
-describe("console derivations", () => {
-  // The API lists the ledger newest first.
-  const ledger: LedgerEntry[] = [
-    row("topup_pack_500", 500, "topup", "2026-12-03T12:03:00Z"),
-    row("qualify_prospect", 5, "refund", "2026-12-03T12:02:00Z"),
-    row("qualify_prospect", -5, "debit", "2026-12-03T12:01:00Z"),
-    row("keenable_search", -1, "debit", "2026-12-03T12:00:00Z"),
-  ];
+const trig = (id: string, type: Trigger["type"], effective: string | null, after = "2026-01-01T00:00:00Z"): Trigger => ({
+  id,
+  type,
+  magnitude_text: id,
+  effective_date: effective,
+  before_quote: "a",
+  after_quote: "b",
+  before_acquired_at: "2025-12-01T00:00:00Z",
+  after_acquired_at: after,
+  source_url: "https://example.com",
+});
 
-  it("works the running balance back from the returned balance", () => {
-    const pts = runningBalance(ledger, 619);
-    expect(pts.map((p) => p.y)).toEqual([120, 119, 114, 119, 619]);
-    expect(pts[pts.length - 1].y).toBe(619);
+const comp = (name: string, triggers: Trigger[]): Competitor => ({
+  name,
+  domain: `${name}.com`,
+  pricing_summary: "",
+  triggers,
+  history_available: true,
+});
+
+const pro = (domain: string, score: number, status: Prospect["status"]): Prospect => ({
+  id: `${domain}-${score}`,
+  company: "Co",
+  domain: "co.example.com",
+  competitor_used: domain,
+  tech: [],
+  intent_score: score,
+  evidence: [],
+  status,
+  credits_refunded: 0,
+});
+
+describe("console window rules", () => {
+  it("counts days from the effective date, else the after capture", () => {
+    expect(daysSince(trig("t", "price_increase", "2026-10-15"), NOW)).toBe(49);
+    expect(daysSince(trig("t", "price_increase", null, "2026-12-01T09:00:00Z"), NOW)).toBe(2);
+    expect(daysSince(trig("t", "price_increase", "2026-12-10"), NOW)).toBe(-7);
   });
 
-  it("sums only debits by action", () => {
-    expect(spendByAction(ledger)).toEqual([
-      { key: "qualify_prospect", label: "qualify_prospect", value: 5 },
-      { key: "keenable_search", label: "keenable_search", value: 1 },
-    ]);
+  it("maps days to a window", () => {
+    expect(windowFor(-3)).toBe("act_now");
+    expect(windowFor(60)).toBe("act_now");
+    expect(windowFor(61)).toBe("open");
+    expect(windowFor(121)).toBe("closing");
   });
 
-  it("folds extra slices into one other slice", () => {
-    const s = [1, 2, 3, 4].map((v) => ({ key: `k${v}`, label: `k${v}`, value: v }));
-    const out = foldSlices(s, 3, "Other");
-    expect(out).toHaveLength(3);
-    expect(out[2]).toEqual({ key: "__other", label: "Other", value: 7 });
+  it("leads with a price change over newer terms changes", () => {
+    const t = biggestChange([trig("terms", "terms_change", "2026-11-01", "2026-11-02T00:00:00Z"), trig("price", "price_increase", "2026-09-01")]);
+    expect(t?.id).toBe("price");
   });
 
-  it("counts prospects per intent band", () => {
-    const p = (intent_score: number) => ({ intent_score, status: "new" }) as never;
-    expect(intentBands([p(5), p(19), p(20), p(100)]).map((b) => b.value)).toEqual([2, 1, 0, 0, 1]);
+  it("sorts competitors by urgency and groups their customers", () => {
+    const s = summarize(
+      [comp("old", [trig("o", "price_increase", "2026-06-01")]), comp("none", []), comp("fresh", [trig("f", "limit_cut", "2026-11-20")])],
+      [pro("fresh.com", 40, "new"), pro("fresh.com", 90, "qualified"), pro("old.com", 70, "unqualified")],
+      NOW,
+    );
+    expect(s.map((x) => x.competitor.name)).toEqual(["fresh", "old", "none"]);
+    expect(s[0].status).toBe("act_now");
+    expect(s[0].customers.map((p) => p.intent_score)).toEqual([90, 40]);
+    expect(s[0].qualified).toBe(1);
+    expect(s[2].status).toBe("none");
   });
 });
