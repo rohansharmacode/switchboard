@@ -13,6 +13,7 @@ import { TestModeBadge } from "@/components/shell/TestModeBadge";
 import { AreaChart, ChartPanel } from "@/components/charts";
 import { Panel } from "@/components/wallet/Panel";
 import { VerdaPrivacy } from "@/components/verda/VerdaPrivacy";
+import { ForAgents } from "@/components/agents/ForAgents";
 import { PriceTable } from "@/components/wallet/PriceTable";
 import { KindPill, LedgerTable } from "@/components/wallet/LedgerTable";
 import { runningBalance } from "@/components/wallet/ledgerMath";
@@ -217,6 +218,7 @@ export default function WalletPage() {
       ) : (
         <Dashboard data={wallet.data} labels={labels} prices={pricing.data ?? []} />
       )}
+      <ForAgents className="xl:col-span-12" />
       <VerdaPrivacy className="xl:col-span-12" />
     </div>
   );

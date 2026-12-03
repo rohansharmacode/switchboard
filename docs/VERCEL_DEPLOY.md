@@ -26,7 +26,7 @@ The workflow reads deployment environment variables from Vercel during `vercel p
 | `POSTGRES_URL` or `DATABASE_URL` | Supabase transaction-pooler PostgreSQL connection string. Marketplace integration normally injects `POSTGRES_URL`. |
 | `KEENABLE_API_KEY` | Existing Keenable key from local `backend/.env`. |
 | `BUILTWITH_API_KEY` | Existing BuiltWith key from local `backend/.env`. |
-| `ANTHROPIC_API_KEY` | Existing Anthropic key; use the correctly spelled name on Vercel. |
+| `VERDA_API_KEY` | Verda inference key (already set in the Vercel project for the frontend `/api/llm` routes; the backend reads the same variable). |
 | `CREEM_API_KEY` | Existing Creem **test-mode** API key. |
 | `CREEM_TOPUP_PRODUCT_ID` | Existing 500-credit test product ID. |
 | `CREEM_TEST_MODE` | `true` while using test checkout. |
