@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import type { Counters, RunEvent } from "@/lib/api/types";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -22,6 +22,8 @@ type Props = {
   events: RunEvent[];
   counters: Counters | null;
   done: boolean;
+  /** The run ended with an error: stages after the failing one are not shown as complete. */
+  failed?: boolean;
   running: boolean;
   statusText: string;
   tone: DotTone;
@@ -31,7 +33,7 @@ type Props = {
  * Compact run progress: status, one progress bar, six stage cells with their
  * step count and credits, then the stream counters in one row.
  */
-export function RunProgress({ campaignId, events, counters, done, running, statusText, tone }: Props) {
+export function RunProgress({ campaignId, events, counters, done, failed = false, running, statusText, tone }: Props) {
   const r = copy.run;
   const steps = new Map<RailStage, number>();
   const spent = new Map<RailStage, number>();
@@ -43,7 +45,11 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
     if (e.credits_delta > 0) back.set(s, (back.get(s) ?? 0) + e.credits_delta);
   }
   const latest = events.length ? RAIL.indexOf(RAIL_OF[events[events.length - 1].stage]) : -1;
-  const finished = done ? RAIL.length : Math.max(0, latest);
+  // The error event sits in the done stage; the run actually stopped in the last stage that did work.
+  const lastWork = failed ? [...events].reverse().find((e) => e.stage !== "done") : undefined;
+  const failedAt = failed ? (lastWork ? RAIL.indexOf(RAIL_OF[lastWork.stage]) : 0) : -1;
+  const complete = done && !failed;
+  const finished = complete ? RAIL.length : failed ? failedAt : Math.max(0, latest);
   const refunds = events.filter((e) => e.credits_delta > 0);
   const refunded = refunds.reduce((s, e) => s + e.credits_delta, 0);
   const hasLlm = counters?.llm_calls !== undefined || counters?.llm_cost_usd !== undefined;
@@ -56,7 +62,7 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
           {statusText}
         </p>
         <span className="num font-mono text-small text-ink-3">{r.stagesOf(finished, RAIL.length)}</span>
-        {done && (
+        {complete && (
           <Link href={`/c/${campaignId}/competitors`} className={cn(buttonVariants({ variant: "primary" }), "group ml-auto")}>
             {copy.campaign.seeTriggers}
             <ArrowRight aria-hidden className="transition-transform group-hover:translate-x-0.5" />
@@ -66,14 +72,15 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
 
       <div className="px-5">
         <div aria-hidden className="h-1.5 overflow-hidden rounded-box bg-paper-2">
-          <div className="h-full bg-accent transition-[width] duration-500" style={{ width: `${(finished / RAIL.length) * 100}%` }} />
+          <div className={cn("h-full transition-[width] duration-500", failed ? "bg-bad" : "bg-accent")} style={{ width: `${((failed ? failedAt + 1 : finished) / RAIL.length) * 100}%` }} />
         </div>
       </div>
 
       <ol aria-label={r.railTitle} className="grid grid-cols-2 gap-2 px-5 py-4 sm:grid-cols-3 lg:grid-cols-6">
         {RAIL.map((stage, i) => {
-          const isDone = done || i < latest;
-          const isActive = !done && i === latest;
+          const isFailed = i === failedAt;
+          const isDone = complete || (failed ? i < failedAt : i < latest);
+          const isActive = !done && !failed && i === latest;
           const n = steps.get(stage) ?? 0;
           return (
             <li
@@ -81,7 +88,7 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
               aria-current={isActive ? "step" : undefined}
               className={cn(
                 "flex min-w-0 flex-col gap-1.5 rounded-box border px-3 py-2.5",
-                isActive ? "border-accent bg-accent-soft" : "border-rule-soft",
+                isActive ? "border-accent bg-accent-soft" : isFailed ? "border-bad/40" : "border-rule-soft",
               )}
             >
               <span className="flex items-center gap-2">
@@ -89,12 +96,12 @@ export function RunProgress({ campaignId, events, counters, done, running, statu
                   aria-hidden
                   className={cn(
                     "grid size-5 shrink-0 place-items-center rounded-box font-mono text-micro",
-                    isDone ? "bg-accent text-accent-ink" : isActive ? "border border-accent text-accent" : "border border-rule-soft text-ink-3",
+                    isDone ? "bg-accent text-accent-ink" : isFailed ? "bg-bad text-paper" : isActive ? "border border-accent text-accent" : "border border-rule-soft text-ink-3",
                   )}
                 >
-                  {isDone ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+                  {isDone ? <Check className="size-3" strokeWidth={3} /> : isFailed ? <X className="size-3" strokeWidth={3} /> : i + 1}
                 </span>
-                <span className={cn("truncate text-small font-semibold", isDone || isActive ? "text-ink" : "text-ink-3")}>
+                <span className={cn("truncate text-small font-semibold", isDone || isActive || isFailed ? "text-ink" : "text-ink-3")}>
                   {r.stages[stage]}
                 </span>
               </span>

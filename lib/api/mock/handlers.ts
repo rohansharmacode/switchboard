@@ -96,6 +96,8 @@ export const mockApi: SwitchboardApi = {
 
   listCampaigns: () => latency(() => [...created].reverse().map((rec) => ({ ...rec.campaign }))),
 
+  rerunCampaign: (id) => mockApi.createCampaign({ product_url: mustGet(id).campaign.product_url ?? "" }),
+
   getCampaign: (id) => latency(() => ({ ...mustGet(id).campaign })),
 
   getCompetitors: (id) =>
