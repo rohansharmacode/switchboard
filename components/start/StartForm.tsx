@@ -72,7 +72,7 @@ function PresetCard({ preset, selected, onPick }: { preset: Preset; selected: bo
       )}
     >
       <div className="flex items-center gap-3">
-        <CompanyLogo domain={PRESET_URLS[preset]} name={copy.start.presets[preset]} size={36} />
+        <CompanyLogo domain={PRESET_URLS[preset]} name={copy.start.presets[preset]} size={27} />
         <div className="min-w-0 flex-1">
           <p className="text-small font-semibold text-ink">{copy.start.presets[preset]}</p>
           <p className="text-label text-ink-3">{info.category}</p>

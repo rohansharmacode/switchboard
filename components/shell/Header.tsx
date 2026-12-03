@@ -32,7 +32,7 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
     <header className="sticky top-0 z-30 border-b border-rule-soft bg-paper/85 backdrop-blur-md lg:rounded-t-large">
       <div className="mx-auto flex h-[var(--header-h)] max-w-[var(--content-max)] items-center gap-4 px-6 lg:px-8">
         <Link href="/" aria-label={copy.shell.productName} className="lg:hidden">
-          <LogoMark size={28} />
+          <LogoMark size={21} />
         </Link>
         <Breadcrumb />
         <div className="ml-auto flex items-center gap-3">

@@ -124,7 +124,7 @@ function CompetitorList({ campaignId, pathname }: { campaignId: string; pathname
               aria-current={active ? "page" : undefined}
               className={cn(ROW, active ? ROW_ACTIVE : ROW_IDLE)}
             >
-              <CompanyLogo domain={c.domain} name={c.name} size={24} />
+              <CompanyLogo domain={c.domain} name={c.name} size={18} />
               <span className="truncate">{c.name}</span>
             </Link>
           </li>
