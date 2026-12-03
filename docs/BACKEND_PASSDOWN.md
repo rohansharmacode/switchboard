@@ -212,10 +212,12 @@ Creating checkouts: pass `metadata` and `request_id` too, but rely on the `Check
 
 - [ ] Demo competitors chosen where a Time Machine snapshot with a real price change exists
 - [x] Confirmed Keenable search timestamps are optional; missing historical timestamps suppress dated triggers
-- [x] Creem test-mode checkout create and authenticated lookup verified; webhook is optional for the polling flow
-- [ ] End-to-end credit checkout paid → wallet balance and `paid` event visible on screen
+- [x] Creem test-mode checkout create, completed checkout lookup, and one-time wallet credit verified; webhook is optional for the polling flow
+- [x] Real test credit checkout paid → wallet balance credited once and shown in the frontend
+- [ ] Live mid-run top-up → `paid` on campaign stream and resumed run
 - [ ] Simulate-paid offer fallback deferred with discount offers
-- [x] 402 → top-up → resume tested locally with a signed webhook and with authenticated checkout reconciliation; real test payment remains to be verified
+- [x] 402 → top-up → resume tested locally with a signed webhook and authenticated checkout reconciliation
+- [x] SSE replay after `Last-Event-ID` verified on a completed live run
 - [ ] SSE survives 5+ minutes on the production host (no cut-off)
 - [ ] CORS works from production and preview URLs
 
