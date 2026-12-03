@@ -75,7 +75,7 @@ export function ChartTooltip({
       className="pointer-events-none absolute z-20 min-w-36 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-box border border-rule bg-paper px-3 py-2 text-label text-ink"
       style={{ left: x, top: y }}
     >
-      <p className="mb-1 font-mono text-micro tracking-wide text-ink-3 uppercase">{title}</p>
+      <p className="mb-1 text-label text-ink-3">{title}</p>
       {rows.map((r, i) => (
         <p key={i} className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-ink-2">
@@ -112,7 +112,7 @@ export function ChartTable({ title, rows }: { title: string; rows: { label: stri
   );
 }
 
-/** Hairline panel with a mono uppercase title, an optional aside and a hint line. */
+/** Hairline panel with a sentence case title, an optional aside and a hint line. */
 export function ChartPanel({
   title,
   hint,
@@ -130,7 +130,7 @@ export function ChartPanel({
     <section aria-label={title} className={cn("flex min-w-0 flex-col gap-3 rounded-card border border-rule-soft bg-paper p-4", className)}>
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="font-mono text-micro font-medium tracking-wide text-ink-2 uppercase">{title}</h2>
+          <h2 className="text-label font-medium text-ink-2">{title}</h2>
           {hint && <p className="text-label text-ink-3">{hint}</p>}
         </div>
         {aside}

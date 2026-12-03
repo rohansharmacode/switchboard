@@ -13,7 +13,7 @@ const text = copy.competitorTabs.differences;
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 export const panelClass = "rounded-[var(--radius)] border border-line bg-panel transition-colors duration-200 hover:border-line-strong";
-export const labelClass = "font-mono text-micro font-medium uppercase tracking-[0.08em] text-ink-3";
+export const labelClass = "text-label font-medium text-ink-3";
 
 /** Before line keeps removed words, struck through. After line marks added words on the accent tint. */
 function QuoteDiff({ trigger }: { trigger: Trigger }) {

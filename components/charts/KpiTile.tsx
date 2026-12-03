@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 
 /**
- * One headline number: mono uppercase label, big value, a sub-line that says
+ * One headline number: sentence case label, big value, a sub-line that says
  * where the number comes from, and an optional mini ring or sparkline.
  * Never pass a delta the API did not return.
  */
@@ -25,7 +25,7 @@ export function KpiTile({
   return (
     <div className={cn("flex min-w-0 flex-col gap-2 bg-paper px-4 py-3.5", className)}>
       <div className="flex items-start justify-between gap-3">
-        <p className="font-mono text-micro font-medium tracking-wide text-ink-3 uppercase">{label}</p>
+        <p className="text-label font-medium text-ink-3">{label}</p>
         {visual && <div className="shrink-0">{visual}</div>}
       </div>
       <p className="flex items-baseline gap-1.5">

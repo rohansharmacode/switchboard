@@ -255,7 +255,7 @@ export function RoiWidget({ campaignId, replay }: { campaignId: string; replay: 
             <dt className="truncate text-label text-ink-3">
               {cell.label}
               {i === 3 && roi?.pipeline_value_is_estimate && roi.pipeline_value && (
-                <span className="ml-1.5 font-mono text-micro text-warn uppercase">{copy.roi.estimate}</span>
+                <span className="ml-1.5 font-mono text-micro text-warn">{copy.roi.estimate}</span>
               )}
             </dt>
             <dd className={cn(cell.value ? "num font-mono text-title font-medium text-ink" : "text-small text-ink-3")}>

@@ -98,7 +98,6 @@ export function CompetitorTabs({
                   <span>{c.name}</span>
                   {w?.status === "act_now" && (
                     <span aria-hidden className="relative inline-flex size-1.5">
-                      <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-50 [animation-duration:1.8s] motion-reduce:hidden" />
                       <span className="relative size-1.5 rounded-full bg-accent" />
                     </span>
                   )}

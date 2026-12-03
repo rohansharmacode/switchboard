@@ -44,7 +44,7 @@ export function StageGroup({ stage, events, active = false }: StageGroupProps) {
         <span className="num font-mono text-micro text-ink-3">{String(index).padStart(2, "0")}</span>
         <h3 className="text-small font-semibold">{STAGE_LABEL[stage]}</h3>
         {active && (
-          <span className="inline-flex h-6 items-center gap-2 rounded-chip bg-accent-soft px-2 font-mono text-micro tracking-[0.06em] text-accent uppercase">
+          <span className="inline-flex h-6 items-center gap-2 rounded-chip bg-accent-soft px-2 font-mono text-micro text-accent">
             <StatusDot tone="live" pulse />
             {copy.run.running}
           </span>

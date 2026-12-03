@@ -258,7 +258,7 @@ function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: s
 
       <div className="mt-auto px-3 pt-4">
         <Tip content={copy.shell.apiModeTooltip} side="right">
-          <span className="inline-flex items-center gap-2 font-mono text-micro tracking-[0.06em] text-ink-2 uppercase">
+          <span className="inline-flex items-center gap-2 font-mono text-micro text-ink-2">
             <StatusDot tone={API_MODE === "live" ? "good" : "warn"} />
             {copy.shell.apiMode[API_MODE]}
           </span>
