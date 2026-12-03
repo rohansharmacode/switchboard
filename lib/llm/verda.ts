@@ -128,10 +128,11 @@ async function streamOnce(
   system: string,
   user: string,
   tool: Anthropic.Tool,
+  maxTokens: number,
 ): Promise<Anthropic.Message> {
   const params: Anthropic.MessageStreamParams = {
     model,
-    max_tokens: MAX_TOKENS,
+    max_tokens: maxTokens,
     system,
     messages: [{ role: "user", content: user }],
     tools: [tool],
@@ -143,23 +144,29 @@ async function streamOnce(
   return client.messages.stream(params).finalMessage();
 }
 
+type CallOptions = { maxTokens: number; useFallback: boolean };
+
 /** One model call with fallback. Returns the message and the model that answered. */
 async function callWithFallback(
   client: VerdaClient,
   system: string,
   user: string,
   tool: Anthropic.Tool,
+  opts: CallOptions,
 ): Promise<{ message: Anthropic.Message; model: string }> {
   const { model, fallback } = llmConfig();
   try {
-    return { message: await streamOnce(client, model, system, user, tool), model };
+    return { message: await streamOnce(client, model, system, user, tool, opts.maxTokens), model };
   } catch (err) {
-    if (!shouldFallBack(err) || fallback === model) {
+    if (!opts.useFallback || !shouldFallBack(err) || fallback === model) {
       throw new LlmError("model_failed", `Verda call failed on ${model}`, { cause: err });
     }
     console.warn(`[llm] ${model} failed (${describe(err)}), trying ${fallback}`);
     try {
-      return { message: await streamOnce(client, fallback, system, user, tool), model: fallback };
+      return {
+        message: await streamOnce(client, fallback, system, user, tool, opts.maxTokens),
+        model: fallback,
+      };
     } catch (err2) {
       throw new LlmError("model_failed", `Verda call failed on ${model} and ${fallback}`, {
         cause: err2,
@@ -177,6 +184,8 @@ function describe(err: unknown): string {
  * Ask the model to answer by calling one tool, and validate the tool input
  * with zod. On a missing or bad tool call, retry once, then throw LlmError.
  * Meta counts tokens and cost across every call made, including the retry.
+ * Defaults: max_tokens 8192, fallback on, 2 attempts. The health probe turns
+ * these down to make exactly one small call on the primary model.
  */
 export async function callTool<T>(opts: {
   system: string;
@@ -184,16 +193,24 @@ export async function callTool<T>(opts: {
   tool: Anthropic.Tool;
   schema: ZodType<T>;
   client?: VerdaClient;
+  maxTokens?: number;
+  useFallback?: boolean;
+  attempts?: number;
 }): Promise<LlmResult<T>> {
   const client = opts.client ?? createVerdaClient();
+  const callOpts: CallOptions = {
+    maxTokens: opts.maxTokens ?? MAX_TOKENS,
+    useFallback: opts.useFallback ?? true,
+  };
+  const attempts = opts.attempts ?? 2;
   const system = `${opts.system}\nAnswer only by calling the ${opts.tool.name} tool.`;
   const usage: Usage = { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0 };
   let costMicro: number | null = 0;
   const t0 = Date.now();
   let lastProblem = "";
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { message, model } = await callWithFallback(client, system, opts.user, opts.tool);
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const { message, model } = await callWithFallback(client, system, opts.user, opts.tool, callOpts);
     const callUsage = {
       input_tokens: message.usage?.input_tokens ?? 0,
       output_tokens: message.usage?.output_tokens ?? 0,

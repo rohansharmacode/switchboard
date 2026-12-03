@@ -28,7 +28,7 @@ describe("GET /api/llm/health", () => {
   it("reports not configured with default models and no auth", async () => {
     vi.stubEnv("LLM_MODEL", "");
     vi.stubEnv("LLM_FALLBACK_MODEL", "");
-    const res = await health();
+    const res = await health(new Request("http://localhost/api/llm/health"));
     expect(await res.json()).toEqual({
       provider: "verda",
       configured: false,
@@ -42,7 +42,7 @@ describe("GET /api/llm/health", () => {
     vi.stubEnv("VERDA_API_KEY", "secret-test-key");
     vi.stubEnv("LLM_ROUTE_SECRET", "route-secret");
     vi.stubEnv("LLM_MODEL", "glm-5-4");
-    const res = await health();
+    const res = await health(new Request("http://localhost/api/llm/health"));
     const text = await res.text();
     expect(text).not.toContain("secret-test-key");
     expect(text).not.toContain("route-secret");

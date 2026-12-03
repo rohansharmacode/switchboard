@@ -12,7 +12,7 @@ export function routeAuthEnabled(): boolean {
 
 // Hash both sides so the compare runs on equal-length buffers and its time
 // does not depend on the secret.
-function sameSecret(given: string, secret: string): boolean {
+export function sameSecret(given: string, secret: string): boolean {
   const a = createHash("sha256").update(given).digest();
   const b = createHash("sha256").update(secret).digest();
   return timingSafeEqual(a, b);
