@@ -1,22 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { DropdownMenu } from "radix-ui";
-import { Check, ChevronDown, Plus, Zap } from "lucide-react";
+import { Check, ChevronDown, Coins, Plus, Zap } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Tip } from "@/components/ui/tooltip";
 import { ReplayBadge } from "@/components/shell/ReplayBadge";
-import { useKnownCampaignIds, useOpenCampaignId } from "@/components/shell/recent";
+import { useOpenCampaignId } from "@/components/shell/recent";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useTickUp } from "@/components/ui/use-tick-up";
 import { PRESET_ORDER } from "@/components/start/presets";
-import { useCampaign, useCompetitors, useOutreach, usePricing, useProspects, useRunStream, useWallet } from "@/lib/api/queries";
+import { useCampaign, useCompetitors, useProspects, useWallet } from "@/lib/api/queries";
 import type { Preset } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
-import { PanelGrid } from "./Widget";
-import { KpiStrip } from "./KpiStrip";
-import { BalancePanel, FeedPanel, IntentPanel, LedgerPanel, OutreachPanel, SourcesPanel, SpendPanel, TimelinePanel, TopProspectsPanel } from "./panels";
-import { CampaignsWidget } from "./widgets";
+import { CompetitorCard } from "./CompetitorCard";
+import { isToTake, summarize } from "./derive";
+
+const h = copy.home;
+const nf = new Intl.NumberFormat("en-US");
 
 /** Region-style preset picker, as in a cloud console top bar. */
 function PresetSelect({ value, onChange }: { value: Preset; onChange: (p: Preset) => void }) {
@@ -52,31 +55,69 @@ function PresetSelect({ value, onChange }: { value: Preset; onChange: (p: Preset
   );
 }
 
+// Day counts need the clock. Read it once on the client; the server renders without it.
+let clientNow: number | undefined;
+const noop = () => () => {};
+function useNow(): number | null {
+  return useSyncExternalStore(
+    noop,
+    () => (clientNow ??= Date.now()),
+    () => null,
+  );
+}
+
+function Kpi({ label, value, sub, action }: { label: string; value: number | undefined; sub: string; action?: React.ReactNode }) {
+  const shown = useTickUp(value ?? 0, 0);
+  return (
+    <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-2 bg-panel px-4 py-4">
+      <span className="truncate text-small font-medium text-ink-2">{label}</span>
+      <div className="flex items-end justify-between gap-3">
+        <span className="num font-mono text-[2rem] leading-none font-semibold tracking-[-0.03em] text-ink">
+          {value === undefined ? <Skeleton className="h-8 w-14" /> : nf.format(shown)}
+        </span>
+        {action}
+      </div>
+      <span className="truncate text-label text-ink-3">{sub}</span>
+    </div>
+  );
+}
+
 export function ConsoleHome() {
   const [preset, setPreset] = useState<Preset>("creem");
-  const ids = useKnownCampaignIds();
   const openId = useOpenCampaignId();
-  const replay = useCampaign(openId).data?.replay ?? false;
   const campaign = useCampaign(openId).data;
+  const replay = campaign?.replay ?? false;
   const wallet = useWallet();
-  const pricing = usePricing();
   const prospects = useProspects(openId);
-  const drafts = useOutreach(openId);
   const competitors = useCompetitors(openId);
-  const stream = useRunStream(openId);
-  const streamPending = stream.status === "connecting";
-  const href = (tab: string) => `/c/${openId}${tab}`;
+  const now = useNow();
+
+  const list = competitors.data ?? [];
+  const rows = prospects.data ?? [];
+  const summaries = now === null ? [] : summarize(list, rows, now);
+  const open = summaries.filter((s) => s.status === "act_now" || s.status === "open").length;
+  const actNow = summaries.filter((s) => s.status === "act_now").length;
+  const ready = competitors.data && prospects.data && now !== null;
+  const k = h.kpi;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-title font-semibold">{copy.console.title}</h1>
-        {campaign && (
-          <Link href={href("")} className="truncate rounded-chip border border-rule-soft px-2 py-0.5 font-mono text-label text-ink-2 hover:border-rule hover:text-ink">
-            {campaign.product_name} <span className="text-ink-3">{openId}</span>
-          </Link>
-        )}
-        {replay && <ReplayBadge />}
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-title font-semibold">{h.title}</h1>
+            {campaign && (
+              <Link
+                href={`/c/${openId}`}
+                className="truncate rounded-[var(--radius)] border border-line px-2 py-0.5 font-mono text-label text-ink-2 hover:border-line-strong hover:text-ink"
+              >
+                {campaign.product_name} <span className="text-ink-3">{openId}</span>
+              </Link>
+            )}
+            {replay && <ReplayBadge />}
+          </div>
+          <p className="text-small text-ink-2">{h.subtitle}</p>
+        </div>
         <div className="ml-auto flex items-center gap-2">
           <PresetSelect value={preset} onChange={setPreset} />
           <Link href={`/new?preset=${preset}`} className={cn(buttonVariants({ variant: "primary", size: "md" }), "h-9")}>
@@ -86,67 +127,47 @@ export function ConsoleHome() {
         </div>
       </div>
 
-      <KpiStrip
-        balance={wallet.data?.balance}
-        ledger={wallet.data?.ledger}
-        events={stream.events}
-        spentRoi={campaign?.roi?.credits_spent}
-        prospects={prospects.data}
-        drafts={drafts.data}
-        competitors={competitors.data}
-      />
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius)] border border-line bg-line lg:grid-cols-4">
+        <Kpi
+          label={k.competitors}
+          value={competitors.data?.length}
+          sub={k.competitorsSub(list.filter((c) => c.history_available).length)}
+        />
+        <Kpi label={k.windows} value={ready ? open : undefined} sub={k.windowsSub(actNow)} />
+        <Kpi label={k.prospects} value={prospects.data ? rows.filter(isToTake).length : undefined} sub={k.prospectsSub(rows.length)} />
+        <Kpi
+          label={k.credits}
+          value={wallet.data?.balance}
+          sub={k.creditsSub(wallet.data?.ledger.length ?? 0)}
+          action={
+            <Link href="/wallet" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              <Coins aria-hidden />
+              {k.topUp}
+            </Link>
+          }
+        />
+      </div>
 
-      <PanelGrid className="grid-cols-1 md:grid-cols-2 xl:grid-cols-12">
-        <BalancePanel
-          ledger={wallet.data?.ledger}
-          balance={wallet.data?.balance}
-          events={stream.events}
-          pending={streamPending}
-          replay={replay}
-          className="md:col-span-2 xl:col-span-8"
-        />
-        <SpendPanel
-          ledger={wallet.data?.ledger}
-          events={stream.events}
-          prices={pricing.data}
-          replay={replay}
-          className="md:col-span-2 xl:col-span-4"
-        />
-        <div className="grid xl:col-span-4">
-          <IntentPanel prospects={prospects.data} pending={prospects.isPending} replay={replay} href={href("/prospects")} />
+      {!ready ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-[26rem] rounded-[var(--radius)]" />
+          ))}
         </div>
-        <div className="grid xl:col-span-4">
-          <OutreachPanel drafts={drafts.data} pending={drafts.isPending} replay={replay} href={href("/outreach")} />
+      ) : summaries.length === 0 ? (
+        <p className="rounded-[var(--radius)] border border-line bg-panel px-4 py-8 text-small text-ink-3">{h.empty}</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {summaries.map((s, i) => (
+            <CompetitorCard
+              key={s.competitor.domain}
+              s={s}
+              index={i}
+              href={`/c/${openId}/competitors?c=${encodeURIComponent(s.competitor.domain)}`}
+            />
+          ))}
         </div>
-        <div className="grid md:col-span-2 xl:col-span-4">
-          <SourcesPanel events={stream.events} pending={streamPending} replay={replay} href={href("")} />
-        </div>
-        <TimelinePanel
-          competitors={competitors.data}
-          pending={competitors.isPending}
-          replay={replay}
-          href={href("/competitors")}
-          className="md:col-span-2 xl:col-span-8"
-        />
-        <FeedPanel
-          events={stream.events}
-          pending={streamPending}
-          replay={replay}
-          href={href("")}
-          className="md:col-span-2 xl:col-span-4 xl:row-span-2"
-        />
-        <TopProspectsPanel
-          prospects={prospects.data}
-          pending={prospects.isPending}
-          replay={replay}
-          href={href("/prospects")}
-          className="md:col-span-2 xl:col-span-8"
-        />
-        <LedgerPanel ledger={wallet.data?.ledger} prices={pricing.data} pending={wallet.isPending} className="md:col-span-1 xl:col-span-6" />
-        <div className="grid md:col-span-1 xl:col-span-6">
-          <CampaignsWidget ids={ids} />
-        </div>
-      </PanelGrid>
+      )}
     </div>
   );
 }
