@@ -26,6 +26,7 @@ import { CompanyLogo } from "@/components/competitors/CompanyLogo";
 import { openPalette } from "./CommandPalette";
 import { Logo } from "./Logo";
 import { recordVisit, useOpenCampaignId, useRecent } from "./recent";
+import { useApiMode } from "@/lib/api/useMode";
 
 type Item = {
   label: string;
@@ -71,8 +72,6 @@ function visitLabel(pathname: string): { label: string; campaignId?: string } | 
   if (pathname === "/new") return { label: n.newCampaign };
   return null;
 }
-
-export const API_MODE = process.env.NEXT_PUBLIC_API_MODE === "live" ? "live" : "mock";
 
 /** Left navigation grouped like console services. Reads the path, fetches nothing. */
 export function Sidenav() {
@@ -221,6 +220,7 @@ function Recent({ pathname }: { pathname: string }) {
 }
 
 function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: string | undefined }) {
+  const mode = useApiMode();
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[var(--sidenav-w)] flex-col overflow-y-auto px-3 pt-4 pb-4 lg:flex">
       <Link href="/" className="flex h-10 items-center rounded-box px-2.5">
@@ -257,8 +257,8 @@ function SidenavView({ pathname, campaignId }: { pathname: string; campaignId: s
       <div className="mt-auto px-2.5 pt-4">
         <Tip content={copy.shell.apiModeTooltip} side="right">
           <span className="inline-flex items-center gap-2 font-mono text-micro text-ink-2">
-            <StatusDot tone={API_MODE === "live" ? "good" : "warn"} />
-            {copy.shell.apiMode[API_MODE]}
+            <StatusDot tone={mode === "live" ? "good" : "warn"} />
+            {copy.shell.apiMode[mode]}
           </span>
         </Tip>
       </div>
