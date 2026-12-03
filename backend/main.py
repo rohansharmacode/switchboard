@@ -18,6 +18,7 @@ from . import providers, store
 PACKS = [{'id': 'pack_500', 'credits': 500, 'price': {'amount': 900, 'currency': 'EUR'}}]
 PRICES = [{'action': 'keenable_search', 'label': 'Web search', 'credits': 1}, {'action': 'lead', 'label': 'Qualified lead', 'credits': 40}]
 RUNS = {}
+SUBSCRIBERS: dict[str, set[asyncio.Event]] = {}
 
 @asynccontextmanager
 async def lifespan(app):
@@ -92,6 +93,8 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
         if simulated:
             data['simulated'] = True
         store.publish(c, campaign_id, event_type or step, data)
+    for subscriber in SUBSCRIBERS.get(campaign_id, set()):
+        subscriber.set()
     return data
 
 async def ensure_balance(campaign_id, required):
@@ -146,6 +149,7 @@ async def run(campaign_id):
         domain = urlparse(product_url).hostname or ''
         search = await providers.keenable_search(f'{domain} competitors pricing')
         emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
+        emit(campaign_id, 'competitors', 'counters', 'Integration counters updated')
         result = first_result(search)
         if not result or not isinstance(result, dict):
             raise providers.ProviderError('Keenable returned no competitor result')
@@ -159,8 +163,10 @@ async def run(campaign_id):
         if not current or current.get('error'):
             raise providers.ProviderError('Keenable could not fetch the pricing page')
         emit(campaign_id, 'triggers', 'fetch', f'Fetched {pricing_url}', 'keenable')
+        emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
         prior = await providers.keenable_search(pricing_url, query_time=os.getenv('KEENABLE_QUERY_TIME', '2026-01-01'))
         emit(campaign_id, 'triggers', 'timemachine_snapshot', f'Searched historical snapshot of {pricing_url}', 'keenable')
+        emit(campaign_id, 'triggers', 'counters', 'Integration counters updated')
         historical = first_result(prior)
         if isinstance(historical, dict) and historical.get('url') != pricing_url:
             historical = None
@@ -183,6 +189,7 @@ async def run(campaign_id):
                 c.execute('INSERT INTO competitors VALUES(?,?,?)', (store.uid('com'), campaign_id, json.dumps(competitor)))
         listing = await providers.builtwith_list(name)
         emit(campaign_id, 'prospects', 'builtwith_lookup', f'Looked up {name} installations', 'builtwith')
+        emit(campaign_id, 'prospects', 'counters', 'Integration counters updated')
         records = listing.get('Results') or []
         if isinstance(records, dict):
             records = records.get('R11') or records.get('R9') or []
@@ -200,6 +207,7 @@ async def run(campaign_id):
             recent = (datetime.now(timezone.utc).date() - datetime.fromisoformat(last).date()).days <= int(os.getenv('TECH_RECENCY_DAYS', '90'))
             evidence_search = await providers.keenable_search(f'{domain} {name} alternative complaint')
             emit(campaign_id, 'evidence', 'evidence_search', f'Searched evidence for {domain}', 'keenable')
+            emit(campaign_id, 'evidence', 'counters', 'Integration counters updated')
             found = first_result(evidence_search)
             if isinstance(found, dict) and found.get('url') and found.get('snippet') and capture(found):
                 evidence2 = {'id': store.uid('evd'), 'kind': 'other', 'source': 'keenable', 'quote': found['snippet'], 'url': found['url'], 'acquired_at': capture(found)}
@@ -267,20 +275,29 @@ async def events(campaign_id: str, request: Request, last_event_id: str | None =
         seq = 0
     async def stream():
         nonlocal seq
-        while True:
-            if await request.is_disconnected():
-                return
-            with store.db() as c:
-                rows = c.execute('SELECT seq,event,data FROM stream_events WHERE campaign_id=? AND seq>? ORDER BY seq', (campaign_id, seq)).fetchall()
-                status = require_campaign(c, campaign_id)['status']
-            for row in rows:
-                seq = row['seq']
-                # No named SSE event: native EventSource.onmessage receives every record.
-                yield f"id: {seq}\nevent: {row['event']}\ndata: {row['data']}\n\n"
-            if status in ('done', 'failed') and not rows:
-                return
-            yield ': heartbeat\n\n'
-            await asyncio.sleep(15)
+        wake = asyncio.Event()
+        SUBSCRIBERS.setdefault(campaign_id, set()).add(wake)
+        try:
+            while True:
+                if await request.is_disconnected():
+                    return
+                wake.clear()
+                with store.db() as c:
+                    rows = c.execute('SELECT seq,event,data FROM stream_events WHERE campaign_id=? AND seq>? ORDER BY seq', (campaign_id, seq)).fetchall()
+                    status = require_campaign(c, campaign_id)['status']
+                for row in rows:
+                    seq = row['seq']
+                    yield f"id: {seq}\nevent: {row['event']}\ndata: {row['data']}\n\n"
+                if status in ('done', 'failed'):
+                    return
+                try:
+                    await asyncio.wait_for(wake.wait(), timeout=15)
+                except TimeoutError:
+                    yield ': heartbeat\n\n'
+        finally:
+            SUBSCRIBERS[campaign_id].discard(wake)
+            if not SUBSCRIBERS[campaign_id]:
+                del SUBSCRIBERS[campaign_id]
     return StreamingResponse(stream(), media_type='text/event-stream', headers={'Cache-Control': 'no-cache', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no'})
 
 @app.get('/api/campaigns/{campaign_id}/competitors')
@@ -388,19 +405,17 @@ async def creem_webhook(request: Request):
                 c.execute('INSERT INTO purchases VALUES(?,?)', (purchase_id, store.now()))
                 if link['kind'] == 'topup':
                     store.ledger(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id)
-                    if link['campaign_id']:
-                        emit_paid_after = (link['campaign_id'], None, True)
-                    else:
-                        emit_paid_after = None
+                    targets = [link['campaign_id']] if link['campaign_id'] else [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")]
+                    emit_paid_after = [(target, True) for target in targets]
                 else:
-                    emit_paid_after = record_paid(c, link, event_id, obj, False)
+                    paid = record_paid(c, link, event_id, obj, False)
+                    emit_paid_after = [(paid[0], False)]
             else:
-                emit_paid_after = None
+                emit_paid_after = []
         else:
-            emit_paid_after = None
+            emit_paid_after = []
         c.execute('INSERT INTO processed_webhooks VALUES(?,?)', (event_id, store.now()))
-    if emit_paid_after:
-        campaign_id, _, is_topup = emit_paid_after
+    for campaign_id, is_topup in emit_paid_after:
         emit(campaign_id, 'pipeline' if not is_topup else 'prospects', 'paid', 'Top-up paid' if is_topup else 'Offer paid', 'creem', event_type='paid')
     return {'ok': True}
 

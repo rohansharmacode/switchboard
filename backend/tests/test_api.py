@@ -34,6 +34,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 402)
         self.assertEqual(response.json()['balance'], 0)
         self.assertEqual(response.json()['required'], 1)
+        with store.db() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_paused', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
         event = {'id': 'evt_1', 'eventType': 'checkout.completed', 'object': {'id': 'ch_topup', 'order': {'id': 'ord_1'}}}
         raw = json.dumps(event).encode()
         signature = hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()
@@ -46,6 +48,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/webhooks/creem', content=raw2, headers=headers).status_code, 200)
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 500)
         self.assertEqual(len(self.client.get('/api/wallet').json()['ledger']), 1)
+        with store.db() as c:
+            paid = c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_paused' AND event='paid'").fetchone()[0]
+        self.assertEqual(paid, 1)
 
     def test_runner_uses_captured_evidence_and_refunds_stale_lead(self):
         from datetime import datetime, timezone
