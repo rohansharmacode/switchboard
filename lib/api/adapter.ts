@@ -11,7 +11,14 @@ export const adaptOutreach = (raw: unknown): unknown => raw;
 export const adaptDraft = (raw: unknown): unknown => raw;
 export const adaptWallet = (raw: unknown): unknown => raw;
 export const adaptTopup = (raw: unknown): unknown => raw;
-export const adaptPricing = (raw: unknown): unknown => raw;
+// GET /api/pricing: a bare array, or an object with the array under items or prices.
+export const adaptPricing = (raw: unknown): unknown => {
+  if (Array.isArray(raw) || typeof raw !== "object" || raw === null) return raw;
+  const obj = raw as { items?: unknown; prices?: unknown };
+  if (Array.isArray(obj.items)) return obj.items;
+  if (Array.isArray(obj.prices)) return obj.prices;
+  return raw;
+};
 export const adaptRunEvent = (raw: unknown): unknown => raw;
 export const adaptPaymentRequired = (raw: unknown): unknown => raw;
 export const adaptApiError = (raw: unknown): unknown => raw;

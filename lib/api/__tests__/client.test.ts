@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLiveApi, StreamDisconnectedError, type StreamSource } from "../client";
+import { createLiveApi, StreamClosedError, StreamDisconnectedError, type StreamSource } from "../client";
+import { adaptPricing } from "../adapter";
 import { PaymentRequiredError, SchemaMismatchError } from "../errors";
 import type { RunEvent } from "../types";
 
@@ -76,7 +77,7 @@ describe("live client", () => {
   });
 
   it("backs off 1, 2, 4, 8 s", async () => {
-    const api = createLiveApi({ baseUrl: () => "", EventSource: FakeSource });
+    const api = createLiveApi({ baseUrl: () => "https://api.test", EventSource: FakeSource });
     const onError = vi.fn();
     api.subscribeRun("cmp_1", { onEvent: vi.fn(), onError });
     for (let i = 0; i < 5; i++) {
@@ -87,7 +88,7 @@ describe("live client", () => {
   });
 
   it("delivers a payment_required stream event to onEvent", () => {
-    const api = createLiveApi({ baseUrl: () => "", EventSource: FakeSource });
+    const api = createLiveApi({ baseUrl: () => "https://api.test", EventSource: FakeSource });
     const onEvent = vi.fn();
     api.subscribeRun("cmp_1", { onEvent });
     FakeSource.instances[0].emit(
@@ -110,7 +111,7 @@ describe("live client", () => {
   it("schema mismatch throws SchemaMismatchError and logs paths", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const fetchMock = vi.fn(async () => jsonResponse(200, { balance: "lots", ledger: [] }));
-    const api = createLiveApi({ baseUrl: () => "", fetch: fetchMock as unknown as typeof fetch });
+    const api = createLiveApi({ baseUrl: () => "https://api.test", fetch: fetchMock as unknown as typeof fetch });
     const promise = api.getWallet();
     await expect(promise).rejects.toBeInstanceOf(SchemaMismatchError);
     await promise.catch((e: SchemaMismatchError) => {
@@ -122,7 +123,7 @@ describe("live client", () => {
 
   it("a bad SSE event is skipped without killing the stream", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const api = createLiveApi({ baseUrl: () => "", EventSource: FakeSource });
+    const api = createLiveApi({ baseUrl: () => "https://api.test", EventSource: FakeSource });
     const onEvent = vi.fn();
     const onError = vi.fn();
     api.subscribeRun("cmp_1", { onEvent, onError });
@@ -141,9 +142,55 @@ describe("live client", () => {
       packs: [{ id: "pack_500", credits: 500, price: { amount: 900, currency: "EUR" } }],
     };
     const fetchMock = vi.fn(async () => jsonResponse(402, body));
-    const api = createLiveApi({ baseUrl: () => "", fetch: fetchMock as unknown as typeof fetch });
+    const api = createLiveApi({ baseUrl: () => "https://api.test", fetch: fetchMock as unknown as typeof fetch });
     const error = await api.approveDraft("drf_1").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PaymentRequiredError);
     expect((error as PaymentRequiredError).payment.required).toBe(40);
+  });
+
+  it("gives up after 6 failed reconnects with StreamClosedError gave_up", async () => {
+    const api = createLiveApi({ baseUrl: () => "https://api.test", EventSource: FakeSource });
+    const onError = vi.fn();
+    api.subscribeRun("cmp_1", { onEvent: vi.fn(), onError });
+    for (let i = 0; i < 7; i++) {
+      // An HTTP error after open looks the same to EventSource: onopen may fire, then onerror.
+      FakeSource.instances[i].onopen?.();
+      FakeSource.instances[i].onerror?.();
+      await vi.advanceTimersByTimeAsync(8000);
+    }
+    expect(FakeSource.instances).toHaveLength(7);
+    const last = onError.mock.calls.at(-1)?.[0];
+    expect(last).toBeInstanceOf(StreamClosedError);
+    expect(last.reason).toBe("gave_up");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSource.instances).toHaveLength(7);
+  });
+
+  it("an invalid done event advances lastId and closes the stream", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const api = createLiveApi({ baseUrl: () => "https://api.test", EventSource: FakeSource });
+    const onError = vi.fn();
+    api.subscribeRun("cmp_1", { onEvent: vi.fn(), onError });
+    const source = FakeSource.instances[0];
+    source.emit({ id: "evt_done", stage: "done" });
+    expect(source.closed).toBe(true);
+    const closedError = onError.mock.calls.at(-1)?.[0];
+    expect(closedError).toBeInstanceOf(StreamClosedError);
+    expect(closedError.reason).toBe("done");
+    source.onerror?.();
+    expect(FakeSource.instances).toHaveLength(1);
+  });
+
+  it("live mode with an empty base URL throws a clear error", async () => {
+    const api = createLiveApi({ baseUrl: () => "", EventSource: FakeSource });
+    await expect(api.getWallet()).rejects.toThrow(/NEXT_PUBLIC_API_BASE_URL/);
+    expect(() => api.subscribeRun("cmp_1", { onEvent: vi.fn() })).toThrow(/NEXT_PUBLIC_API_BASE_URL/);
+  });
+
+  it("pricing adapter accepts a bare array or items or prices", () => {
+    const item = { action: "keenable_search", credits: 1 };
+    expect(adaptPricing([item])).toEqual([item]);
+    expect(adaptPricing({ items: [item] })).toEqual([item]);
+    expect(adaptPricing({ prices: [item] })).toEqual([item]);
   });
 });
