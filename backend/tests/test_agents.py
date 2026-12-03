@@ -115,6 +115,14 @@ class AgentApiTests(unittest.TestCase):
         with db.connect() as c:
             self.assertEqual(c.execute("SELECT account_id FROM checkout_links WHERE id='ch_1'").fetchone()[0], agent_id)
 
+    def test_web_campaign_list_leaves_out_agent_campaigns(self):
+        agent_id, _ = self.new_agent()
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_web', 'Web', 'https://web.com', None, None, 'done', db.now()))
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_agents_own', 'Agent', 'https://agent.com', None, None, 'done', db.now()))
+            c.execute('INSERT INTO campaign_accounts VALUES(?,?)', ('cmp_agents_own', agent_id))
+        self.assertEqual([c['id'] for c in self.client.get('/api/campaigns').json()], ['cmp_web'])
+
     def test_agent_topup_resumes_only_that_agents_paused_campaigns(self):
         agent_id, headers = self.new_agent()
         with db.connect() as c:

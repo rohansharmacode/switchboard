@@ -37,8 +37,10 @@ def summary(campaign_id):
 
 
 def recent(limit):
+    """The web wallet's campaigns, newest first. Agent API campaigns belong to their key and are not listed."""
     with db.connect() as c:
-        return [_summary(c, row) for row in c.execute('SELECT * FROM campaigns ORDER BY created_at DESC LIMIT ?', (limit,)).fetchall()]
+        rows = c.execute('SELECT c.* FROM campaigns c LEFT JOIN campaign_accounts a ON a.campaign_id=c.id WHERE a.campaign_id IS NULL ORDER BY c.created_at DESC LIMIT ?', (limit,)).fetchall()
+        return [_summary(c, row) for row in rows]
 
 
 def _summary(c, row):
