@@ -11,8 +11,13 @@ import psycopg
 
 from fastapi.testclient import TestClient
 
-from backend import store
-from backend.main import app, run, ensure_balance, historical_as_of, max_competitors, real_company_domain, relevant_evidence_result, RunPaused
+from backend.main import app
+from backend.switchboard import db, events, ledger
+from backend.switchboard.config import settings
+from backend.switchboard.pipeline.billing import RunPaused, wait_for_funds as ensure_balance
+from backend.switchboard.pipeline.parsing import historical_as_of, real_company_domain, relevant_evidence_result
+from backend.switchboard.pipeline.runner import run
+from backend.switchboard.providers import ProviderError, builtwith, claude, creem, http, keenable
 
 async def select_all(product_url, candidates):
     return list(range(min(3, len(candidates))))
@@ -29,8 +34,7 @@ async def select_all_prospects(product_url, icp, region, competitor, candidates,
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        store.DB_PATH = self.temp.name + '/test.sqlite3'
-        self.env = patch.dict(os.environ, {'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'ANTHROPIC_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
+        self.env = patch.dict(os.environ, {'SWITCHBOARD_DB': self.temp.name + '/test.sqlite3', 'CREEM_API_KEY': 'test', 'CREEM_WEBHOOK_SECRET': 'test-secret', 'CREEM_TOPUP_PRODUCT_ID': 'prod_topup', 'CREEM_TEST_MODE': 'true', 'KEENABLE_API_KEY': 'test', 'BUILTWITH_API_KEY': 'test', 'ANTHROPIC_API_KEY': 'test', 'BUILTWITH_CHANGES_ENABLED': 'true', 'MAX_COMPETITORS': '3', 'MAX_LEADS': '10'})
         self.env.start()
         self.client = TestClient(app)
         self.client.__enter__()
@@ -43,13 +47,13 @@ class ApiTests(unittest.TestCase):
     def test_start_payment_and_idempotent_topup(self):
         async def fake_checkout(*args, **kwargs):
             return {'id': 'ch_topup', 'checkout_url': 'https://checkout.creem.io/ch_topup'}
-        with patch('backend.providers.creem_checkout', fake_checkout):
+        with patch('backend.switchboard.providers.creem.create_checkout', fake_checkout):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
         self.assertEqual(response.status_code, 402)
         self.assertEqual(response.json()['balance'], 0)
         self.assertEqual(response.json()['required'], 20)
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_paused', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_paused', 'Demo', 'https://demo.com', None, None, 'paused_payment', db.now()))
         event = {'id': 'evt_1', 'eventType': 'checkout.completed', 'object': {'id': 'ch_topup', 'order': {'id': 'ord_1'}}}
         raw = json.dumps(event).encode()
         signature = hmac.new(b'test-secret', raw, hashlib.sha256).hexdigest()
@@ -62,7 +66,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/webhooks/creem', content=raw2, headers=headers).status_code, 200)
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 500)
         self.assertEqual(len(self.client.get('/api/wallet').json()['ledger']), 1)
-        with store.db() as c:
+        with db.connect() as c:
             paid = c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_paused' AND event='paid'").fetchone()[0]
         self.assertEqual(paid, 1)
 
@@ -70,33 +74,33 @@ class ApiTests(unittest.TestCase):
         sent = []
         async def fake_send(topic, payload, **options):
             sent.append((topic, payload, options))
-        with store.db() as c:
-            store.ledger(c, 'topup', 100, 'topup:vercel')
+        with db.connect() as c:
+            ledger.record(c, 'topup', 100, 'topup:vercel')
         with patch.dict(os.environ, {'VERCEL': '1'}), patch('vercel.queue.send', fake_send):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
         self.assertEqual(response.status_code, 201)
         campaign_id = response.json()['id']
         self.assertEqual(sent, [('switchboard-campaigns', {'campaign_id': campaign_id}, {'idempotency_key': f'{campaign_id}:start'})])
-        with store.db() as c:
+        with db.connect() as c:
             self.assertEqual(c.execute('SELECT COUNT(*) FROM stream_events WHERE campaign_id=?', (campaign_id,)).fetchone()[0], 0)
 
     def test_vercel_payment_pause_returns_control_to_queue(self):
         async def fake_checkout(*args, **kwargs):
             return {'id': 'ch_pause', 'checkout_url': 'https://checkout.creem.io/ch_pause'}
-        with store.db() as c:
-            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_vercel_pause', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
-        with patch.dict(os.environ, {'VERCEL': '1'}), patch('backend.providers.creem_checkout', fake_checkout):
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_vercel_pause', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+        with patch.dict(os.environ, {'VERCEL': '1'}), patch('backend.switchboard.providers.creem.create_checkout', fake_checkout):
             with self.assertRaises(RunPaused):
                 asyncio.run(ensure_balance('cmp_vercel_pause', 20))
-        with store.db() as c:
+        with db.connect() as c:
             self.assertEqual(c.execute('SELECT status FROM campaigns WHERE id=?', ('cmp_vercel_pause',)).fetchone()[0], 'paused_payment')
             self.assertEqual(c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id=? AND event='payment_required'", ('cmp_vercel_pause',)).fetchone()[0], 1)
 
     def test_runner_uses_captured_evidence_and_refunds_stale_lead(self):
         from datetime import datetime, timezone
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_run', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
-            store.ledger(c, 'topup', 200, 'topup:seed')
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_run', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 200, 'topup:seed')
         current_epoch = int(datetime.now(timezone.utc).timestamp())
         searches = [
             {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Rival pricing'}]},
@@ -115,7 +119,7 @@ class ApiTests(unittest.TestCase):
             return {'Results': [{'Lookup': 'rival.com', 'Changes': {'events': [{'type': 'technology_removed', 'technology': 'Legacy CRM', 'last_seen_utc': '2026-11-01T00:00:00Z'}]}}]}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'recent.com', 'FD': current_epoch - 86400, 'LD': current_epoch}, {'D': 'stale.com', 'FD': 1, 'LD': 1}]}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze), patch('backend.providers.select_prospects', select_all_prospects), patch('backend.providers.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.claude.analyze_price_change', analyze), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_run').json()['status'], 'done')
         prospects = self.client.get('/api/campaigns/cmp_run/prospects').json()
@@ -127,57 +131,54 @@ class ApiTests(unittest.TestCase):
         self.assertEqual({t['type'] for t in competitor['triggers']}, {'price_change', 'tech_removed'})
         self.assertIsNone(competitor['triggers'][1]['before_quote'])
         self.assertIsNone(competitor['triggers'][0]['before_snapshot_url'])
-        with store.db() as c:
-            self.assertEqual(store.counters(c, 'cmp_run')['credits_refunded'], 40)
-            self.assertEqual(store.counters(c, 'cmp_run')['credits_spent'], 100)
+        with db.connect() as c:
+            self.assertEqual(events.counters(c, 'cmp_run')['credits_refunded'], 40)
+            self.assertEqual(events.counters(c, 'cmp_run')['credits_spent'], 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
             # Every SSE event name must be one the frontend subscribes to.
             names = {r[0] for r in c.execute("SELECT DISTINCT event FROM stream_events WHERE campaign_id='cmp_run'")}
         self.assertLessEqual(names, {'step', 'counters', 'trigger', 'prospect', 'payment_required', 'paid', 'error', 'done'})
         # Replaying the run cannot charge a lead twice.
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.analyze_price_change', analyze), patch('backend.providers.select_prospects', select_all_prospects), patch('backend.providers.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.claude.analyze_price_change', analyze), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
             asyncio.run(run('cmp_run'))
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 140)
 
     def test_agent_discovers_only_names_in_keenable_results(self):
-        from backend import providers
         calls = []
         async def fake_request(*args, **kwargs):
             calls.append(1)
             return {'content': [{'type': 'text', 'text': '{"names":["Paddle","InventedPay"]}'}]}
         results = [{'title': 'Paddle vs Creem', 'snippet': 'Compare merchant of record fees'}]
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
-            first = asyncio.run(providers.discover_competitors('https://creem.io', results))
-            second = asyncio.run(providers.discover_competitors('https://creem.io', results))
+        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.switchboard.providers.http.request', fake_request):
+            first = asyncio.run(claude.discover_competitors('https://creem.io', results))
+            second = asyncio.run(claude.discover_competitors('https://creem.io', results))
         self.assertEqual(first, ['Paddle'])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
 
     def test_agent_competitor_selection_is_validated_and_cached(self):
-        from backend import providers
         calls = []
         async def fake_request(*args, **kwargs):
             calls.append(1)
             return {'content': [{'type': 'text', 'text': '{"indices":[1,0,1,99]}'}]}
         candidates = [{'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
-            first = asyncio.run(providers.select_competitors('https://demo.com', candidates))
-            second = asyncio.run(providers.select_competitors('https://demo.com', candidates))
+        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.switchboard.providers.http.request', fake_request):
+            first = asyncio.run(claude.select_competitors('https://demo.com', candidates))
+            second = asyncio.run(claude.select_competitors('https://demo.com', candidates))
         self.assertEqual(first, [1, 0])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
 
     def test_builtwith_responses_are_cached_without_extra_provider_calls(self):
-        from backend import providers
         calls = []
         async def fake_request(method, url, **kwargs):
             calls.append(url)
             return {'Results': []}
-        with patch('backend.providers.request', fake_request):
-            first = asyncio.run(providers.builtwith_list('Rival'))
-            second = asyncio.run(providers.builtwith_list('Rival'))
-            third = asyncio.run(providers.builtwith_changes('rival.com'))
-            fourth = asyncio.run(providers.builtwith_changes('rival.com'))
+        with patch('backend.switchboard.providers.http.request', fake_request):
+            first = asyncio.run(builtwith.lists('Rival'))
+            second = asyncio.run(builtwith.lists('Rival'))
+            third = asyncio.run(builtwith.changes('rival.com'))
+            fourth = asyncio.run(builtwith.changes('rival.com'))
         self.assertEqual(len(calls), 2)
         self.assertFalse(first.get('_switchboard_cache_hit', False))
         self.assertTrue(second['_switchboard_cache_hit'])
@@ -185,22 +186,21 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(fourth['_switchboard_cache_hit'])
 
     def test_keenable_time_machine_fetch_uses_as_of_and_cache(self):
-        from backend import providers
         calls = []
         async def fake_request(method, url, **kwargs):
             calls.append((method, url, kwargs['payload']))
             return {'results': [{'url': 'https://rival.com/pricing', 'status': 'ok', 'content': 'Old price', 'acquired_at': '2026-01-01T00:00:00Z'}]}
-        with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': '2026-01-01'}), patch('backend.providers.request', fake_request):
+        with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': '2026-01-01'}), patch('backend.switchboard.providers.http.request', fake_request):
             as_of = historical_as_of()
-            first = asyncio.run(providers.keenable_historical_fetch('https://rival.com/pricing', as_of))
-            second = asyncio.run(providers.keenable_historical_fetch('https://rival.com/pricing', as_of))
+            first = asyncio.run(keenable.historical_fetch('https://rival.com/pricing', as_of))
+            second = asyncio.run(keenable.historical_fetch('https://rival.com/pricing', as_of))
         self.assertEqual(as_of, '2026-01-01T00:00:00Z')
         self.assertEqual(calls, [('POST', 'https://api.keenable.ai/v1/time-machine/fetch', {'urls': ['https://rival.com/pricing'], 'as_of': as_of, 'content': {'max_chars': 12000}})])
         self.assertFalse(first.get('_switchboard_cache_hit', False))
         self.assertTrue(second['_switchboard_cache_hit'])
 
     def test_evidence_must_name_the_prospect_and_rejects_placeholder_domains(self):
-        now = store.now()
+        now = db.now()
         results = {'results': [
             {'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle fees are high', 'acquired_at': now},
             {'url': 'https://reddit.com/r/saas/fit', 'title': 'Fit.com considers alternatives', 'snippet': 'Fit.com is evaluating Paddle alternatives', 'acquired_at': now},
@@ -211,16 +211,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(real_company_domain('Fit.com'), 'fit.com')
 
     def test_anthropic_prospect_assessment_is_cached_and_limits_uncited_intent(self):
-        from backend import providers
         calls = []
         async def fake_request(method, url, **kwargs):
             calls.append((url, kwargs['payload']))
             return {'content': [{'type': 'text', 'text': '{"qualified":true,"intent_score":89,"reason":"Detected competitor use fits the ICP."}'}]}
         candidate = {'domain': 'fit.com', 'company_name': 'Fit Inc', 'technology': 'Paddle', 'last_seen': '2026-12-01'}
-        evidence = [{'source': 'builtwith', 'url': 'https://builtwith.com/fit.com', 'quote': None, 'acquired_at': store.now()}]
-        with patch('backend.providers.request', fake_request):
-            first = asyncio.run(providers.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
-            second = asyncio.run(providers.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
+        evidence = [{'source': 'builtwith', 'url': 'https://builtwith.com/fit.com', 'quote': None, 'acquired_at': db.now()}]
+        with patch('backend.switchboard.providers.http.request', fake_request):
+            first = asyncio.run(claude.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
+            second = asyncio.run(claude.assess_prospect('https://creem.io', 'B2B SaaS', 'US', 'Paddle', candidate, evidence))
         self.assertEqual(first['intent_score'], 60)
         self.assertTrue(first['qualified'])
         self.assertTrue(second['_switchboard_cache_hit'])
@@ -230,61 +229,47 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(calls[0][1]['output_config']['format']['schema']['properties']['intent_score'], {'type': 'integer'})
 
     def test_anthropic_shortlist_uses_only_source_indices_and_cache(self):
-        from backend import providers
         calls = []
         async def fake_request(method, url, **kwargs):
             calls.append(kwargs['payload'])
             return {'content': [{'type': 'text', 'text': '{"indices":[2,2,99,-1,true,0]}'}]}
         candidates = [{'domain': 'first.com', 'last_seen': '2026-12-01'}, {'domain': 'second.com', 'last_seen': '2026-12-01'}, {'domain': 'third.com', 'last_seen': '2026-12-01'}]
-        with patch('backend.providers.request', fake_request):
-            first = asyncio.run(providers.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
-            second = asyncio.run(providers.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
+        with patch('backend.switchboard.providers.http.request', fake_request):
+            first = asyncio.run(claude.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
+            second = asyncio.run(claude.select_prospects('https://creem.io', 'SaaS', 'US', 'Paddle', candidates, 2))
         self.assertEqual(first, [2, 0])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
         self.assertIn('third.com', calls[0]['messages'][0]['content'])
 
     def test_anthropic_truncated_json_retries_with_more_output_tokens(self):
-        from backend import providers
         calls = []
-        class FakeResponse:
-            def __init__(self, value):
-                self.value = value
-            def raise_for_status(self):
-                pass
-            def json(self):
-                return self.value
-        class FakeClient:
-            async def __aenter__(self):
-                return self
-            async def __aexit__(self, *args):
-                pass
-            async def request(self, method, url, *, json, **kwargs):
-                calls.append(json['max_tokens'])
-                if len(calls) == 1:
-                    return FakeResponse({'stop_reason': 'max_tokens', 'content': [{'type': 'text', 'text': '{"indices": ['}]})
-                return FakeResponse({'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': '{"indices": [0]}'}]})
-        with patch('backend.providers.httpx.AsyncClient', return_value=FakeClient()):
-            result = asyncio.run(providers.request('POST', 'https://api.anthropic.com/v1/messages', payload={'max_tokens': 1024}))
+        async def fake_request(method, url, *, payload, **kwargs):
+            calls.append(payload['max_tokens'])
+            if len(calls) == 1:
+                return {'stop_reason': 'max_tokens', 'content': [{'type': 'text', 'text': '{"indices": ['}]}
+            return {'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': '{"indices": [0]}'}]}
+        with patch('backend.switchboard.providers.http.request', fake_request):
+            result = asyncio.run(claude.structured('system', 'content', claude.INDICES, 'test'))
         self.assertEqual(calls, [1024, 4096])
-        self.assertEqual(result['content'][0]['text'], '{"indices": [0]}')
+        self.assertEqual(result, {'indices': [0]})
 
     def test_agentic_leads_use_real_metadata_and_relevant_keenable_evidence(self):
         from datetime import datetime, timezone
         epoch = int(datetime.now(timezone.utc).timestamp())
-        with store.db() as c:
-            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_gtm', 'Creem', 'https://creem.io', 'US', 'B2B SaaS', 'running', store.now()))
-            store.ledger(c, 'topup', 100, 'topup:gtm')
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_gtm', 'Creem', 'https://creem.io', 'US', 'B2B SaaS', 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:gtm')
         seen = []
         async def search(query):
             if 'competitors pricing' in query:
                 return {'results': [{'url': 'https://paddle.com/pricing', 'snippet': 'Paddle pricing'}]}
             if query.startswith('fit.com'):
                 return {'results': [
-                    {'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle is expensive', 'acquired_at': store.now()},
-                    {'url': 'https://reddit.com/r/saas/fit', 'title': 'Fit.com considers Paddle alternatives', 'snippet': 'Fit.com is comparing payment providers', 'acquired_at': store.now()},
+                    {'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle is expensive', 'acquired_at': db.now()},
+                    {'url': 'https://reddit.com/r/saas/fit', 'title': 'Fit.com considers Paddle alternatives', 'snippet': 'Fit.com is comparing payment providers', 'acquired_at': db.now()},
                 ]}
-            return {'results': [{'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle is expensive', 'acquired_at': store.now()}]}
+            return {'results': [{'url': 'https://trustpilot.com/review/paddle.com', 'title': 'Paddle review', 'snippet': 'Paddle is expensive', 'acquired_at': db.now()}]}
         async def fetch(url):
             return {'results': [{'url': url, 'content': 'Paddle pricing'}]}
         async def builtwith(name):
@@ -296,7 +281,7 @@ class ApiTests(unittest.TestCase):
         async def assess(product_url, icp, region, competitor, candidate, evidence):
             seen.append((icp, region, candidate['company_name'], [e['url'] for e in evidence]))
             return {'qualified': candidate['domain'] == 'fit.com', 'intent_score': 82 if candidate['domain'] == 'fit.com' else 18, 'reason': 'Fit judged from cited facts.'}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.select_prospects', select_all_prospects), patch('backend.providers.assess_prospect', assess):
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess):
             asyncio.run(run('cmp_gtm'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_gtm').json()['status'], 'done')
         prospects = {p['domain']: p for p in self.client.get('/api/campaigns/cmp_gtm/prospects').json()}
@@ -309,49 +294,47 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([x[:3] for x in seen], [('B2B SaaS', 'US', 'Fit Inc'), ('B2B SaaS', 'US', 'Unfit Ltd')])
 
     def test_anthropic_analysis_rejects_ungrounded_price_claim(self):
-        from backend import providers
         async def fake_request(*args, **kwargs):
             value = {'changed': True, 'before_quote': '$5', 'after_quote': '$20', 'summary': 'Price rose'}
             return {'content': [{'type': 'text', 'text': json.dumps(value)}]}
-        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.providers.request', fake_request):
-            with self.assertRaises(providers.ProviderError):
-                asyncio.run(providers.analyze_price_change('Plan $10', 'Plan $20'))
+        with patch.dict(os.environ, {'ANTHRPIC_API_KEY': 'test'}), patch('backend.switchboard.providers.http.request', fake_request):
+            with self.assertRaises(ProviderError):
+                asyncio.run(claude.analyze_price_change('Plan $10', 'Plan $20'))
 
     def test_creem_checkout_returns_to_frontend_wallet(self):
-        from backend import providers
         captured = {}
         async def fake_request(method, url, **kwargs):
             captured.update(kwargs['payload'])
             return {'id': 'ch_test', 'checkout_url': 'https://checkout.creem.io/ch_test'}
-        with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example', 'FRONTEND_SUCCESS_URL': ''}), patch('backend.providers.request', fake_request):
-            asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
+        with patch.dict(os.environ, {'FRONTEND_ORIGINS': 'https://frontend.example,http://localhost:3000', 'PUBLIC_BASE_URL': 'https://api.example', 'FRONTEND_SUCCESS_URL': ''}), patch('backend.switchboard.providers.http.request', fake_request):
+            asyncio.run(creem.create_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://frontend.example/wallet')
-        with patch.dict(os.environ, {'FRONTEND_SUCCESS_URL': 'https://switchboard-five-iota.vercel.app/wallet'}), patch('backend.providers.request', fake_request):
-            asyncio.run(providers.creem_checkout('prod_test', 'req_test', {'kind': 'topup'}))
+        with patch.dict(os.environ, {'FRONTEND_SUCCESS_URL': 'https://switchboard-five-iota.vercel.app/wallet'}), patch('backend.switchboard.providers.http.request', fake_request):
+            asyncio.run(creem.create_checkout('prod_test', 'req_test', {'kind': 'topup'}))
         self.assertEqual(captured['success_url'], 'https://switchboard-five-iota.vercel.app/wallet')
 
     def test_run_skips_unfunded_change_api(self):
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_no_changes', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
-            store.ledger(c, 'topup', 100, 'topup:no-changes')
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_no_changes', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:no-changes')
         async def search(query, query_time=None):
             return {'results': [{'url': 'https://rival.com/pricing'}]} if 'competitors' in query else {'results': []}
         async def fetch(url):
             return {'results': [{'url': url, 'content': 'Current price'}]}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.builtwith_changes') as changes:
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.builtwith.changes') as changes:
             asyncio.run(run('cmp_no_changes'))
         changes.assert_not_called()
         self.assertEqual(self.client.get('/api/campaigns/cmp_no_changes').json()['status'], 'done')
-        with store.db() as c:
-            self.assertEqual(store.counters(c, 'cmp_no_changes')['builtwith_lookups'], 1)
+        with db.connect() as c:
+            self.assertEqual(events.counters(c, 'cmp_no_changes')['builtwith_lookups'], 1)
 
     def test_competitor_names_trigger_targeted_keenable_pricing_search(self):
         queries = []
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_discovery', 'Demo', 'https://creem.io', None, None, 'running', store.now()))
-            store.ledger(c, 'topup', 100, 'topup:discovery')
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_discovery', 'Demo', 'https://creem.io', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:discovery')
         async def search(query, query_time=None):
             queries.append(query)
             if 'competitors pricing' in query:
@@ -365,7 +348,7 @@ class ApiTests(unittest.TestCase):
             return {'results': [{'url': url, 'content': 'Current price'}]}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.providers.keenable_search', search), patch('backend.providers.discover_competitors', discover), patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_list', builtwith):
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.claude.discover_competitors', discover), patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', builtwith):
             asyncio.run(run('cmp_discovery'))
         self.assertIn('Paddle official pricing', queries)
         self.assertEqual(self.client.get('/api/campaigns/cmp_discovery/competitors').json()[0]['domain'], 'paddle.com')
@@ -373,15 +356,15 @@ class ApiTests(unittest.TestCase):
 
     def test_low_credit_limits_adjust_estimate(self):
         with patch.dict(os.environ, {'MAX_COMPETITORS': '1', 'MAX_LEADS': '3'}):
-            self.assertEqual(max_competitors(), 1)
+            self.assertEqual(settings().max_competitors, 1)
             estimate = self.client.post('/api/campaigns/estimate', json={'product_url': 'https://demo.com'}).json()
         self.assertEqual(estimate['credits_min'], 20)
         self.assertEqual(estimate['credits_max'], 140)
 
     def test_runner_processes_multiple_competitors(self):
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_multi', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
-            store.ledger(c, 'topup', 100, 'topup:multi')
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_multi', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:multi')
         async def search(query, query_time=None):
             if 'competitors' in query:
                 return {'results': [{'url': 'https://demo.com/pricing'}, {'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]}
@@ -392,27 +375,26 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(name):
             return {'Results': {'R11': []}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.select_prospects', select_all_prospects), patch('backend.providers.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
             asyncio.run(run('cmp_multi'))
         self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
         self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 80)
 
     def test_provider_failure_refunds_run_once(self):
-        from backend import providers
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_fail', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
-            store.ledger(c, 'topup', 100, 'topup:fail')
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_fail', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:fail')
         async def fail_search(*args, **kwargs):
-            raise providers.ProviderError('Search unavailable')
-        with patch('backend.providers.keenable_search', fail_search):
+            raise ProviderError('Search unavailable')
+        with patch('backend.switchboard.providers.keenable.search', fail_search):
             asyncio.run(run('cmp_fail'))
             asyncio.run(run('cmp_fail'))
-        with store.db() as c:
-            self.assertEqual(store.balance(c), 100)
+        with db.connect() as c:
+            self.assertEqual(ledger.balance(c), 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='refund:run:cmp_fail'").fetchone()[0], 1)
-            self.assertEqual(store.counters(c, 'cmp_fail')['credits_spent'], 20)
-            self.assertEqual(store.counters(c, 'cmp_fail')['credits_refunded'], 20)
+            self.assertEqual(events.counters(c, 'cmp_fail')['credits_spent'], 20)
+            self.assertEqual(events.counters(c, 'cmp_fail')['credits_refunded'], 20)
             final = [json.loads(r[0]) for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_fail' ORDER BY seq")]
         # The frontend closes the stream on the first stage=done event, so it must be the error itself.
         terminal = [e for e in final if e['stage'] == 'done']
@@ -426,11 +408,11 @@ class ApiTests(unittest.TestCase):
         from datetime import datetime, timezone
         current_epoch = int(datetime.now(timezone.utc).timestamp())
         competitor = {'name': 'Rival', 'domain': 'rival.com', 'pricing_summary': '', 'history_available': True, 'triggers': [{'id': 'trg_saved', 'type': 'price_change'}]}
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_restart', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_restart', 'Demo', 'https://demo.com', None, None, 'paused_payment', db.now()))
             c.execute('INSERT INTO competitors VALUES(?,?,?)', ('com_saved', 'cmp_restart', json.dumps(competitor)))
-            store.ledger(c, 'topup', 100, 'topup:restart')
-            store.ledger(c, 'charge', 20, 'charge:run:cmp_restart', 'cmp_restart', action='run')
+            ledger.record(c, 'topup', 100, 'topup:restart')
+            ledger.record(c, 'charge', 20, 'charge:run:cmp_restart', 'cmp_restart', action='run')
         async def search(*args, **kwargs):
             return {'results': [{'url': 'https://rival.com/pricing', 'snippet': 'Rival plan'}]} if 'competitors' in args[0] else {'results': []}
         fetched = []
@@ -441,45 +423,45 @@ class ApiTests(unittest.TestCase):
             return {'Results': []}
         async def builtwith(*args, **kwargs):
             return {'Results': {'R11': [{'D': 'lead.com', 'FD': current_epoch, 'LD': current_epoch}]}}
-        with patch('backend.providers.select_competitors', select_all), patch('backend.providers.keenable_search', search), patch('backend.providers.keenable_fetch', fetch), patch('backend.providers.keenable_historical_fetch', no_history), patch('backend.providers.builtwith_changes', changes), patch('backend.providers.builtwith_list', builtwith), patch('backend.providers.select_prospects', select_all_prospects), patch('backend.providers.assess_prospect', assess_fit):
+        with patch('backend.switchboard.providers.claude.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.changes', changes), patch('backend.switchboard.providers.builtwith.lists', builtwith), patch('backend.switchboard.providers.claude.select_prospects', select_all_prospects), patch('backend.switchboard.providers.claude.assess_prospect', assess_fit):
             asyncio.run(run('cmp_restart'))
-        with store.db() as c:
+        with db.connect() as c:
             errors = [r[0] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_restart' AND event='error'")]
         self.assertEqual(self.client.get('/api/campaigns/cmp_restart').json()['status'], 'done', errors)
         self.assertEqual(self.client.get('/api/campaigns/cmp_restart/prospects').json()[0]['trigger_id'], 'trg_saved')
         # A saved competitor is not fetched or analysed again on resume.
         self.assertEqual(fetched, [])
-        with store.db() as c:
+        with db.connect() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_restart'").fetchone()[0], 1)
 
     def test_test_mode_wallet_reconciles_paid_checkout_without_webhook(self):
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_poll', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_poll', 'Demo', 'https://demo.com', None, None, 'paused_payment', db.now()))
             c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_poll', 'topup', 'cmp_poll', None, 'demo', 500, 'https://creem.io/test/checkout/ch_poll'))
         async def paid_checkout(checkout_id):
             return {'id': checkout_id, 'status': 'completed', 'mode': 'test', 'order': {'id': 'ord_poll'}}
-        with patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': ''}), patch('backend.providers.creem_get_checkout', paid_checkout) as lookup:
+        with patch.dict(os.environ, {'CREEM_WEBHOOK_SECRET': ''}), patch('backend.switchboard.providers.creem.get_checkout', paid_checkout) as lookup:
             self.assertEqual(self.client.get('/api/wallet').json()['balance'], 500)
             self.assertEqual(self.client.get('/api/wallet').json()['balance'], 500)
-        with store.db() as c:
+        with db.connect() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='topup:ord_poll'").fetchone()[0], 1)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_poll' AND event='paid'").fetchone()[0], 1)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM settled_checkouts").fetchone()[0], 1)
 
     def test_mid_run_payment_webhook_resumes_paused_campaign(self):
         from unittest.mock import AsyncMock
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_resume', 'Demo', 'https://demo.com', None, None, 'running', store.now()))
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_resume', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
             c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_resume', 'topup', 'cmp_resume', None, 'demo', 500, 'https://checkout.creem.io/ch_resume'))
         async def exercise():
-            with patch('backend.main.payment', AsyncMock(return_value={'error': 'payment_required', 'balance': 0, 'required': 40, 'checkout_url': 'https://checkout.creem.io/ch_resume', 'packs': []})):
+            with patch('backend.switchboard.payments.payment_required', AsyncMock(return_value={'error': 'payment_required', 'balance': 0, 'required': 40, 'checkout_url': 'https://checkout.creem.io/ch_resume', 'packs': []})):
                 task = asyncio.create_task(ensure_balance('cmp_resume', 40))
                 for _ in range(50):
                     await asyncio.sleep(.01)
-                    with store.db() as c:
+                    with db.connect() as c:
                         if c.execute("SELECT 1 FROM stream_events WHERE campaign_id='cmp_resume' AND event='payment_required'").fetchone():
                             break
-                with store.db() as c:
+                with db.connect() as c:
                     self.assertEqual(c.execute("SELECT status FROM campaigns WHERE id='cmp_resume'").fetchone()[0], 'paused_payment')
                     payment_event = json.loads(c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_resume' AND event='payment_required'").fetchone()[0])
                     self.assertEqual(payment_event['reason'], 'insufficient_credits')
@@ -490,10 +472,10 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(self.client.post('/api/webhooks/creem', content=raw, headers=headers).status_code, 200)
                 await asyncio.wait_for(task, timeout=4)
         asyncio.run(exercise())
-        with store.db() as c:
+        with db.connect() as c:
             self.assertEqual(c.execute("SELECT status FROM campaigns WHERE id='cmp_resume'").fetchone()[0], 'running')
             self.assertEqual(c.execute("SELECT COUNT(*) FROM stream_events WHERE campaign_id='cmp_resume' AND event='paid'").fetchone()[0], 1)
-            self.assertEqual(store.balance(c), 500)
+            self.assertEqual(ledger.balance(c), 500)
 
     def test_missing_provider_configuration_does_not_charge(self):
         with patch.dict(os.environ, {'BUILTWITH_API_KEY': ''}):
@@ -522,49 +504,46 @@ class ApiTests(unittest.TestCase):
         sent = []
         async def fake_send(topic, payload, **options):
             sent.append(payload)
-        with store.db() as c:
-            store.ledger(c, 'topup', 100, 'topup:name')
+        with db.connect() as c:
+            ledger.record(c, 'topup', 100, 'topup:name')
         with patch.dict(os.environ, {'VERCEL': '1'}), patch('vercel.queue.send', fake_send):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://www.creem.io/'})
         self.assertEqual(response.json()['product_name'], 'Creem')
 
     def test_wallet_survives_creem_lookup_failure(self):
-        from backend import providers
-        with store.db() as c:
+        with db.connect() as c:
             c.execute("INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)", ('ch_down', 'topup', None, None, 'demo', 500, 'https://creem.io/test/checkout/ch_down'))
-            store.ledger(c, 'topup', 30, 'topup:existing')
+            ledger.record(c, 'topup', 30, 'topup:existing')
         async def down(checkout_id):
-            raise providers.ProviderError('Creem unavailable')
-        with patch('backend.providers.creem_get_checkout', down):
+            raise ProviderError('Creem unavailable')
+        with patch('backend.switchboard.providers.creem.get_checkout', down):
             response = self.client.get('/api/wallet')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['balance'], 30)
 
     def test_failed_keenable_fetch_is_not_cached(self):
-        from backend import providers
         calls = []
         async def fake_request(*args, **kwargs):
             calls.append(1)
             return {'results': [{'url': 'https://rival.com/pricing', 'error': 'timeout'}]}
-        with patch('backend.providers.request', fake_request):
-            asyncio.run(providers.keenable_fetch('https://rival.com/pricing'))
-            asyncio.run(providers.keenable_fetch('https://rival.com/pricing'))
+        with patch('backend.switchboard.providers.http.request', fake_request):
+            asyncio.run(keenable.fetch('https://rival.com/pricing'))
+            asyncio.run(keenable.fetch('https://rival.com/pricing'))
         self.assertEqual(len(calls), 2)
 
     def test_invalid_query_time_is_a_provider_error(self):
-        from backend import providers
-        with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': 'last spring'}), self.assertRaises(providers.ProviderError):
+        with patch.dict(os.environ, {'KEENABLE_QUERY_TIME': 'last spring'}), self.assertRaises(ProviderError):
             historical_as_of()
 
     def test_ledger_is_append_only_at_database_layer(self):
-        mutation_error = psycopg.DatabaseError if store.is_postgres() else sqlite3.IntegrityError
-        with store.db() as c:
-            store.ledger(c, 'topup', 10, 'topup:locked')
+        mutation_error = psycopg.DatabaseError if db.is_postgres() else sqlite3.IntegrityError
+        with db.connect() as c:
+            ledger.record(c, 'topup', 10, 'topup:locked')
         with self.assertRaises(mutation_error):
-            with store.db() as c:
+            with db.connect() as c:
                 c.execute("UPDATE ledger SET amount=100 WHERE idempotency_key='topup:locked'")
         with self.assertRaises(mutation_error):
-            with store.db() as c:
+            with db.connect() as c:
                 c.execute("DELETE FROM ledger WHERE idempotency_key='topup:locked'")
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 10)
 
@@ -574,17 +553,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 0)
 
     def test_ledger_refund_and_replay_sequence(self):
-        with store.db() as c:
-            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_test', 'Test', 'https://example.com', None, None, 'done', store.now()))
-            store.ledger(c, 'topup', 100, 'topup:one')
-            store.ledger(c, 'charge', 40, 'charge:one', 'cmp_test')
-            store.ledger(c, 'refund', 40, 'refund:one', 'cmp_test')
-            store.ledger(c, 'charge', 40, 'charge:one', 'cmp_test')
-            a = store.publish(c, 'cmp_test', 'step', {'message': 'first'})
-            b = store.publish(c, 'cmp_test', 'done', {'message': 'last'})
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_test', 'Test', 'https://example.com', None, None, 'done', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:one')
+            ledger.record(c, 'charge', 40, 'charge:one', 'cmp_test')
+            ledger.record(c, 'refund', 40, 'refund:one', 'cmp_test')
+            ledger.record(c, 'charge', 40, 'charge:one', 'cmp_test')
+            a = events.publish(c, 'cmp_test', 'step', {'message': 'first'})
+            b = events.publish(c, 'cmp_test', 'done', {'message': 'last'})
             self.assertEqual((a,b), (1,2))
-            self.assertEqual(store.balance(c), 100)
-            self.assertEqual(store.counters(c, 'cmp_test')['credits_refunded'], 40)
+            self.assertEqual(ledger.balance(c), 100)
+            self.assertEqual(events.counters(c, 'cmp_test')['credits_refunded'], 40)
         with self.client.stream('GET', '/api/campaigns/cmp_test/events?last_event_id=1') as response:
             body = ''.join(response.iter_text())
         self.assertIn('id: 2', body)
