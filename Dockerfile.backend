@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
-COPY backend/__init__.py backend/main.py backend/providers.py backend/store.py backend/
+COPY backend/__init__.py backend/agents.py backend/main.py backend/providers.py backend/store.py backend/
 RUN mkdir -p /data
 ENV SWITCHBOARD_DB=/data/switchboard.sqlite3
 EXPOSE 8000

@@ -89,7 +89,7 @@ async def validation_error(request, exc):
 async def unexpected_error(request, exc):
     return JSONResponse({'error': 'internal_error', 'message': 'An unexpected error occurred'}, status_code=500)
 
-async def checkout(credits, campaign_id=None):
+async def checkout(credits, campaign_id=None, account_id=None):
     product_id = os.getenv('CREEM_TOPUP_PRODUCT_ID')
     if not product_id:
         raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Creem top-up product is required'})
@@ -99,13 +99,15 @@ async def checkout(credits, campaign_id=None):
     except providers.ProviderError as exc:
         raise HTTPException(502, detail={'error': 'provider_error', 'message': str(exc)}) from exc
     with store.db() as c:
-        c.execute('INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)', (result['id'], 'topup', campaign_id, None, 'demo', credits, result['checkout_url']))
+        account_id = account_id or store.account_for(c, campaign_id)
+        c.execute('INSERT INTO checkout_links VALUES(?,?,?,?,?,?,?)', (result['id'], 'topup', campaign_id, None, account_id, credits, result['checkout_url']))
     return result['checkout_url']
 
-async def payment(required, campaign_id=None):
+async def payment(required, campaign_id=None, account_id=None):
     with store.db() as c:
-        current = store.balance(c)
-    url = await checkout(PACKS[0]['credits'], campaign_id=campaign_id)
+        account_id = account_id or store.account_for(c, campaign_id)
+        current = store.balance(c, account_id)
+    url = await checkout(PACKS[0]['credits'], campaign_id=campaign_id, account_id=account_id)
     return {'error': 'payment_required', 'balance': current, 'required': required, 'checkout_url': url, 'packs': PACKS}
 
 def emit(campaign_id, stage, step, message, source='system', delta=0, payment_data=None, event_type=None):
@@ -128,7 +130,7 @@ def emit(campaign_id, stage, step, message, source='system', delta=0, payment_da
 async def ensure_balance(campaign_id, required):
     while True:
         with store.db() as c:
-            if store.balance(c) >= required:
+            if store.balance(c, store.account_for(c, campaign_id)) >= required:
                 c.execute("UPDATE campaigns SET status='running' WHERE id=?", (campaign_id,))
                 return
             c.execute("UPDATE campaigns SET status='paused_payment' WHERE id=?", (campaign_id,))
@@ -140,7 +142,7 @@ async def ensure_balance(campaign_id, required):
         while True:
             await asyncio.sleep(2)
             with store.db() as c:
-                if store.balance(c) >= required:
+                if store.balance(c, store.account_for(c, campaign_id)) >= required:
                     break
 
 async def charge_with(campaign_id, required, key, apply):
@@ -151,7 +153,7 @@ async def charge_with(campaign_id, required, key, apply):
             if c.execute('SELECT 1 FROM ledger WHERE idempotency_key=?', (key,)).fetchone():
                 c.execute("UPDATE campaigns SET status='running' WHERE id=? AND status='paused_payment'", (campaign_id,))
                 return False
-            if store.balance(c) >= required:
+            if store.balance(c, store.account_for(c, campaign_id)) >= required:
                 apply(c)
                 c.execute("UPDATE campaigns SET status='running' WHERE id=? AND status='paused_payment'", (campaign_id,))
                 return True
@@ -358,19 +360,24 @@ async def estimate(body: CampaignInput):
 
 @app.post('/api/campaigns', status_code=201)
 async def create_campaign(body: CampaignInput):
+    return await start_campaign(body, store.DEMO_ACCOUNT)
+
+async def start_campaign(body: CampaignInput, account_id):
     missing = [key for key in ('KEENABLE_API_KEY', 'BUILTWITH_API_KEY') if not os.getenv(key)]
     if not (os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHRPIC_API_KEY')):
         missing.append('ANTHROPIC_API_KEY')
     if missing:
         raise HTTPException(503, detail={'error': 'configuration_error', 'message': 'Missing provider configuration: ' + ', '.join(missing)})
     with store.db() as c:
-        enough = store.balance(c) >= RUN_CREDITS
+        enough = store.balance(c, account_id) >= RUN_CREDITS
     if not enough:
-        return JSONResponse(await payment(RUN_CREDITS), status_code=402)
+        return JSONResponse(await payment(RUN_CREDITS, account_id=account_id), status_code=402)
     campaign_id = store.uid('cmp')
     domain = urlparse(str(body.product_url)).hostname or ''
     with store.db() as c:
         c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', (campaign_id, domain.split('.')[0].title(), str(body.product_url), body.region, body.icp, 'running', store.now()))
+        if account_id != store.DEMO_ACCOUNT:
+            c.execute('INSERT INTO campaign_accounts VALUES(?,?)', (campaign_id, account_id))
     try:
         await schedule_run(campaign_id)
     except Exception as exc:
@@ -458,8 +465,10 @@ def settle_topup(c, link, purchase_id):
     c.execute('INSERT OR IGNORE INTO settled_checkouts VALUES(?,?,?)', (link['id'], purchase_id, store.now()))
     if not inserted:
         return []
-    store.ledger(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id)
-    return [link['campaign_id']] if link['campaign_id'] else [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")]
+    store.ledger(c, 'topup', link['credits'], f'topup:{purchase_id}', link['campaign_id'], action='topup', ref_id=purchase_id, account_id=link['account_id'])
+    if link['campaign_id']:
+        return [link['campaign_id']]
+    return [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'") if store.account_for(c, r[0]) == link['account_id']]
 
 async def reconcile_test_checkouts():
     if os.getenv('CREEM_TEST_MODE') != 'true':
@@ -486,12 +495,15 @@ async def reconcile_test_checkouts():
 async def wallet():
     await reconcile_test_checkouts()
     with store.db() as c:
-        entries = [dict(r) for r in c.execute('SELECT * FROM ledger ORDER BY created_at DESC')]
+        entries = [dict(r) for r in c.execute('SELECT * FROM ledger WHERE account_id=? ORDER BY created_at DESC', (store.DEMO_ACCOUNT,))]
         current = store.balance(c)
-        paused = [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'")] if on_vercel() and current >= RUN_CREDITS else []
+        paused = [r[0] for r in c.execute("SELECT id FROM campaigns WHERE status='paused_payment'") if store.account_for(c, r[0]) == store.DEMO_ACCOUNT] if on_vercel() and current >= RUN_CREDITS else []
     for campaign_id in paused:
         await schedule_run(campaign_id, f'balance:{current}')
-    return {'balance': current, 'packs': PACKS, 'ledger': [{'id': e['id'], 'ts': e['created_at'], 'action': e['action'], 'credits': -e['amount'] if e['kind']=='charge' else e['amount'], 'kind': 'debit' if e['kind']=='charge' else e['kind'], 'campaign_id': e['campaign_id'], 'prospect_id': e['prospect_id']} for e in entries]}
+    return {'balance': current, 'packs': PACKS, 'ledger': [ledger_entry(e) for e in entries]}
+
+def ledger_entry(e):
+    return {'id': e['id'], 'ts': e['created_at'], 'action': e['action'], 'credits': -e['amount'] if e['kind']=='charge' else e['amount'], 'kind': 'debit' if e['kind']=='charge' else e['kind'], 'campaign_id': e['campaign_id'], 'prospect_id': e['prospect_id']}
 
 @app.get('/api/pricing')
 async def pricing():
@@ -536,3 +548,8 @@ async def creem_webhook(request: Request):
         if on_vercel():
             await schedule_run(campaign_id, f'webhook:{event_id}')
     return {'ok': True}
+
+if __package__:
+    from . import agents  # noqa: E402,F401  Registers the /api/agent/v1 routes.
+else:
+    import agents  # noqa: E402,F401
