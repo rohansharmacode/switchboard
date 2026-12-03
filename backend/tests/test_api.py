@@ -200,13 +200,13 @@ class ApiTests(unittest.TestCase):
         async def fake_request(method, url, **kwargs):
             calls.append((method, url, kwargs['payload']))
             return {'results': [{'url': 'https://rival.com/pricing', 'status': 'ok', 'content': 'Old price', 'acquired_at': '2026-01-01T00:00:00Z'}]}
-        with patch.dict(os.environ, {'KEENABLE_HISTORY_DAYS': '90'}), patch('backend.switchboard.providers.http.request', fake_request):
+        with patch.dict(os.environ, {'KEENABLE_HISTORY_DAYS': ''}), patch('backend.switchboard.providers.http.request', fake_request):
             as_of = historical_as_of()
             first = asyncio.run(keenable.historical_fetch('https://rival.com/pricing', as_of))
             second = asyncio.run(keenable.historical_fetch('https://rival.com/pricing', as_of))
         from datetime import datetime, timedelta, timezone
-        # Midnight UTC 90 days ago: the key stays the same all day, so the cache is reused.
-        self.assertEqual(as_of, (datetime.now(timezone.utc) - timedelta(days=90)).strftime('%Y-%m-%dT00:00:00Z'))
+        # Midnight UTC a year ago by default: the key stays the same all day, so the cache is reused.
+        self.assertEqual(as_of, (datetime.now(timezone.utc) - timedelta(days=365)).strftime('%Y-%m-%dT00:00:00Z'))
         self.assertEqual(calls, [('POST', 'https://api.keenable.ai/v1/time-machine/fetch', {'urls': ['https://rival.com/pricing'], 'as_of': as_of, 'content': {'max_chars': 12000}})])
         self.assertFalse(first.get('_switchboard_cache_hit', False))
         self.assertTrue(second['_switchboard_cache_hit'])
@@ -380,6 +380,26 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/campaigns/cmp_multi').json()['status'], 'done')
         self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_multi/competitors').json()}, {'rival.com', 'other.com'})
         self.assertEqual(self.client.get('/api/wallet').json()['balance'], 80)
+
+    def test_builtwith_error_for_one_competitor_does_not_fail_the_run(self):
+        with db.connect() as c:
+            c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_bwfail', 'Demo', 'https://demo.com', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:bwfail')
+        async def search(query, query_time=None):
+            return {'results': [{'url': 'https://rival.com/pricing'}, {'url': 'https://other.com/pricing'}]} if 'competitors' in query else {'results': []}
+        async def fetch(url):
+            return {'results': [{'url': url, 'content': 'Current price'}]}
+        async def lists(name):
+            if name == 'Rival':
+                raise ProviderError('BuiltWith list lookup returned an error')
+            return {'Results': {'R11': []}}
+        with patch.dict(os.environ, {'BUILTWITH_CHANGES_ENABLED': 'false'}), patch('backend.switchboard.providers.llm.select_competitors', select_all), patch('backend.switchboard.providers.keenable.search', search), patch('backend.switchboard.providers.keenable.fetch', fetch), patch('backend.switchboard.providers.keenable.historical_fetch', no_history), patch('backend.switchboard.providers.builtwith.lists', lists):
+            asyncio.run(run('cmp_bwfail'))
+        self.assertEqual(self.client.get('/api/campaigns/cmp_bwfail').json()['status'], 'done')
+        self.assertEqual({c['domain'] for c in self.client.get('/api/campaigns/cmp_bwfail/competitors').json()}, {'rival.com', 'other.com'})
+        with db.connect() as c:
+            steps = [json.loads(r[0])['step'] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_bwfail'")]
+        self.assertIn('builtwith_unavailable', steps)
 
     def test_provider_failure_refunds_run_once(self):
         with db.connect() as c:

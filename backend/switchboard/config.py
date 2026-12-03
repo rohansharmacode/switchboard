@@ -69,7 +69,7 @@ def settings() -> Settings:
         tech_recency_days=_int('TECH_RECENCY_DAYS', 90),
         keenable_api_key=os.getenv('KEENABLE_API_KEY') or None,
         # Time Machine reads each pricing page as of this many days ago (KEENABLE_LOOKBACK_DAYS is the older name).
-        keenable_history_days=_int('KEENABLE_HISTORY_DAYS', _int('KEENABLE_LOOKBACK_DAYS', 90)),
+        keenable_history_days=_int('KEENABLE_HISTORY_DAYS', _int('KEENABLE_LOOKBACK_DAYS', 365)),
         # Date of the point-in-time search used when Time Machine has no capture.
         keenable_query_time=os.getenv('KEENABLE_QUERY_TIME') or '2026-01-01',
         # KEENABLE_CACHE_HOURS sets both (0 turns the cache off); the per-kind variables override it.

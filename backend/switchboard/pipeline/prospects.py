@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 
 from .. import campaigns, db, events, ledger
 from ..config import settings
-from ..providers import builtwith, keenable, llm
+from ..providers import ProviderError, builtwith, keenable, llm
 from . import billing, parsing
 
 MAX_RECORDS = 50
@@ -78,7 +78,12 @@ async def qualify(campaign, competitor, listing=None):
     """
     config = settings()
     campaign_id, name = campaign['id'], competitor['name']
-    listing = await (listing or builtwith.lists(name))
+    try:
+        listing = await (listing or builtwith.lists(name))
+    except ProviderError:
+        # One competitor without BuiltWith data must not fail the whole run.
+        events.emit(campaign_id, 'prospects', 'builtwith_unavailable', f'BuiltWith has no install list for {name}', 'builtwith')
+        return
     events.provider_step(campaign_id, 'prospects', 'builtwith_lookup', 'builtwith_cache_hit', f'Looked up {name} installations', 'builtwith', listing)
     with db.connect() as c:
         remaining = config.max_leads - campaigns.prospect_count(c, campaign_id)
