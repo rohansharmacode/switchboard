@@ -266,7 +266,7 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
                       onClick={() => setSelectedId(d.id)}
                       className={cn(
                         "flex w-full flex-col gap-1.5 border-b border-l-2 border-b-rule-soft px-4 py-3 text-left transition-colors",
-                        on ? "border-l-accent bg-[#eff6ff]/70" : "border-l-transparent hover:bg-paper-3",
+                        on ? "border-l-accent bg-accent-soft/70" : "border-l-transparent hover:bg-paper-3",
                       )}
                     >
                       <span className="flex items-center gap-2.5">

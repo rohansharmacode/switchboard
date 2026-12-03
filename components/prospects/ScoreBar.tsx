@@ -11,7 +11,7 @@ export function ScoreBar({ score, className, wide }: { score: number; className?
         aria-valuemax={100}
         aria-valuenow={score}
         aria-label={copy.prospects.drawerMore.intent}
-        className={cn("relative h-2 overflow-hidden rounded-full bg-paper-2 ring-1 ring-rule-soft ring-inset", wide ? "w-40" : "w-24")}
+        className={cn("relative h-2 overflow-hidden rounded-full bg-paper-2 ring-1 ring-rule-soft ring-inset", wide ? "w-40" : "w-20")}
       >
         <div
           className={cn("h-full rounded-full transition-[width] duration-500 ease-out", score >= 60 ? "bg-accent" : "bg-ink-3")}

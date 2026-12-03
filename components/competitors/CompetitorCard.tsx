@@ -81,7 +81,7 @@ export function CompetitorCard({ competitor, selectedId, onSelect }: Props) {
                     onClick={() => onSelect?.(tr.id)}
                     className={cn(
                       "group flex w-full items-center gap-3 border-l-2 px-5 py-2.5 text-left transition-colors",
-                      on ? "border-accent bg-[#eff6ff]" : "border-transparent hover:bg-paper-3",
+                      on ? "border-accent bg-accent-soft" : "border-transparent hover:bg-paper-3",
                     )}
                   >
                     <Icon aria-hidden className={cn("size-4 shrink-0", TRIGGER_META[tr.type].text)} />

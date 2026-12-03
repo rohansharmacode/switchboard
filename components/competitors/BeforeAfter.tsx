@@ -30,7 +30,7 @@ function DiffSide({
       <figcaption
         className={cn(
           "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-rule-soft px-5 py-2.5",
-          before ? "bg-[#fef2f2]/70" : "bg-[#f0fdf4]/80",
+          before ? "bg-bad-bg/70" : "bg-good-bg/80",
         )}
       >
         <span className="flex items-baseline gap-3">
@@ -57,7 +57,7 @@ function DiffSide({
           aria-hidden
           className={cn(
             "w-10 shrink-0 border-r border-rule-soft py-4 text-center select-none",
-            before ? "bg-[#fef2f2]/50 text-[#b91c1c]" : "bg-[#f0fdf4]/60 text-good",
+            before ? "bg-bad-bg/50 text-[#b91c1c]" : "bg-good-bg/60 text-good",
           )}
         >
           {before ? "-" : "+"}

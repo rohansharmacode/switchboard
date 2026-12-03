@@ -69,7 +69,7 @@ export function TriggerTimeline({ competitors, items, selectedId, onSelect }: Pr
     const b = el.getBoundingClientRect();
     const x = b.left + b.width / 2 - a.left;
     const align = x < 170 ? "l" : x > a.width - 170 ? "r" : "c";
-    setHover({ id, x, y: b.top - a.top, align });
+    setHover({ id, x, y: b.bottom - a.top, align });
   }
 
   function go(index: number) {
@@ -161,13 +161,8 @@ export function TriggerTimeline({ competitors, items, selectedId, onSelect }: Pr
         {/* Track */}
         <div className="overflow-x-auto overflow-y-hidden" onScroll={() => setHover(null)}>
           <div
-            className="relative"
-            style={{
-              width: `${zoom * 100}%`,
-              minWidth: "100%",
-              backgroundImage: "radial-gradient(var(--rule-soft) 1px, transparent 1px)",
-              backgroundSize: "16px 16px",
-            }}
+            className="bg-dot-grid relative transition-[width] duration-300 ease-out"
+            style={{ width: `${zoom * 100}%`, minWidth: "100%" }}
           >
             {months.map((m) => (
               <div
@@ -261,8 +256,8 @@ export function TriggerTimeline({ competitors, items, selectedId, onSelect }: Pr
           className="pointer-events-none absolute z-30 w-80 rounded-card border border-rule-soft bg-paper p-4"
           style={{
             left: hover.x,
-            top: hover.y - 10,
-            transform: `translate(${hover.align === "l" ? "-24px" : hover.align === "r" ? "calc(-100% + 24px)" : "-50%"}, -100%)`,
+            top: hover.y + 10,
+            transform: `translateX(${hover.align === "l" ? "-24px" : hover.align === "r" ? "calc(-100% + 24px)" : "-50%"})`,
           }}
         >
           <div className="flex items-center justify-between gap-3">

@@ -11,7 +11,7 @@ export const TRIGGER_META: Record<TriggerType, Meta> = {
   price_increase: {
     icon: TrendingUp,
     text: "text-creem",
-    soft: "border-creem/30 bg-[#fff7ed] text-creem",
+    soft: "border-creem/30 bg-creem-bg text-creem",
     solid: "border-creem bg-creem text-white",
     ring: "ring-creem/20",
     dot: "bg-creem",
@@ -19,7 +19,7 @@ export const TRIGGER_META: Record<TriggerType, Meta> = {
   limit_cut: {
     icon: Scissors,
     text: "text-builtwith",
-    soft: "border-builtwith/30 bg-[#f5f3ff] text-builtwith",
+    soft: "border-builtwith/30 bg-builtwith-bg text-builtwith",
     solid: "border-builtwith bg-builtwith text-white",
     ring: "ring-builtwith/20",
     dot: "bg-builtwith",
@@ -27,7 +27,7 @@ export const TRIGGER_META: Record<TriggerType, Meta> = {
   feature_removed: {
     icon: CircleMinus,
     text: "text-[#b91c1c]",
-    soft: "border-bad/30 bg-[#fef2f2] text-[#b91c1c]",
+    soft: "border-bad/30 bg-bad-bg text-[#b91c1c]",
     solid: "border-bad bg-bad text-white",
     ring: "ring-bad/20",
     dot: "bg-bad",
@@ -35,7 +35,7 @@ export const TRIGGER_META: Record<TriggerType, Meta> = {
   terms_change: {
     icon: FileText,
     text: "text-accent",
-    soft: "border-accent/30 bg-[#eff6ff] text-accent",
+    soft: "border-accent/30 bg-accent-soft text-accent",
     solid: "border-accent bg-accent text-white",
     ring: "ring-accent/20",
     dot: "bg-accent",

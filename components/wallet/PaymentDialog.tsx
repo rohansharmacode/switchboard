@@ -133,7 +133,7 @@ export function PaymentPanel({
                   className={cn(
                     "flex flex-col items-start gap-1 rounded-card border border-rule-soft bg-paper p-4 text-left disabled:opacity-50",
                     i === 0 && "col-start-1",
-                    on ? "border-accent bg-[#eff6ff] outline-1 -outline-offset-2 outline-accent outline-solid" : "hover:border-rule hover:bg-paper-3",
+                    on ? "border-accent bg-accent-soft outline-1 -outline-offset-2 outline-accent outline-solid" : "hover:border-rule hover:bg-paper-3",
                   )}
                 >
                   <span className="num font-mono text-lead font-semibold">{copy.payment.packCredits(nf.format(p.credits))}</span>
@@ -146,7 +146,7 @@ export function PaymentPanel({
       )}
 
       {failed && (
-        <p role="alert" className="mx-6 mt-6 rounded-card border border-bad/30 bg-[#fef2f2] px-4 py-3 text-body text-bad">
+        <p role="alert" className="mx-6 mt-6 rounded-card border border-bad/30 bg-bad-bg px-4 py-3 text-body text-bad">
           {copy.wallet.topUpFailed}
         </p>
       )}

@@ -66,7 +66,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
             role="status"
             className={cn(
               "flex flex-wrap items-center gap-3 rounded-card border px-4 py-3",
-              status === "approved" ? "border-good/25 bg-[#f0fdf4]" : "border-rule-soft bg-paper-3",
+              status === "approved" ? "border-good/25 bg-good-bg" : "border-rule-soft bg-paper-3",
             )}
           >
             <p className={cn("text-body font-medium", status === "approved" ? "text-good" : "text-ink-2")}>
@@ -96,7 +96,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
           />
         </label>
         {dirty && pending && (
-          <div className="flex flex-wrap items-center gap-3 rounded-card border border-accent/25 bg-[#eff6ff] px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-3 rounded-card border border-accent/25 bg-accent-soft px-4 py-2.5">
             <span className="text-small text-accent">{c.dirtyHint}</span>
             <div className="ml-auto flex gap-2">
               <Button

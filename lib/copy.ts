@@ -349,6 +349,8 @@ export const copy = {
     account: "Account top ups",
     campaignGroup: (id: string): string => `Campaign ${id}`,
     entries: (n: number): string => `${n} ${n === 1 ? "entry" : "entries"}`,
+    showAll: (n: number): string => `Show all ${n} entries`,
+    showLess: "Show fewer",
     choosePack: "Choose a pack, then pay in CREEM test checkout.",
     priceHint: "Credits per action, from the backend price list.",
     mockCheckout: {

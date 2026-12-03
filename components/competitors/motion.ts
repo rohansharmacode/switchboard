@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { animate } from "motion";
 
 /** Plays a short fade and rise on the element each time key changes. Skips it for reduced motion. */
 export function useEnter<T extends HTMLElement>(key: unknown) {
@@ -11,15 +12,9 @@ export function useEnter<T extends HTMLElement>(key: unknown) {
       return;
     }
     const el = ref.current;
-    if (!el || typeof el.animate !== "function") return;
+    if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.animate(
-      [
-        { opacity: 0, transform: "translateY(6px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
-    );
+    animate(el, { opacity: [0, 1], y: [6, 0] }, { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] });
   }, [key]);
   return ref;
 }

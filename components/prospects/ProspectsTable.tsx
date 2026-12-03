@@ -218,7 +218,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                   <SortHead label={c.scoreColumn} k="intent" sort={sort} onSort={onSort} />
                   <SortHead label={c.table.topEvidence} k="evidence" sort={sort} onSort={onSort} />
                   <SortHead label={c.columns.status} k="status" sort={sort} onSort={onSort} />
-                  <th className="sticky top-0 z-10 w-24 border-b border-rule-soft bg-paper-3" aria-hidden />
+                  <th className="sticky top-0 z-10 w-20 border-b border-rule-soft bg-paper-3" aria-hidden />
                 </tr>
               </thead>
               <tbody>
@@ -248,7 +248,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                       }}
                       className={cn(
                         "group cursor-pointer transition-colors outline-none",
-                        active ? "bg-[#eff6ff]/70" : "hover:bg-paper-3",
+                        active ? "bg-accent-soft/70" : "hover:bg-paper-3",
                       )}
                     >
                       <td className={cn(cell, "relative pl-5")}>
@@ -256,7 +256,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                           aria-hidden
                           className={cn("absolute inset-y-0 left-0 w-0.5 transition-colors", active ? "bg-accent" : "bg-transparent")}
                         />
-                        <div className={cn("flex items-center gap-3", dim && "opacity-55")}>
+                        <div className={cn("flex max-w-[240px] items-center gap-3", dim && "opacity-55")}>
                           <Initials name={p.company} size="sm" />
                           <div className="min-w-0">
                             <div className="truncate text-body font-semibold">{p.company}</div>
@@ -268,7 +268,7 @@ export function ProspectsTable({ prospects, competitors, campaignId }: Props) {
                       <td className={cn(cell, dim && "opacity-55")}>
                         <ScoreBar score={p.intent_score} />
                       </td>
-                      <td className={cn(cell, "max-w-[360px]", dim && "opacity-55")}>
+                      <td className={cn(cell, "max-w-[300px]", dim && "opacity-55")}>
                         {top ? (
                           <>
                             <div className="truncate text-small">&ldquo;{top.quote}&rdquo;</div>
