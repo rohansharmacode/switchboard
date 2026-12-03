@@ -33,7 +33,7 @@ class ApiTests(unittest.TestCase):
             response = self.client.post('/api/campaigns', json={'product_url': 'https://example.com'})
         self.assertEqual(response.status_code, 402)
         self.assertEqual(response.json()['balance'], 0)
-        self.assertEqual(response.json()['required'], 1)
+        self.assertEqual(response.json()['required'], 40)
         with store.db() as c:
             c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)", ('cmp_paused', 'Demo', 'https://demo.com', None, None, 'paused_payment', store.now()))
         event = {'id': 'evt_1', 'eventType': 'checkout.completed', 'object': {'id': 'ch_topup', 'order': {'id': 'ord_1'}}}

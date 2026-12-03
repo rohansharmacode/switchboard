@@ -16,7 +16,7 @@ from pydantic import BaseModel, HttpUrl
 from . import providers, store
 
 PACKS = [{'id': 'pack_500', 'credits': 500, 'price': {'amount': 900, 'currency': 'EUR'}}]
-PRICES = [{'action': 'keenable_search', 'label': 'Web search', 'credits': 1}, {'action': 'lead', 'label': 'Qualified lead', 'credits': 40}]
+PRICES = [{'action': 'lead', 'label': 'Lead qualification', 'credits': 40}]
 RUNS = {}
 SUBSCRIBERS: dict[str, set[asyncio.Event]] = {}
 
@@ -145,7 +145,7 @@ async def run(campaign_id):
             if c.execute("SELECT 1 FROM stream_events WHERE campaign_id=? AND event='done'", (campaign_id,)).fetchone():
                 return
             product_url = campaign['product_url']
-        await ensure_balance(campaign_id, 1)
+        await ensure_balance(campaign_id, 40)
         domain = urlparse(product_url).hostname or ''
         search = await providers.keenable_search(f'{domain} competitors pricing')
         emit(campaign_id, 'competitors', 'search', 'Searched competitor pricing pages', 'keenable')
@@ -255,14 +255,14 @@ async def run(campaign_id):
 
 @app.post('/api/campaigns/estimate')
 async def estimate(body: CampaignInput):
-    return {'credits_min': 41, 'credits_max': 401, 'basis': 'one search and up to ten leads at 40 credits each'}
+    return {'credits_min': 40, 'credits_max': 400, 'basis': 'up to ten leads at 40 credits each; unqualified leads are refunded'}
 
 @app.post('/api/campaigns', status_code=201)
 async def create_campaign(body: CampaignInput):
     with store.db() as c:
-        enough = store.balance(c) >= 1
+        enough = store.balance(c) >= 40
     if not enough:
-        return JSONResponse(await payment(1), status_code=402)
+        return JSONResponse(await payment(40), status_code=402)
     campaign_id = store.uid('cmp')
     domain = urlparse(str(body.product_url)).hostname or ''
     with store.db() as c:
