@@ -210,7 +210,7 @@ export function createLiveApi(options: LiveApiOptions = {}): SwitchboardApi {
       };
 
       if (current.addEventListener) {
-        for (const type of ["step", "counters", "trigger", "prospect", "offer", "payment_required", "paid", "error", "done", "search", "fetch", "timemachine_snapshot", "builtwith_lookup"]) {
+        for (const type of ["step", "counters", "trigger", "prospect", "offer", "payment_required", "paid", "error", "done", "search", "fetch", "timemachine_snapshot", "builtwith_lookup", "builtwith_change_lookup", "evidence_search"]) {
           current.addEventListener(type, handleMessage);
         }
       } else {
