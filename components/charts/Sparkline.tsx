@@ -29,7 +29,7 @@ export function Sparkline({
 }
 
 /** Small progress ring for a share, 0 to 1. */
-export function MiniRing({ value, color = "var(--accent)", size = 36, label }: { value: number; color?: string; size?: number; label?: string }) {
+export function MiniRing({ value, color = "var(--accent)", size = 27, label }: { value: number; color?: string; size?: number; label?: string }) {
   const r = (size - 5) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value));

@@ -246,6 +246,7 @@ export function useRunStream(campaignId: string | undefined): RunStreamState {
   useEffect(() => {
     if (!campaignId) return;
     let done = false;
+    let started = false;
     let lastInvalidate = 0;
     let trailing: ReturnType<typeof setTimeout> | null = null;
     let paymentTimer: ReturnType<typeof setTimeout> | null = null;
@@ -290,6 +291,11 @@ export function useRunStream(campaignId: string | undefined): RunStreamState {
               paymentTimer = null;
               payment.open(body);
             }, STREAM_PAYMENT_SETTLE_MS);
+          }
+          if (!started) {
+            // The run has begun: refetch so the status reads Running, not Queued.
+            started = true;
+            void client.invalidateQueries({ queryKey: queryKeys.campaign(campaignId) });
           }
           if (event.stage === "done") {
             done = true;

@@ -10,6 +10,7 @@ import { useCampaign } from "@/lib/api/queries";
 import type { Campaign } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
 import { ReplayBadge } from "./ReplayBadge";
+import { useDemoMode } from "@/lib/api/useMode";
 
 const n = copy.shell.nav;
 const SCREEN: Record<string, string> = {
@@ -71,6 +72,7 @@ const STATUS_TONE: Record<Campaign["status"], "live" | "good" | "warn" | "bad" |
 
 function CampaignCrumb({ id }: { id: string }) {
   const campaign = useCampaign(id).data;
+  const demo = useDemoMode();
   return (
     <>
       <Link href={`/c/${id}`} className="hidden min-w-0 items-center gap-2 text-ink-2 hover:text-ink sm:flex">
@@ -82,7 +84,7 @@ function CampaignCrumb({ id }: { id: string }) {
           {copy.campaign.status[campaign.status]}
         </Badge>
       )}
-      {campaign?.replay && <ReplayBadge className="hidden sm:inline-flex" />}
+      {campaign?.replay && !demo && <ReplayBadge className="hidden sm:inline-flex" />}
       <span className="hidden sm:inline">
         <Sep />
       </span>
