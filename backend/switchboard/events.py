@@ -17,10 +17,22 @@ VERCEL_STREAM_SECONDS = 240
 _waiters: dict[str, set[asyncio.Event]] = {}
 
 
+INTEGRATION_COUNTERS = ('keenable_calls', 'builtwith_lookups')
+
+
+def _integration_counts(c, campaign_id):
+    """Provider-call totals so far: carried on the latest event, recounted only if it has none."""
+    last = c.execute('SELECT data FROM stream_events WHERE campaign_id=? ORDER BY seq DESC LIMIT 1', (campaign_id,)).fetchone()
+    carried = (json.loads(last[0]).get('counters') or {}) if last else dict.fromkeys(INTEGRATION_COUNTERS, 0)
+    if all(type(carried.get(name)) is int for name in INTEGRATION_COUNTERS):
+        return {name: carried[name] for name in INTEGRATION_COUNTERS}
+    steps = [json.loads(r[0]).get('step') for r in c.execute('SELECT data FROM stream_events WHERE campaign_id=?', (campaign_id,))]
+    return {'keenable_calls': sum(s in KEENABLE_STEPS for s in steps), 'builtwith_lookups': sum(s in BUILTWITH_STEPS for s in steps)}
+
+
 def counters(c, campaign_id):
     spent, refunded = ledger.campaign_totals(c, campaign_id)
-    steps = [json.loads(r[0]).get('step') for r in c.execute('SELECT data FROM stream_events WHERE campaign_id=?', (campaign_id,))]
-    return {'keenable_calls': sum(s in KEENABLE_STEPS for s in steps), 'builtwith_lookups': sum(s in BUILTWITH_STEPS for s in steps), 'credits_spent': spent, 'credits_refunded': refunded}
+    return {**_integration_counts(c, campaign_id), 'credits_spent': spent, 'credits_refunded': refunded}
 
 
 def publish(c, campaign_id, event, data):

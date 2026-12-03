@@ -25,6 +25,14 @@ SCHEMA = (
     'CREATE TABLE IF NOT EXISTS run_leases(campaign_id TEXT PRIMARY KEY, token TEXT NOT NULL, expires_at TEXT NOT NULL)',
 )
 
+INDEXES = (
+    'CREATE INDEX IF NOT EXISTS ledger_campaign ON ledger(campaign_id)',
+    'CREATE INDEX IF NOT EXISTS competitors_campaign ON competitors(campaign_id)',
+    'CREATE INDEX IF NOT EXISTS prospects_campaign ON prospects(campaign_id)',
+    'CREATE INDEX IF NOT EXISTS campaigns_status ON campaigns(status)',
+    'CREATE INDEX IF NOT EXISTS campaigns_created ON campaigns(created_at)',
+)
+
 SQLITE_LEDGER_GUARDS = (
     "CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END",
     "CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END",
@@ -131,7 +139,7 @@ def init():
     with connect() as c:
         if postgres:
             c.execute(f'SELECT pg_advisory_xact_lock({SCHEMA_LOCK})')
-        for statement in SCHEMA + (POSTGRES_LEDGER_GUARDS if postgres else SQLITE_LEDGER_GUARDS):
+        for statement in SCHEMA + INDEXES + (POSTGRES_LEDGER_GUARDS if postgres else SQLITE_LEDGER_GUARDS):
             c.execute(statement)
 
 

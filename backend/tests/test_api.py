@@ -135,6 +135,11 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(events.counters(c, 'cmp_run')['credits_refunded'], 40)
             self.assertEqual(events.counters(c, 'cmp_run')['credits_spent'], 100)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM ledger WHERE idempotency_key='charge:run:cmp_run'").fetchone()[0], 1)
+            # Carried-forward integration counters equal a full recount of the steps.
+            steps = [json.loads(r[0])['step'] for r in c.execute("SELECT data FROM stream_events WHERE campaign_id='cmp_run'")]
+            self.assertEqual(events.counters(c, 'cmp_run')['keenable_calls'], sum(s in events.KEENABLE_STEPS for s in steps))
+            self.assertEqual(events.counters(c, 'cmp_run')['builtwith_lookups'], sum(s in events.BUILTWITH_STEPS for s in steps))
+            self.assertGreater(events.counters(c, 'cmp_run')['keenable_calls'], 0)
             # Every SSE event name must be one the frontend subscribes to.
             names = {r[0] for r in c.execute("SELECT DISTINCT event FROM stream_events WHERE campaign_id='cmp_run'")}
         self.assertLessEqual(names, {'step', 'counters', 'trigger', 'prospect', 'payment_required', 'paid', 'error', 'done'})
