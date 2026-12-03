@@ -13,8 +13,9 @@ import { SchemaMismatchError } from "@/lib/api/errors";
 import { useApproveDraft, useOutreach, useProspects, useRejectDraft } from "@/lib/api/queries";
 import type { Draft } from "@/lib/api/types";
 import { copy } from "@/lib/copy";
-import { CheckSummary } from "./CheckTick";
+import { CheckDots } from "./CheckTick";
 import { ChannelIcon, DraftCard, viewStatus, type ViewStatus } from "./DraftCard";
+import { OutreachCharts, OutreachKpis } from "./OutreachCharts";
 
 const c = copy.outreach;
 const UNDO_MS = 5000;
@@ -26,10 +27,13 @@ function isTyping(target: EventTarget | null) {
   return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 }
 
+/** Shared grid so the queue head and rows line up. */
+const QUEUE_GRID = "grid grid-cols-[1.75rem_minmax(0,9rem)_minmax(0,1fr)_2.5rem_4.75rem] items-center gap-2.5";
+
 const STATUS_PILL: Record<ViewStatus, string> = {
   pending: "border-rule-soft bg-paper text-ink-2",
-  approved: "border-good/20 bg-[#dcfce7] text-good",
-  rejected: "border-bad/20 bg-[#fee2e2] text-[#b91c1c]",
+  approved: "border-good/30 bg-good-bg text-good",
+  rejected: "border-bad/30 bg-bad-bg text-bad",
 };
 
 function UndoToast({ label, at, onUndo }: { label: string; at: number; onUndo: () => void }) {
@@ -177,28 +181,9 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-        <h1 className="text-title font-semibold tracking-tight" title={c.intro}>
-          {c.title}
-        </h1>
-        {drafts.length > 0 && (
-          <dl className="flex divide-x divide-rule-soft rounded-card border border-rule-soft bg-paper">
-            {(["pending", "approved", "rejected"] as const).map((s) => (
-              <div key={s} className="flex items-baseline gap-2.5 px-4 py-1.5">
-                <dt className="label">{c.counts[s]}</dt>
-                <dd
-                  className={cn(
-                    "num font-mono text-lead font-semibold",
-                    s === "approved" && "text-good",
-                    s === "rejected" && "text-[#b91c1c]",
-                  )}
-                >
-                  {count(s)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
+      <header className="flex flex-col gap-1">
+        <h1 className="text-title font-semibold tracking-tight">{c.title}</h1>
+        <p className="text-small text-ink-3">{c.intro}</p>
       </header>
 
       {outreach.isPending ? (
@@ -224,7 +209,10 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
           }
         />
       ) : (
-        <div className="grid min-h-[560px] grid-cols-1 overflow-hidden rounded-card border border-rule-soft bg-paper lg:grid-cols-[minmax(300px,400px)_1fr]">
+        <>
+        <OutreachKpis drafts={drafts} statusOf={statusOf} />
+        <OutreachCharts drafts={drafts} statusOf={statusOf} />
+        <div className="grid min-h-[560px] grid-cols-1 overflow-hidden rounded-card border border-rule-soft bg-paper lg:grid-cols-[minmax(420px,520px)_1fr]">
           <aside className="flex min-h-0 flex-col border-b border-rule-soft lg:border-r lg:border-b-0">
             <div className="flex items-center justify-between gap-3 border-b border-rule-soft px-3 py-2">
               <h2 className="flex items-center gap-2 text-small font-semibold">
@@ -256,7 +244,14 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
                 </button>
               ))}
             </div>
-            <ul className="flex-1 overflow-y-auto">
+            <div className={cn(QUEUE_GRID, "h-8 border-b border-rule-soft bg-paper-3 px-3")} aria-hidden>
+              <span />
+              <span className="mono-label">{c.columns.company}</span>
+              <span className="mono-label">{c.columns.subject}</span>
+              <span className="mono-label">{c.columns.checks}</span>
+              <span className="mono-label text-right">{c.columns.status}</span>
+            </div>
+            <ul className="max-h-[640px] flex-1 overflow-y-auto">
               {visible.length === 0 && <li className="px-4 py-6 text-small text-ink-3">{c.noneInFilter}</li>}
               {visible.map((d) => {
                 const on = d.id === selected?.id;
@@ -269,24 +264,22 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
                       aria-current={on ? "true" : undefined}
                       onClick={() => setSelectedId(d.id)}
                       className={cn(
-                        "flex w-full flex-col gap-1 border-b border-l-2 border-b-rule-soft px-3 py-2 text-left transition-colors",
-                        on ? "border-l-accent bg-accent-soft/70" : "border-l-transparent hover:bg-paper-3",
+                        QUEUE_GRID,
+                        "h-11 w-full border-b border-l-2 border-b-rule-faint px-3 text-left transition-colors",
+                        on ? "border-l-accent bg-accent-soft" : "border-l-transparent hover:bg-paper-2",
                       )}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Initials name={company} size="sm" />
-                        <span className="min-w-0 flex-1 truncate text-small font-semibold">{company}</span>
-                        <span className={cn("rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium", STATUS_PILL[s])}>
-                          {c.counts[s]}
-                        </span>
+                      <Initials name={company} size="sm" />
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <ChannelIcon channel={d.channel} className="size-3.5 shrink-0 text-ink-3" />
+                        <span className="truncate text-small font-semibold">{company}</span>
                       </span>
-                      <span className="truncate text-small text-ink-2">{d.subject}</span>
-                      <span className="flex items-center justify-between gap-3">
-                        <span className="inline-flex items-center gap-1.5 font-mono text-label text-ink-3">
-                          <ChannelIcon channel={d.channel} className="size-3.5" />
-                          {c.channels[d.channel]}
-                        </span>
-                        <CheckSummary checks={d.checks} />
+                      <span className="truncate text-small text-ink-2" title={d.subject}>
+                        {d.subject}
+                      </span>
+                      <CheckDots checks={d.checks} />
+                      <span className={cn("justify-self-end rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium", STATUS_PILL[s])}>
+                        {c.counts[s]}
                       </span>
                     </button>
                   </li>
@@ -313,6 +306,7 @@ export function OutreachScreen({ params }: { params: Promise<{ id: string }> }) 
             )}
           </section>
         </div>
+        </>
       )}
 
       <div>

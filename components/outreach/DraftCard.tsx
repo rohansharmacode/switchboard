@@ -142,7 +142,7 @@ export function DraftCard({ campaignId, draft, company, domain, status, undoable
             {c.reject}
           </Button>
           {blocked ? (
-            <p className="text-small text-[#b91c1c]">{c.blockedReason(failedChecks.map((k) => c.tickLabels[k]).join(", "))}</p>
+            <p className="text-small text-bad">{c.blockedReason(failedChecks.map((k) => c.tickLabels[k]).join(", "))}</p>
           ) : (
             dirty && <p className="text-small text-ink-3">{c.dirtyHint}</p>
           )}
