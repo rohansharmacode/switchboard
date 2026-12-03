@@ -164,6 +164,10 @@ export function useCreateCampaign(options?: PaidMutationOptions<Awaited<ReturnTy
   return usePaidMutation((input: CreateCampaignInput) => api.createCampaign(input), refreshCampaignList, options);
 }
 
+export function useRerunCampaign(options?: PaidMutationOptions<Awaited<ReturnType<typeof api.rerunCampaign>>, string>) {
+  return usePaidMutation((id: string) => api.rerunCampaign(id), refreshCampaignList, options);
+}
+
 // Puts the returned draft into that campaign's cached outreach list. No refetch needed.
 function updateDraftIn(campaignId: string) {
   return (client: QueryClient, draft: Draft) => {

@@ -115,6 +115,23 @@ class AgentApiTests(unittest.TestCase):
         with db.connect() as c:
             self.assertEqual(c.execute("SELECT account_id FROM checkout_links WHERE id='ch_1'").fetchone()[0], agent_id)
 
+    def test_agent_rerun_bills_the_same_key_and_is_private(self):
+        agent_id, headers = self.new_agent()
+        _, other = self.new_agent('other')
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_agent_failed', 'Agent', 'https://agent.com/', None, None, 'failed', db.now()))
+            c.execute('INSERT INTO campaign_accounts VALUES(?,?)', ('cmp_agent_failed', agent_id))
+            ledger.record(c, 'topup', 100, 'topup:agent-rerun', account_id=agent_id)
+        async def fake_schedule(campaign_id, reason='start'):
+            pass
+        with patch('backend.switchboard.scheduler.schedule', fake_schedule):
+            self.assertEqual(self.client.post('/api/agent/v1/campaigns/cmp_agent_failed/rerun', headers=other).status_code, 404)
+            self.assertEqual(self.client.post('/api/campaigns/cmp_agent_failed/rerun').status_code, 404)
+            response = self.client.post('/api/agent/v1/campaigns/cmp_agent_failed/rerun', headers=headers)
+        self.assertEqual(response.status_code, 201)
+        with db.connect() as c:
+            self.assertEqual(ledger.account_for(c, response.json()['id']), agent_id)
+
     def test_web_campaign_list_leaves_out_agent_campaigns(self):
         agent_id, _ = self.new_agent()
         with db.connect() as c:

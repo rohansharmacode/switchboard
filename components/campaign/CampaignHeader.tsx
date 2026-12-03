@@ -3,6 +3,7 @@ import type { Campaign } from "@/lib/api/types";
 import { cn } from "@/components/ui/cn";
 import { StatusDot, type DotTone } from "@/components/ui/status-dot";
 import { copy } from "@/lib/copy";
+import { RerunButton } from "./RerunButton";
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
@@ -46,6 +47,8 @@ export function CampaignHeader({ campaign }: { campaign: Campaign }) {
           {copy.campaign.status[campaign.status]}
         </span>
       </div>
+      <div className="flex flex-wrap items-end gap-3">
+      {(campaign.status === "done" || campaign.status === "failed") && <RerunButton campaignId={campaign.id} />}
       <dl className="flex flex-wrap items-stretch divide-x divide-rule-soft overflow-hidden rounded-card border border-rule-soft bg-paper font-mono text-label">
         <div className="flex flex-col gap-0.5 px-3.5 py-1.5">
           <dt className="font-sans text-micro tracking-normal text-ink-3">{copy.campaign.idLabel}</dt>
@@ -71,6 +74,7 @@ export function CampaignHeader({ campaign }: { campaign: Campaign }) {
           </div>
         )}
       </dl>
+      </div>
     </div>
   );
 }

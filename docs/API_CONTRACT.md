@@ -53,6 +53,9 @@ Response 201: `Campaign`
 ### GET /api/campaigns
 Query (optional): `limit`, 1 to 100, default 20. Response: `Campaign[]`, newest first, each with `roi`.
 
+### POST /api/campaigns/:id/rerun
+Starts a new campaign with the same `product_url`, `region` and `icp`. The old campaign keeps its results. Response 201: the new `Campaign`. 402 when the wallet cannot cover a run (same body as POST /api/campaigns), 404 for an unknown campaign, 409 `campaign_running` while it is still running.
+
 ### GET /api/campaigns/:id
 Response: `Campaign`. Used on reload and for the ROI panel. Includes `roi` when known (see ROI below).
 

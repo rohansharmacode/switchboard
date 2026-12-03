@@ -8,6 +8,7 @@ import { copy } from "@/lib/copy";
 import { Breadcrumb } from "./Breadcrumb";
 import { openPalette } from "./CommandPalette";
 import { LogoMark } from "./Logo";
+import { MobileNav } from "./Sidenav";
 import { ReplayBadge } from "./ReplayBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { VerdaChip } from "@/components/verda/VerdaChip";
@@ -27,7 +28,8 @@ export function Header({ balance, lowBalance, replay = false }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-rule-soft bg-paper/85 backdrop-blur-md lg:rounded-t-large">
       <div className="mx-auto flex h-[var(--header-h)] max-w-[var(--content-max)] items-center gap-4 px-6 lg:px-8">
-        <Link href="/" aria-label={copy.shell.productName} className="lg:hidden">
+        <MobileNav />
+        <Link href="/" aria-label={copy.shell.productName} className="hidden sm:block lg:hidden">
           <LogoMark size={28} />
         </Link>
         <Breadcrumb />

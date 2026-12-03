@@ -1,6 +1,6 @@
 # Deploy Switchboard on Vercel
 
-This repository deploys the Next.js frontend and FastAPI backend in one Vercel project. `vercel.json` sends `/api/logo` and `/api/llm/*` to Next.js, campaign and wallet API paths to FastAPI, and other paths to Next.js. The backend runs campaigns through Vercel Queues and stores credits, results, and SSE events in Supabase PostgreSQL.
+This repository deploys the Next.js frontend and FastAPI backend in one Vercel project. `vercel.json` sends `/api/logo` and `/api/llm/*` to Next.js, campaign and wallet API paths to FastAPI, and other paths to Next.js. The backend starts each campaign run with a signed request to its own `/api/internal/run/{id}` endpoint (the deployment has no Vercel Queues consumer) and stores credits, results, and SSE events in Supabase PostgreSQL. Set `RUN_SECRET` in the Production environment to sign those requests.
 
 ## One-time project setup
 

@@ -12,13 +12,19 @@ const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 
-function SheetContent({ className, children, ...props }: React.ComponentProps<typeof SheetPrimitive.Content>) {
+function SheetContent({
+  className,
+  children,
+  side = "right",
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Content> & { side?: "left" | "right" }) {
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay className="sb-fade fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
       <SheetPrimitive.Content
         className={cn(
-          "sb-slide fixed inset-y-0 right-0 z-50 flex w-[min(640px,100vw)] flex-col overflow-y-auto border-l text-ink shadow-[var(--shadow-pop)]",
+          "fixed inset-y-0 z-50 flex w-[min(640px,100vw)] flex-col overflow-y-auto text-ink shadow-[var(--shadow-pop)]",
+          side === "right" ? "sb-slide right-0 border-l" : "sb-slide-left left-0 border-r",
           tk.panel,
           tk.line,
           className,

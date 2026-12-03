@@ -172,6 +172,15 @@ describe("live client", () => {
     expect((error as PaymentRequiredError).payment.required).toBe(40);
   });
 
+  it("rerunCampaign posts to the rerun route and returns the new campaign", async () => {
+    const fresh = { id: "cmp_new", product_name: "Creem", product_url: "https://creem.io/", status: "running", created_at: "2026-12-03T15:00:00Z" };
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => jsonResponse(201, fresh));
+    const api = createLiveApi({ baseUrl: () => "https://api.test", fetch: fetchMock as unknown as typeof fetch });
+    await expect(api.rerunCampaign("cmp_old")).resolves.toMatchObject({ id: "cmp_new", status: "running" });
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.test/api/campaigns/cmp_old/rerun");
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+  });
+
   it("gives up after 6 failed reconnects with StreamClosedError gave_up", async () => {
     const api = createLiveApi({ baseUrl: () => "https://api.test", EventSource: FakeSource });
     const onError = vi.fn();

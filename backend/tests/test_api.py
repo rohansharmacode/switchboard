@@ -673,6 +673,40 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/campaigns/cmp_prefetch').json()['status'], 'done')
         self.assertEqual([c['domain'] for c in self.client.get('/api/campaigns/cmp_prefetch/competitors').json()], ['rival.com', 'other.com'])
 
+    def test_rerun_starts_a_fresh_campaign_with_the_same_inputs(self):
+        scheduled = []
+        async def fake_schedule(campaign_id, reason='start'):
+            scheduled.append(campaign_id)
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_broken', 'Creem', 'https://creem.io/', 'EU', 'B2B SaaS', 'failed', db.now()))
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_busy', 'Creem', 'https://creem.io/', None, None, 'running', db.now()))
+            ledger.record(c, 'topup', 100, 'topup:rerun')
+        with patch('backend.switchboard.scheduler.schedule', fake_schedule):
+            response = self.client.post('/api/campaigns/cmp_broken/rerun')
+            self.assertEqual(response.status_code, 201)
+            fresh = response.json()
+            self.assertNotEqual(fresh['id'], 'cmp_broken')
+            self.assertEqual((fresh['product_url'], fresh['status']), ('https://creem.io/', 'running'))
+            with db.connect() as c:
+                row = c.execute('SELECT region, icp FROM campaigns WHERE id=?', (fresh['id'],)).fetchone()
+                old = c.execute("SELECT status FROM campaigns WHERE id='cmp_broken'").fetchone()[0]
+            self.assertEqual((row[0], row[1], old), ('EU', 'B2B SaaS', 'failed'))
+            self.assertEqual(scheduled, [fresh['id']])
+            # A campaign that is still running is not started twice.
+            busy = self.client.post('/api/campaigns/cmp_busy/rerun')
+            self.assertEqual((busy.status_code, busy.json()['error']), (409, 'campaign_running'))
+            self.assertEqual(self.client.post('/api/campaigns/cmp_missing/rerun').status_code, 404)
+
+    def test_rerun_without_credits_returns_402(self):
+        async def fake_checkout(*args, **kwargs):
+            return {'id': 'ch_rerun', 'checkout_url': 'https://checkout.creem.io/ch_rerun'}
+        with db.connect() as c:
+            c.execute('INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)', ('cmp_poor', 'Creem', 'https://creem.io/', None, None, 'failed', db.now()))
+        with patch('backend.switchboard.providers.creem.create_checkout', fake_checkout):
+            response = self.client.post('/api/campaigns/cmp_poor/rerun')
+        self.assertEqual(response.status_code, 402)
+        self.assertEqual(response.json()['checkout_url'], 'https://checkout.creem.io/ch_rerun')
+
     def test_health_reports_database(self):
         response = self.client.get('/api/health')
         self.assertEqual(response.status_code, 200)

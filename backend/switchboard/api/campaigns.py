@@ -23,6 +23,11 @@ async def create(body: CampaignInput):
     return await campaigns.start(str(body.product_url), body.region, body.icp)
 
 
+@router.post('/{campaign_id}/rerun', status_code=201, response_model=Campaign, responses=errors(402, 404, 409, 503), summary='Run a finished or failed campaign again as a new campaign')
+async def rerun(campaign_id: str):
+    return await campaigns.rerun(campaign_id)
+
+
 @router.get('/{campaign_id}', response_model=Campaign, responses=errors(404))
 async def get(campaign_id: str):
     summary = campaigns.summary(campaign_id)

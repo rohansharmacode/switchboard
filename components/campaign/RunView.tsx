@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { use } from "react";
-import { PauseCircle } from "lucide-react";
+import { AlertTriangle, PauseCircle } from "lucide-react";
 import { RoiPanel } from "@/components/roi/RoiPanel";
 import { ActivityFeed } from "@/components/run/ActivityFeed";
 import { RunProgress } from "@/components/run/RunProgress";
 import { useSharedRunStream } from "./RunStreamContext";
+import { RerunButton } from "./RerunButton";
 import { SkeletonRows } from "@/components/states/Skeletons";
 import { ErrorState } from "@/components/states/ErrorState";
 import { EmptyState } from "@/components/states/EmptyState";
@@ -25,13 +26,17 @@ export function RunView({ params }: { params: Promise<{ id: string }> }) {
   const status = savedRun ? "done" : streamStatus;
   const lastEvent = events[events.length - 1];
   const paused = payment !== null || (lastEvent ? isPaymentEvent(lastEvent) : false);
+  // A failed run also ends the stream with a done-stage event, so read the failure from the campaign or its error event.
+  const errorEvent = [...events].reverse().find((e) => e.step === "error");
+  const failed = campaign?.status === "failed" || errorEvent !== undefined;
 
   if (status === "error") {
     return <ErrorState message={copy.campaign.stream.error} onRetry={() => window.location.reload()} />;
   }
 
-  const statusText =
-    status === "reconnecting"
+  const statusText = failed
+    ? copy.campaign.failedStatus
+    : status === "reconnecting"
       ? copy.run.reconnecting
       : status === "done"
         ? copy.campaign.stream.done
@@ -39,11 +44,23 @@ export function RunView({ params }: { params: Promise<{ id: string }> }) {
           ? copy.campaign.stream.connecting
           : copy.campaign.stream.open;
 
-  const tone = status === "done" ? "good" : status === "reconnecting" || paused ? "warn" : "live";
+  const tone = failed ? "bad" : status === "done" ? "good" : status === "reconnecting" || paused ? "warn" : "live";
 
   return (
     <div className="flex flex-col gap-4">
       <RoiPanel roi={campaign?.roi} counters={counters} />
+
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-box border border-bad/30 bg-panel px-5 py-3">
+          <AlertTriangle aria-hidden className="size-5 shrink-0 text-bad" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-body font-semibold text-ink">{copy.campaign.failedTitle}</p>
+            {errorEvent?.message && <p className="text-small text-ink-2">{errorEvent.message}</p>}
+            <p className="text-label text-ink-3">{copy.campaign.failedRefund}</p>
+          </div>
+          <RerunButton campaignId={id} variant="primary" />
+        </div>
+      )}
 
       {paused && (
         <p className="flex items-center gap-3 rounded-box border border-warn/30 bg-warn-bg px-5 py-3 text-body text-warn">
@@ -57,6 +74,7 @@ export function RunView({ params }: { params: Promise<{ id: string }> }) {
         events={events}
         counters={counters}
         done={status === "done"}
+        failed={failed}
         running={(status === "open" || status === "connecting") && !paused}
         statusText={statusText}
         tone={tone}
