@@ -1,7 +1,7 @@
 "use client";
-// Packs only arrive inside a 402 body (API_CONTRACT Q5). PaymentHost remembers the latest list here
-// so the wallet screen can offer the same packs. Empty until a 402 has happened.
+// Packs come from the wallet query. PaymentHost also remembers the latest 402 body list here as a fallback.
 import { useSyncExternalStore } from "react";
+import { useWallet } from "@/lib/api/queries";
 import type { Pack } from "@/lib/api/types";
 
 let known: Pack[] = [];
@@ -14,6 +14,12 @@ export function rememberPacks(packs: Pack[]) {
 }
 
 export function useKnownPacks(): Pack[] {
+  const walletPacks = useWallet().data?.packs;
+  const remembered = useRemembered();
+  return walletPacks && walletPacks.length > 0 ? walletPacks : remembered;
+}
+
+function useRemembered(): Pack[] {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);
